@@ -441,3 +441,88 @@
   font-size: 13px;
   line-height: 1.6;
 }
+
+/* [3. 개발 > 프론트엔드] 구역 쿠폰 (CouponBox · zoneCoupons.js): 구역마다 티켓 왼쪽 색이 달라요 */
+.zone-coupon .ui-ticket__stub { background: var(--zone-color, var(--ui-accent)); }
+.zone-coupons__title {
+  margin: 14px 0 8px;
+  font-size: 15px;
+}
+.zone-coupons__title small {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ui-muted);
+}
+
+/* [3. 개발 > 프론트엔드] 스탬프 찍는 법 (StampBook) · 구역 입장 카드 한 줄 안내 */
+.stamp-howto {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--ui-line, rgba(0, 0, 0, 0.1));
+  border-radius: 10px;
+  background: var(--ui-surface-2, rgba(0, 0, 0, 0.03));
+  font-size: 14px;
+}
+.stamp-howto summary { cursor: pointer; font-weight: 700; }
+.stamp-howto ol { margin: 8px 0 2px; padding-left: 20px; line-height: 1.6; }
+.stamp-howto kbd,
+.hj-enter__howto kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 5px;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #fff;
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+}
+.hj-enter__howto { margin-top: 4px; font-size: 14px; }
+
+/* [3. 개발 > 프론트엔드] 건물 바로가기 줄 (AreaQuickNav.jsx · 11/30) — 경복궁·경성거리 안에서 화면 위 가운데 */
+.hj-quicknav {
+  position: fixed;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  max-width: min(92vw, 980px);
+  overflow-x: auto;
+  padding: 6px 8px;
+  border-radius: 14px;
+  background: rgba(255, 252, 245, 0.92);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+  z-index: 30;
+  scrollbar-width: thin;
+}
+.hj-quicknav__title,
+.hj-quicknav__chip {
+  flex: 0 0 auto;
+  border: 1px solid #e2d6bf;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 13px;
+  background: #fff;
+  color: #3b2f25;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hj-quicknav__title {
+  font-weight: 700;
+  background: #2b3a67;
+  color: #fff;
+  border-color: #2b3a67;
+}
+.hj-quicknav__chip:hover:not(:disabled) {
+  background: #fbefd8;
+}
+.hj-quicknav__chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+body.hj-intro-on .hj-quicknav {
+  display: none;
+}

@@ -96,7 +96,8 @@ export function updatePalaceSeating(player, locked) {
     }
     if (state.requested) {
       if (vehicle.stopped && vehicle.exit) {
-        const [ex, ey, ez] = vehicle.exit
+        // 회전목마처럼 좌석마다 내리는 자리가 다르면 (탄 말 바깥쪽 땅) 그 자리로
+        const [ex, ey, ez] = vehicle.exitOf?.(seat) ?? vehicle.exit
         seat.taken = false
         lockRide(player, false)
         player.body.setTranslation({ x: ex, y: ey + 1, z: ez }, true)
@@ -114,6 +115,8 @@ export function updatePalaceSeating(player, locked) {
   let nearby = null
   let closest = SIT_RADIUS
   for (const seat of seats) {
+    // 다른 사람이 앉은 자리는 건너뛰어요 (공원 의자처럼 taken을 표시하는 자리 · 겹쳐 앉지 않게)
+    if (seat.taken && seat !== state.seated) continue
     const [x, y, z] = seat.position
     if (Math.abs(position.y - y) > 0.62) continue
     const distance = Math.hypot(position.x - x, position.z - z)
@@ -125,7 +128,14 @@ export function updatePalaceSeating(player, locked) {
   // 궁궐 좌석이 없으면, 정차한 전차·기차 옆인지 확인 (E → 빈자리에 앉기)
   if (!nearby && !state.seated) {
     const vehicle = findBoardable(position.x, position.y, position.z)
-    if (vehicle) {
+    if (vehicle?.pickSeat) {
+      // [3. 개발 > 프론트엔드] 좌석 고르기 (회전목마, 11/29): 가장 가까운 빈 말(마차)을 골라 "○○ 타기" · 그 말 위에 화살표
+      const seat = vehicle.pickSeat(position.x, position.z)
+      if (seat) {
+        seat.boardHint ??= { label: vehicle.label, prompt: `${seat.name ?? vehicle.label} 타기`, board: vehicle, seat }
+        nearby = seat.boardHint
+      }
+    } else if (vehicle) {
       vehicle.boardHint ??= { label: vehicle.label, prompt: `${vehicle.label} 타기`, board: vehicle }
       // 전차·기차는 표가 있어야 타요 (매표소에서 코인으로 사요)
       const fare = fareOf(vehicle)
@@ -141,7 +151,7 @@ export function updatePalaceSeating(player, locked) {
   if (!nearby && !state.seated) {
     for (const spot of warpSpots) {
       const [x, y, z] = spot.position
-      if (Math.abs(position.y - y) < 0.9 && Math.hypot(position.x - x, position.z - z) < spot.radius) {
+      if (Math.abs(position.y - y) < (spot.dy ?? 0.9) && Math.hypot(position.x - x, position.z - z) < spot.radius) {
         nearby = spot
         break
       }
@@ -161,7 +171,7 @@ export function updatePalaceSeating(player, locked) {
     return false
   }
   if (nearby?.board && state.requested && !locked) {
-    const seat = nearby.board.seats.find((s) => !s.taken)
+    const seat = nearby.seat && !nearby.seat.taken ? nearby.seat : nearby.board.seats.find((s) => !s.taken)
     // 표가 필요한데 없으면 못 타요 (있으면 1장 써요)
     if (seat && nearby.fare && !useWallet.getState().use(nearby.fare)) {
       useWallet.getState().openBooth()

@@ -10,6 +10,8 @@ import TimeTunnel from './TimeTunnel.jsx'
 import TicketBoothPanel from './TicketBooth.jsx'
 import PullPanel from './PullPanel.jsx'
 import { GovBanner } from './GovProject.jsx'
+import { ScrollQuizPanel } from './ScrollQuiz.jsx'
+import { IntroTourOverlay, IntroTourReplay } from './IntroTour.jsx'
 
 // [3. 개발 > 프론트엔드] 영화·드라마 구역 입장 환영 (혜진 구역 전용)
 // 게이트 통과/클릭 → 따뜻한 종이색(#F9F6EE) 페이드 + "🎬 영화·드라마 세트장에 입장하셨습니다!" 배너
@@ -27,6 +29,8 @@ export default function EntranceWelcome() {
       <TicketBoothPanel />
       <PullPanel />
       <GovBanner />
+      <ScrollQuizPanel />
+      <IntroTourOverlay />
     </>
   )
 }
@@ -67,6 +71,7 @@ function Welcome({ area = null, onClose }) {
           이 구역 촬영지 스탬프 <strong>{data ? `${got} / ${HJ_SPOTS.length}` : '…'}</strong>
           {data && got < HJ_SPOTS.length ? ' · 남은 촬영지를 찾아보세요' : data ? ' · 모두 모았어요! 🎉' : ''}
         </p>
+        <p className="hj-enter__howto">📍 촬영지 표시 근처에서 <kbd>E</kbd> → 이야기를 듣고 <strong>[스탬프 찍기]</strong></p>
         <div className="hj-enter__actions">
           <button type="button" className="ui-btn" onClick={() => (openModal('stampbook'), onClose())}>
             📖 스탬프북
@@ -76,6 +81,7 @@ function Welcome({ area = null, onClose }) {
               🪧 안내판
             </button>
           )}
+          <IntroTourReplay label="🎬 시연영상" onBefore={onClose} />
           <button type="button" className="ui-btn ui-btn--ink" onClick={onClose}>
             둘러보기
           </button>

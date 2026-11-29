@@ -129,7 +129,7 @@ export default function PromoGenerator({ shop, ownerId }) {
               {nameError && <span className="ui-field__error">{nameError}</span>}
             </div>
             <div className="ui-field">
-              <label htmlFor="promo-work">연계 작품 (가상 작품명)</label>
+              <label htmlFor="promo-work">연계 작품</label>
               <input id="promo-work" value={form.workTitle} onChange={set('workTitle')} />
             </div>
             <div className="ui-field">

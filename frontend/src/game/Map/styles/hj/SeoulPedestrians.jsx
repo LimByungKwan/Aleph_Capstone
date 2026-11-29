@@ -53,7 +53,7 @@ const figures=outfits.map((_,i)=>figure(i))
 const lanes=[-41,-14.4,14.4,46,49.2,66.7,109.3]
 const transform=new THREE.Object3D(), joint=new THREE.Object3D()
 const base=new THREE.Matrix4(), knee=new THREE.Matrix4(), hip=new THREE.Matrix4()
-const count=12
+const count=2 // [11/30] 광장에 사람은 몇 명만 지나가게 (모양 4가지 × 2명)
 function Walkers({variant}) {
   const refs=useRef({})
   function update(t) {

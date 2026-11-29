@@ -14,7 +14,8 @@ import { GWANGHWAMUN, PALACE_ORIGIN_Z } from './hj/gyeongbokLayout.js'
 
 // 흥례문 안쪽 동편 통로. 원판과 안내판이 담장 지붕에 겹치지 않게 띄웁니다.
 const [palaceX, palaceZ] = layout.props.find(({ id }) => id === 'HJ/haewol_palace')?.position ?? [0, 71]
-const hjWarpPosition = [palaceX + 18, 0.17, palaceZ + GWANGHWAMUN.az - PALACE_ORIGIN_Z + 8.6]
+// [혜진 11/30] 광화문을 들어서자마자 오른쪽 바로 옆 (문 기둥 끝 x 6.65 바깥, 담장에 걸리지 않게)
+const hjWarpPosition = [palaceX + 9.5, 0.17, palaceZ + GWANGHWAMUN.az - PALACE_ORIGIN_Z + 4.6]
 
 export const WARPS = [
   { id: 'warp_bk', zone: 'BK', name: '데이트 코스', icon: '💕', color: '#f472b6', position: [51, 0.02, 0] },

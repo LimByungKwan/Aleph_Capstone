@@ -107,9 +107,11 @@ export function HjAnalogHanok({ item }) {
 
 // 구역 이름표(📍): 멀리서 누르면 그 구역 입구로 바로 이동(도착하면 입장 카드), 가까이에서 누르면 장면 이야기 열기
 const WARP_FROM_M = 22
+const HIDE_AREA_PINS = true
 export function HjAnalogLabel({ item }) {
   const scene = ANALOG_SCENES[item.sceneId]
-  if (!scene) return null
+  // [11/29] 하늘에 떠 있는 📍 구역 이름표는 풍경을 가려서 없앴어요 (구역 이동은 안내판에서)
+  if (!scene || HIDE_AREA_PINS) return null
   const area = areaForScene(item.sceneId)
   const onPick = (event) => {
     event.stopPropagation()

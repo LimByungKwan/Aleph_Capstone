@@ -59,9 +59,9 @@ export const parkRides = [
   ['열기구 마당', park.BALLOON_FIELD],
 ]
 export const parkMap = section('hjThemePark', [-park.PARK.w / 2, -park.PARK.d / 2, park.PARK.w / 2, park.PARK.d / 2], [
-  { name: '해월 드림파크 입구', point: [park.ENTRANCE.gateX, park.ENTRANCE.gateZ] },
+  { name: '해월 드림파크 정문', point: [park.MAIN_GATE.x, park.MAIN_GATE.z] }, // [혜진 11/30] 정문을 남서 모서리로 옮김
   ...parkRides.map(([name, { x, z, r }]) => ({ name, point: [x, z], size: [r * 2, r * 2] })),
-  { name: '사파리 지프 정류장', point: [park.SAFARI_BOARD.x, park.SAFARI_BOARD.z] },
+  { name: '해월 공원 · 음악 분수', point: [park.FOUNTAIN.x, park.FOUNTAIN.z] }, // [혜진 11/30] 사파리 → 공원
 ])
 
 const mountainItem = props.get('hjBugaksan')

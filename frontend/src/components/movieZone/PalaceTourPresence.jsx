@@ -9,6 +9,8 @@ import HjModernSeoul from '../../game/Map/styles/hj/HjModernSeoul.jsx' // 시간
 import { ThemeParkColliders } from '../../game/Map/styles/hj/HjThemePark.jsx' // 해월 드림파크 충돌
 import { GovProjectScene } from './GovProject.jsx' // 광복 프로젝트 (조선총독부 철거)
 import { TicketKiosks } from './TicketBooth.jsx' // 매표소
+import { ScrollQuizScene } from './ScrollQuiz.jsx' // 전각 앞 두루마리 퀴즈
+import { IntroTourCamera } from './IntroTour.jsx' // 처음 입장 미리보기 카메라
 import IndoorView from './IndoorView.jsx'
 import PresenceKeepAlive from './PresenceKeepAlive.jsx'
 import './hjSync.js' // 경복궁·경성 멀티 동기화 (문·앉기·탈것·시계)
@@ -118,6 +120,8 @@ export default function PalaceTourPresence({ playerRef }) {
       <ThemeParkColliders />
       <GovProjectScene />
       <TicketKiosks />
+      <ScrollQuizScene />
+      <IntroTourCamera />
       <IndoorView playerRef={playerRef} />
       <PresenceKeepAlive playerRef={playerRef} />
     </>

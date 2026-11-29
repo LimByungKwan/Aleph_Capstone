@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { tourSeen, useIntroTour } from './introTour.js'
 
 // [3. 개발 > 기초개발/서비스] 영화·드라마 구역 입장 이벤트 (혜진 구역 전용)
 // 3D 입구 게이트(game/Map/styles/hj/HjEntranceGate.jsx)가 캐릭터 통과·클릭을 알려 주면
@@ -13,6 +14,13 @@ export const useZoneEntryStore = create((set, get) => ({
   handleEnterMovieZone: ({ force = false } = {}) => {
     const now = Date.now()
     if (!force && now - get().lastEnteredAt < COOLDOWN_MS) return
+    if (useIntroTour.getState().active) return
+    // 처음 들어올 때 한 번: 미리보기(시연 영상)를 먼저 보여 주고, 끝나면 입장 배너 (introTour.js)
+    if (!tourSeen()) {
+      set({ lastEnteredAt: now })
+      useIntroTour.getState().start(() => set({ welcomeAt: Date.now(), lastEnteredAt: Date.now() }))
+      return
+    }
     set({ welcomeAt: now, lastEnteredAt: now })
   },
   dismissWelcome: () => set({ welcomeAt: 0 }),

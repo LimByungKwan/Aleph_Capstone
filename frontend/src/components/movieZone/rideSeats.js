@@ -86,3 +86,47 @@ export function findBoardable(x, y, z) {
   }
   return best
 }
+
+// [3. 개발 > 프론트엔드] 좌석 자리 표시(anchor)로 갱신하기 (11/29 · 회전그네·하늘 그네 타워·관람차)
+// 그네 의자처럼 좌석마다 따로 흔들리고 기울어지는 탈것용: anchors[i] = 좌판 윗면에 놓인 빈 그룹 (+z = 앉은 사람이 바라보는 쪽).
+// 좌석의 위치·방향뿐 아니라 기울기(quat)와 좌판 점(surface)도 적어 두면, 앉은 사람도 의자와 같이 기울어져요 (ridePose.tiltedSeatPose).
+// base = 땅에 고정된(또는 곤돌라 몸통) 그룹 → "타기" 가능 범위(toLocal)와 내릴 자리(exitLocal) 기준.
+const tmpQ2 = new THREE.Quaternion()
+export function updateAnchorSeats(vehicle, base, anchors, exitLocal, ids) {
+  if (!base) return
+  if (!vehicle.seats.length) {
+    vehicle.seats = anchors.map((_, i) => ({
+      id: `${vehicle.id}/${ids?.[i] ?? `s${i}`}`, label: vehicle.label, position: [0, 0, 0], surface: [0, 0, 0],
+      surfaceY: 0, yaw: 0, quat: new THREE.Quaternion(), taken: false, vehicle,
+    }))
+  }
+  anchors.forEach((a, i) => {
+    const seat = vehicle.seats[i]
+    if (!a || !seat) return
+    a.updateWorldMatrix(true, false)
+    tmp.setFromMatrixPosition(a.matrixWorld)
+    seat.surface[0] = tmp.x
+    seat.surface[1] = tmp.y
+    seat.surface[2] = tmp.z
+    seat.surfaceY = tmp.y
+    seat.position[0] = tmp.x
+    seat.position[1] = tmp.y + STANDING_OFFSET
+    seat.position[2] = tmp.z
+    a.getWorldQuaternion(tmpQ2)
+    seat.quat.copy(tmpQ2)
+    tmpE.setFromQuaternion(tmpQ2, 'YXZ')
+    seat.yaw = tmpE.y
+  })
+  base.updateWorldMatrix(true, false)
+  tmp.set(exitLocal[0], exitLocal[1], exitLocal[2])
+  base.localToWorld(tmp)
+  if (!vehicle.exit) vehicle.exit = [0, 0, 0]
+  vehicle.exit[0] = tmp.x
+  vehicle.exit[1] = tmp.y
+  vehicle.exit[2] = tmp.z
+  if (!vehicle._inv) {
+    vehicle._inv = new THREE.Matrix4()
+    vehicle.toLocal = (x, y, z) => tmp.set(x, y, z).applyMatrix4(vehicle._inv)
+  }
+  vehicle._inv.copy(base.matrixWorld).invert()
+}
