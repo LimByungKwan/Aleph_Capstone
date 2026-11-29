@@ -1,6 +1,8 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { findPlayer } from '../../Player/findPlayer.js'
+import { sampleOceanBoundary } from './jm_seaGeometry.js'
 
 // 애니 구역(JM) 물 — 담당: 지민
 // 11/25: 물(수로·개울·호수·강)을 맵 바다(혜진 구역 hjSea, hj/HjHarbor.jsx)와 똑같이 보이게 (지민 요청: "지금은 리얼하지 않아")
@@ -202,7 +204,7 @@ export function WadeSplash({ w, len, y }) {
   }), [])
   useFrame(({ scene }, dt) => {
     if (!group.current) return
-    if (!st.player?.parent) st.player = scene.getObjectByName('player') ?? null
+    if (!st.player?.parent) st.player = findPlayer(scene)
     const step = Math.min(dt, 0.05)
     st.t += step
     if (st.player) {
@@ -228,6 +230,11 @@ export function WadeSplash({ w, len, y }) {
         }
       }
     }
+    // (11/27 최적화) 살아 있는 물방울·고리가 없으면 위치 올리기를 건너뜀 — 얕은 물마다 매 프레임 물방울 48개 행렬을 다시 올리던 것
+    //   마지막 물방울이 사라진 프레임에 한 번만 더 올려서(크기 0) 화면에서 지움
+    const alive = st.d.some((d) => d.life > 0) || st.r.some((r) => r.life > 0)
+    if (!alive && !st.dirty) return
+    st.dirty = alive
     const mesh = drops.current
     if (mesh) {
       st.d.forEach((d, i) => {
@@ -529,24 +536,9 @@ function oceanColor(d, sand, c) {
   }
   return c.set(stops.at(-1)[1])
 }
-function densify(pts, step = 3) {
-  // 점 줄을 부드러운 닫힌 곡선으로 + 각 점이 열린 쪽인지
-  const curve = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal')
-  const n = Math.max(64, Math.round(curve.getLength() / step)) // 열린 쪽은 멀리까지 이어져 길이가 길어도 계산량이 견딜 만큼
-  const out = []
-  for (let i = 0; i < n; i++) {
-    const t = i / n
-    const p = curve.getPointAt(t)
-    // 원래 점 몇 번째 구간인지 → 그 구간의 open
-    const seg = Math.min(pts.length - 1, Math.floor(curve.getUtoTmapping(t) * pts.length))
-    const f = pts[seg][2]
-    out.push([p.x, p.z, f === 'L' ? 'L' : f ? 'O' : 'B'])
-  }
-  return out
-}
 function oceanGeometry(O) {
   const sand = O.sand ?? 8
-  const poly = densify(O.pts, 4)
+  const poly = sampleOceanBoundary(O.pts, 4)
   const N = poly.length
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
   for (const [x, z] of poly) {
@@ -556,11 +548,33 @@ function oceanGeometry(O) {
   const S = 2 // (11/26) 격자를 촘촘히 → 물가 선이 덜 각짐
   const nx = Math.ceil((x1 - x0) / S)
   const nz = Math.ceil((z1 - z0) / S)
+  // (11/27 성능) 격자 점마다 물가선 전체(N개 구간)를 훑던 계산이 첫 로딩 메인 스레드를 ~3초 멈춤
+  //   → 구간을 칸(SC m)별로 나눠 두고 가까운 칸만 봄. 결과는 같음 (R m 넘게 먼 물가는 색·투명도에 영향 없어 Infinity로 둠)
+  const SC = 16
+  const R = 80
+  const cellOf = (v, v0) => Math.floor((v - v0) / SC)
+  const gcx = Math.ceil((x1 - x0) / SC) + 1
+  const gcz = Math.ceil((z1 - z0) / SC) + 1
+  const cells = Array.from({ length: gcx * gcz }, () => [])
+  const rows = Array.from({ length: gcz }, () => []) // 안/밖 판정용: z 줄별로 그 줄을 지나는 변
+  const has = {} // 물가 종류(B·L·O·M)가 하나라도 있는지
+  for (const p of poly) has[p[2] === 'O' || p[2] === 'M' || p[2] === 'L' ? p[2] : 'B'] = true
+  for (let a = 0; a < N; a++) {
+    const p = poly[a]
+    const q = poly[(a + 1) % N]
+    const ca0 = Math.max(0, cellOf(Math.min(p[0], q[0]), x0)), ca1 = Math.min(gcx - 1, cellOf(Math.max(p[0], q[0]), x0))
+    const cb0 = Math.max(0, cellOf(Math.min(p[1], q[1]), z0)), cb1 = Math.min(gcz - 1, cellOf(Math.max(p[1], q[1]), z0))
+    for (let cb = cb0; cb <= cb1; cb++) {
+      rows[cb].push(a)
+      for (let ca = ca0; ca <= ca1; ca++) cells[cb * gcx + ca].push(a)
+    }
+  }
   const inside = (x, z) => {
     let c = false
-    for (let i = 0, j = N - 1; i < N; j = i++) {
-      const [xi, zi] = poly[i]
-      const [xj, zj] = poly[j]
+    const row = rows[Math.min(gcz - 1, Math.max(0, cellOf(z, z0)))]
+    for (const a of row) {
+      const [xi, zi] = poly[(a + 1) % N]
+      const [xj, zj] = poly[a]
       if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c
     }
     return c
@@ -571,21 +585,38 @@ function oceanGeometry(O) {
     const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L))
     return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz)
   }
-  const distances = (x, z) => {
+  const distances = (x, z, lim = R) => {
     let dBeach = Infinity
     let dLake = Infinity
     let dOpen = Infinity
     let dMouth = Infinity
-    for (let a = 0; a < N; a++) {
+    const add = (a) => {
       const p = poly[a]
-      const q = poly[(a + 1) % N]
-      const dd = segDist(x, z, p, q)
+      const dd = segDist(x, z, p, poly[(a + 1) % N])
       if (p[2] === 'O') dOpen = Math.min(dOpen, dd)
       else if (p[2] === 'M') dMouth = Math.min(dMouth, dd) // 강어귀: 물길(JmChannelWater)과 서로 흐려지며 겹치는 쪽
       else if (p[2] === 'L') dLake = Math.min(dLake, dd)
       else dBeach = Math.min(dBeach, dd)
     }
-    return { dBeach, dLake, dOpen, dMouth }
+    if (lim === Infinity) for (let a = 0; a < N; a++) add(a)
+    const cx = cellOf(x, x0)
+    const cz = cellOf(z, z0)
+    // 고리(k칸)를 넓혀 가며 봄. 고리 k까지 보면 (k-1)·SC m 안의 구간은 모두 본 것 → 네 종류 다 그보다 가깝거나 R을 넘으면 멈춤
+    for (let k = 0; lim !== Infinity; k++) {
+      for (let cb = cz - k; cb <= cz + k; cb++) {
+        if (cb < 0 || cb >= gcz) continue
+        const edge = cb === cz - k || cb === cz + k
+        for (let ca = cx - k; ca <= cx + k; ca += edge ? 1 : 2 * k || 1) {
+          if (ca >= 0 && ca < gcx) for (const a of cells[cb * gcx + ca]) add(a)
+        }
+      }
+      const seen = (k - 1) * SC
+      // 없는 종류는 기다리지 않음 (없는 종류 때문에 매 점 R까지 다 훑던 것)
+      if (seen >= lim || seen >= Math.max(has.B ? dBeach : 0, has.L ? dLake : 0, has.O ? dOpen : 0, has.M ? dMouth : 0)) break
+    }
+    // R 밖: 그 종류가 아예 없으면 Infinity(원래 값), 있으면 '아주 멀다'로 — lakeW가 '없음'과 '멂'을 구분하기 때문
+    const far = (d, kind) => (d <= lim ? d : has[kind] ? 1e9 : Infinity)
+    return { dBeach: far(dBeach, 'B'), dLake: far(dLake, 'L'), dOpen: far(dOpen, 'O'), dMouth: far(dMouth, 'M') }
   }
   const pos = new Float32Array((nx + 1) * (nz + 1) * 3)
   const col = new Float32Array((nx + 1) * (nz + 1) * 4)
@@ -604,11 +635,13 @@ function oceanGeometry(O) {
       const x = calm ? gx : gx + Math.sin(j * 1.7 + i * 0.3) * 0.6
       const z = calm ? gz : gz + Math.cos(i * 1.3 + j * 0.4) * 0.6
       if (!calm) dist = distances(x, z)
+      const inS = inside(x, z)
+      // 물 밖·열린 쪽 경계 6m 안(이웃 격자점 거리 2.8m + 흔들림 1.7m)인데 해변·호숫가 둘 다 R보다 멀면: 투명 점이어도 이웃 삼각형 색에 섞이므로 전부 훑어 정확히 다시 잼
+      if (!inS && dist.dOpen < 6 && dist.dBeach === 1e9 && dist.dLake === 1e9) dist = distances(x, z, Infinity)
       const { dBeach, dLake, dOpen, dMouth } = dist
       const dShore = Math.min(dBeach, dLake)
       // 호수식 물가 비중: 가까운 물가가 호수 쪽이면 1 (두 종류가 만나는 곳은 12m에 걸쳐 섞임)
       const lakeW = dLake === Infinity ? 0 : dBeach === Infinity ? 1 : Math.max(0, Math.min(1, 0.5 + (dBeach - dLake) / 24))
-      const inS = inside(x, z)
       const band = sand * (1 - lakeW) + LAKE_BANK * lakeW // 물가 띠 폭: 모래 8m / 호수 둑 3.5m
       const d = inS ? dShore : -dShore
       // 밖인데 열린 쪽에 더 가까우면(기존 바다 쪽) 그리지 않음
@@ -680,10 +713,11 @@ const CALM_D = 22 // 물가에서 이만큼 떨어진 바다 한가운데는 큰
 const LAKE_MUD = new THREE.Color('#7d6e52')
 const LAKE_GRASS = new THREE.Color('#5f8a45')
 const lakeBank = new THREE.Color()
-const OCEAN_M = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.4, metalness: 0.05, depthWrite: false })
+// (11/26) 서쪽 땅 메우기(jm_seaLine.jsx JmLandFill) 위에 모래·물이 그려지게 깊이를 조금 더 앞으로
+const OCEAN_M = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.4, metalness: 0.05, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 })
 export function JmOcean({ item }) {
   const geo = useMemo(() => oceanGeometry(item.ocean), [item.ocean])
-  return <mesh geometry={geo} material={OCEAN_M} frustumCulled={false} renderOrder={1} receiveShadow userData={{ noMerge: true }} />
+  return <mesh name="jm-ocean" geometry={geo} material={OCEAN_M} frustumCulled={false} renderOrder={1} receiveShadow userData={{ noMerge: true }} />
 }
 
 export const JM_CHANNEL_STYLES = { jmChannelWater: JmChannelWater, jmSeaLake: JmSeaLake, jmOcean: JmOcean }

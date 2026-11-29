@@ -64,7 +64,7 @@ ${sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragme
   m.customProgramCacheKey = () => `jmWeathered|${flake}|${moss}`
   return m
 }
-const RED_PLASTER = weatheredMat('#c25a50')
+const RED_PLASTER = weatheredMat('#a8605a')
 const GRIME = weatheredMat('#8f4a42', { flake: 0.3, roughness: 1 })
 const WOOD_D = mat('#4a3324', { roughness: 0.9 })
 const PLAQUE_FRAME = mat('#5a4636', { roughness: 0.8 })
@@ -79,7 +79,7 @@ const DARK = mat('#0b0a09', { roughness: 1 })
 const TUBE_WALL = mat('#3a3631', { roughness: 1, double: true })
 const LAMP = mat('#ffe7b0', { emissive: '#ffc46a', emissiveIntensity: 1.4 })
 const MOUND = mat('#5f7d45', { flat: true, roughness: 1 })
-const HALL_WALL = weatheredMat('#b9564b', { moss: 0.7 })
+const HALL_WALL = weatheredMat('#a36a64', { moss: 0.7 })
 const MOSS = mat('#55704a', { roughness: 1 })
 
 // 아치 모양 판(가운데가 뚫린 반원 아치 위쪽 벽) — 터널 입구 둘레
@@ -126,7 +126,7 @@ const HALL_DOOR = mat('#120f0b', { roughness: 1 })
 const IRON = mat('#2a2622', { roughness: 0.6, metalness: 0.4 })
 const TULIP = mat('#efe8d6', { emissive: '#ffe7b8', emissiveIntensity: 0.55, roughness: 0.35 })
 const HALL_BENCH = mat('#5b4330', { roughness: 0.8 })
-const STAIN = ['#c8463c', '#3f8f4a', '#3f6fc0', '#e0b440'].map((c) => mat(c, { emissive: c, emissiveIntensity: 1.1, roughness: 0.3, double: true }))
+const STAIN = ['#a44c38', '#3f8f4a', '#3f6fc0', '#e0b440'].map((c) => mat(c, { emissive: c, emissiveIntensity: 1.1, roughness: 0.3, double: true }))
 const BEAM = new THREE.MeshBasicMaterial({ color: '#fff0c0', transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
 const LEAF_C = ['#8a5a2a', '#a8642c', '#7a3a22', '#9c7a3a'].map((c) => mat(c, { roughness: 1, double: true }))
 const HALL_SPRING = 3.7 // 아치가 시작하는 높이 (기둥 꼭대기)
@@ -164,7 +164,7 @@ function HallColumn({ x, z, r = 0.32, half = false }) {
       {[0, 1, 2].map((i) => (
         <Cyl key={i} p={[0, HALL_SPRING - 0.5 + i * 0.16, 0]} rad={r * (1.12 + i * 0.1) * s} h={0.1} m={i === 1 ? HALL_BAND : HALL_BAND_PALE} />
       ))}
-      <Box p={[0, HALL_SPRING - 0.04, 0]} s={[r * 3 * s, 0.08, r * 3 * s]} m={HALL_BAND_PALE} />
+      <Box p={[0, HALL_SPRING - 0.032, 0]} s={[r * 3 * s, 0.096, r * 3 * s]} m={HALL_BAND_PALE} />
     </group>
   )
 }
@@ -287,7 +287,7 @@ function JmWaitingHall({ hall, pass, passH }) {
       {/* 바닥 + 낙엽 */}
       <Box p={[0, 0.04, hz]} s={[hall.w - 0.4, 0.08, hd]} m={HALL_STONE_FLOOR} />
       {leaves.map(([x, z, r, c, s], i) => (
-        <mesh key={i} position={[x, 0.085, z]} rotation={[-Math.PI / 2, 0, r]} scale={[s, s * 0.6, 1]} material={LEAF_C[c]}>
+        <mesh key={i} position={[x, 0.096 + c * 0.016, z]} rotation={[-Math.PI / 2, 0, r]} scale={[s, s * 0.6, 1]} material={LEAF_C[c]}>
           <circleGeometry args={[1, 5]} />
         </mesh>
       ))}
@@ -403,9 +403,9 @@ const SLATE_D = mat('#22282c', { roughness: 0.85, flat: true })
 const COPPER = mat('#5f8f77', { roughness: 0.6, metalness: 0.2, flat: true })
 const COPPER_D = mat('#4a7562', { roughness: 0.7, flat: true })
 const GOLD = mat('#c9a54a', { roughness: 0.4, metalness: 0.6 })
-const RED_WOOD = mat('#b2482f', { roughness: 0.85 })
+const RED_WOOD = mat('#9d4f38', { roughness: 0.85 })
 const RED_WOOD_D = mat('#8a3424', { roughness: 0.9 })
-const RAIL_RED = mat('#c63a2a', { roughness: 0.7 })
+const RAIL_RED = mat('#a44c38', { roughness: 0.7 })
 const TRIM_PALE = mat('#d9cdb3', { roughness: 0.9 })
 const PLINTH = weatheredMat('#9a958a', { flake: 0.25, moss: 0.8 })
 const TILE = mat('#3d4246', { roughness: 0.7, flat: true, double: true })
@@ -1413,8 +1413,9 @@ const MOSS_C = ['#5d7a3a', '#6e8a42', '#4f6a33', '#7f9a4c'].map((c) => mat(c, { 
 const GRASS_BLADE = mat('#5f8a3a', { roughness: 1, flat: true, double: true })
 export function JmMossPath({ item }) {
   const [w, , d] = item.size
+  const { capEnd, raisedEnd = 0, seed: pathSeed } = item
   const parts = useMemo(() => {
-    let seed = (item.seed ?? 3) + 17
+    let seed = (pathSeed ?? 3) + 17
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
     const long = d >= w // 길 방향
     const L = long ? d : w
@@ -1427,10 +1428,14 @@ export function JmMossPath({ item }) {
       const edge = rnd() < 0.65
       const v = edge ? (rnd() < 0.5 ? -1 : 1) * (W / 2 - rnd() * 0.5) : (rnd() - 0.5) * W * 0.8
       const s = edge ? 0.25 + rnd() * 0.45 : 0.12 + rnd() * 0.22
-      patches.push([...at(u, v), s, s * (0.5 + rnd() * 0.5), rnd() * Math.PI, Math.floor(rnd() * MOSS_C.length)])
+      // 대합실 경계 앞에서 이끼가 끝나도록 타원의 최대 반경을 남긴다.
+      patches.push([...at(capEnd ? Math.min(u, L / 2 - s) : u, v), s, s * (0.5 + rnd() * 0.5), rnd() * Math.PI, Math.floor(rnd() * MOSS_C.length)])
     }
     const joints = [] // 돌 사이 가는 이끼 줄
-    for (let u = -L / 2 + 0.4; u < L / 2; u += 0.55 + rnd() * 0.25) joints.push([...at(u, (rnd() - 0.5) * 0.4), W * (0.4 + rnd() * 0.4), Math.floor(rnd() * MOSS_C.length)])
+    for (let u = -L / 2 + 0.4; u < L / 2; u += 0.55 + rnd() * 0.25) {
+      const top = raisedEnd > 0 && u + 0.03 > L / 2 - raisedEnd ? 0.092 : 0.076
+      joints.push([...at(u, (rnd() - 0.5) * 0.4), W * (0.4 + rnd() * 0.4), Math.floor(rnd() * MOSS_C.length), top])
+    }
     const tufts = []
     for (let i = 0; i < Math.round(L * 1.4); i++) {
       const u = (rnd() - 0.5) * L
@@ -1438,16 +1443,16 @@ export function JmMossPath({ item }) {
       tufts.push([...at(u, v), 0.18 + rnd() * 0.22, rnd() * Math.PI])
     }
     return { patches, joints, tufts, long }
-  }, [w, d, item.seed])
+  }, [w, d, capEnd, raisedEnd, pathSeed])
   return (
     <group>
       {parts.patches.map(([x, z, a, b, r, c], i) => (
-        <mesh key={`p${i}`} position={[x, 0.075, z]} rotation={[-Math.PI / 2, 0, r]} scale={[a, b, 1]} material={MOSS_C[c]}>
+        <mesh key={`p${i}`} position={[x, 0.108 + c * 0.016, z]} rotation={[-Math.PI / 2, 0, r]} scale={[a, b, 1]} material={MOSS_C[c]}>
           <circleGeometry args={[1, 7]} />
         </mesh>
       ))}
-      {parts.joints.map(([x, z, len, c], i) => (
-        <Box key={`j${i}`} p={[x, 0.072, z]} s={parts.long ? [len, 0.004, 0.06] : [0.06, 0.004, len]} m={MOSS_C[c]} />
+      {parts.joints.map(([x, z, len, c, top], i) => (
+        <Box key={`j${i}`} p={[x, (0.072 + top) / 2, z]} s={parts.long ? [len, top - 0.072, 0.06] : [0.06, top - 0.072, len]} m={MOSS_C[c]} />
       ))}
       {parts.tufts.map(([x, z, h, r], i) => (
         <group key={`t${i}`} position={[x, 0.06, z]} rotation={[0, r, 0]}>

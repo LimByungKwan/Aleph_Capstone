@@ -12,6 +12,8 @@ import { JmCanal, JmCrossing } from './jm_kyoto.jsx'
 import { hipRoofGeometry } from './geometry.js'
 import { JmBusStop } from './jm_shops.jsx'
 import { MossForest, NatsumeShrine, ScenePad, ShintaiShrine, WisteriaPath } from './jm_scenes.jsx'
+import { RealSpotSign, SPOT_OF_ROOM } from './jm_realSpots.jsx'
+import { findPlayer } from '../../Player/findPlayer.js'
 
 // 애니메이션 구역(JM) 「명장면 공간」 — 담당: 지민 (11/24)
 // 계단 거리 가게 문(jmPortalDoor) 앞에서 E → 화면이 잠깐 어두워지고 맵 밖(남쪽 바다 위 멀리)의 장면 공간(jmSceneRoom)으로 이동
@@ -69,7 +71,7 @@ export function JmPortalDoor({ item }) {
     nextCheck.current = t + 0.15
     if (!player.current?.parent && t - lastLookup.current > 1) {
       lastLookup.current = t
-      player.current = scene.getObjectByName('player') ?? null
+      player.current = findPlayer(scene)
     }
     if (!player.current || !anchor.current) return
     anchor.current.getWorldPosition(tmp.door)
@@ -239,7 +241,7 @@ export function JmSceneRoom({ item }) {
     if (clock.elapsedTime < c.next) return
     c.next = clock.elapsedTime + 0.5
     if (room.inMap) return
-    if (!c.player?.parent) c.player = scene.getObjectByName('player') ?? null
+    if (!c.player?.parent) c.player = findPlayer(scene)
     if (!c.player) return
     c.player.getWorldPosition(me)
     if (me.z >= ROOM_Z_FROM) setMapLabels(false)
@@ -258,19 +260,13 @@ export function JmSceneRoom({ item }) {
       {room.kind === 'natsume' && <NatsumeShrine w={w} d={d} stair={room.stair} />}
       {room.kind === 'crossing' && <SakuraCrossing w={w} d={d} />}
       {room.kind === 'onsen' && <OnsenMotif w={w} d={d} bridge={room.bridge} />}
-      {/* 입구 쪽 장면 안내판 */}
-      <group position={[-3.2, 0, d / 2 - 4.5]} rotation={[0, 0.35, 0]}>
-        <Box p={[0, 0.9, 0]} s={[0.12, 1.8, 0.12]} c="#3a281c" />
-        <Box p={[0, 1.75, 0.02]} s={[2.4, 1.0, 0.08]} c="#2b1d14" />
-        <mesh position={[0, 1.95, 0.07]}>
-          <planeGeometry args={[2.2, 0.42]} />
-          <GlowMaterial glow={0.6} map={getJpSignTexture(room.title ?? '명장면', '#f3e6c8', '#5b1a12', 2.2 / 0.42)} side={THREE.DoubleSide} />
-        </mesh>
-        <mesh position={[0, 1.5, 0.07]}>
-          <planeGeometry args={[2.2, 0.32]} />
-          <GlowMaterial glow={0.5} map={getJpSignTexture(room.sub ?? '', '#3d2a1e', '#f3e6c8', 2.2 / 0.32)} side={THREE.DoubleSide} />
-        </mesh>
-      </group>
+      {/* 입구 쪽 장면 안내판 — (11/27) 누르면(또는 가까이서 버튼·E) 실제 성지 정보 창 (jm_realSpots.jsx) */}
+      {/*   실제 성지가 연결 안 된 공간 종류(stairs·rock·crossing)는 팻말을 안 세움 — 눌러도 창이 열렸다 바로 닫혔음 (11/27 리뷰) */}
+      {SPOT_OF_ROOM[room.kind] && (
+        <group position={[-3.2, 0, d / 2 - (room.kind === 'totoro' ? 7 : 4.5)]} rotation={[0, 0.35, 0]}>
+          <RealSpotSign signId={item.id} spot={SPOT_OF_ROOM[room.kind]} title={room.title} sub={room.sub} />
+        </group>
+      )}
     </group>
   )
 }
@@ -370,7 +366,7 @@ function TotoroRainStop({ w, d }) {
 // ── ② 노을 지는 붉은 난간 신사 계단 (모티브: 「너의 이름은.」) ─────────
 // 걷는 계단·위 마당은 생성 스크립트의 지형 계단·단(platform). 여기서는 붉은 난간(가운데 + 양옆)·양옆 집·전봇대·위 작은 도리이
 // 장면의 상징이라 이 공간 계단만 붉은 난간을 둠 (맵 계단 가드 제거와는 별개)
-const RED = mat('#c8452f', { roughness: 0.6 })
+const RED = mat('#a9543a', { roughness: 0.6 })
 const HOUSE_WALLS = ['#e8e1d3', '#d9cfbf', '#cfd6d8', '#e3d6c4']
 const HOUSE_ROOF = mat('#3f4448', { flat: true })
 const WINDOW_WARM = mat('#ffe2b0', { emissive: '#ffb45e', emissiveIntensity: 0.8 })
@@ -587,7 +583,7 @@ function SakuraCrossing({ w = 36, d }) {
 // 영화 속 건물을 옮기지 않고, 일본 옛 온천 본관·제등 찻집 거리의 공통 요소로만 만든 독자 디자인
 const NIGHT_STONE = mat('#5a5550', { roughness: 1 })
 const SHOP_WOOD = ['#5a2d22', '#4a3326', '#6b3a2a']
-const LANTERN_RED = mat('#d23a24', { emissive: '#ff5a2e', emissiveIntensity: 1.2 })
+const LANTERN_RED = mat('#ad4e38', { emissive: '#ff5a2e', emissiveIntensity: 1.2 })
 const BATH_WOOD = mat('#4a3022', { roughness: 0.9 })
 const BATH_PLASTER = mat('#e9dcc0', { roughness: 0.9 })
 const NOREN_BLUE = mat('#1e3a8a', { roughness: 1 })

@@ -1,18 +1,14 @@
-import { useEffect, useState } from 'react'
-import Scene from './game/Scene.jsx'
-import UiRoot from './components/movieZone/UiRoot.jsx'
-import OwnerPage from './components/boss/OwnerPage.jsx'
-import StudioPanel from './components/sg/StudioPanel.jsx'
-import AdminPage from './components/admin/AdminPage.jsx'
-import AdminLauncher from './components/admin/AdminLauncher.jsx'
-import CheerGame from './components/sg/CheerGame.jsx'
-import AuditionPanel from './components/sg/AuditionPanel.jsx'
-import KpopGuide from './components/sg/KpopGuide.jsx'
-import KeyHints from './components/sg/KeyHints.jsx'
-import ClockTowerMap from './components/sg/ClockTowerMap.jsx'
-import KpopIntro from './components/sg/KpopIntro.jsx'
-import { LoginModal } from './components/auth/LoginPage.jsx'
+import { Suspense, lazy, useEffect, useState } from 'react'
+import { LoginGate, LoginModal, MapLoading } from './components/auth/LoginPage.jsx'
+import { loadGame } from './components/auth/jm_preload.js'
 import { USE_SERVER, openLogin, useSessionStore } from './api/session.js'
+
+// [지민] 게임 화면(3D 맵 + 게임 UI, three.js·물리 엔진 포함 약 7MB)은 따로 떼어 받음 (11/27)
+//   → 받는 동안 첫 화면 묶음(약 220KB)만으로 로딩 화면을 먼저 보여 줌 (흐름: components/auth/jm_preload.js). 게임 화면 목록은 GameRoot.jsx
+const GameRoot = lazy(loadGame)
+// 사장님·관리자 화면도 따로 (첫 화면에 필요 없는 큰 묶음을 같이 받지 않게)
+const OwnerPage = lazy(() => import('./components/boss/OwnerPage.jsx'))
+const AdminPage = lazy(() => import('./components/admin/AdminPage.jsx'))
 
 // 주소 # 뒤로 화면 전환 (라우터 라이브러리 없이)
 //   #/       → 3D 맵 + 게임 UI(대화창·스탬프북·쿠폰함)  — 혜진
@@ -31,8 +27,8 @@ function useHashRoute() {
 
 export default function App() {
   const route = useHashRoute()
-  // [지민] 서버 모드(VITE_API_URL): 로그인 없이 맵을 둘러볼 수 있고, 스탬프를 받으려 할 때 로그인 창이 뜸
-  //        사장님·관리자 화면은 계정이 있어야 의미가 있으니 들어오자마자 로그인 창을 띄움 (mock 모드는 예전 그대로)
+  // [지민] 서버 모드(VITE_API_URL): 손님 없음 (11/27) — 로그인해야 캐릭터로 들어감. 로그인 전엔 맵 전체 + 로그인 창
+  //        사장님·관리자 화면은 들어오자마자 로그인 창을 띄움 (mock 모드는 예전 그대로 로그인 없이)
   const loggedIn = useSessionStore((s) => Boolean(s.user))
   const staffRoute = route === '/owner' || route === '/admin'
   useEffect(() => {
@@ -42,25 +38,22 @@ export default function App() {
   if (staffRoute) {
     return (
       <>
-        {route === '/owner' ? <OwnerPage /> : <AdminPage />}
+        <Suspense fallback={null}>{route === '/owner' ? <OwnerPage /> : <AdminPage />}</Suspense>
         <LoginModal />
       </>
     )
   }
 
+  // 로그인 전(서버 모드): 맵은 그리되 캐릭터·게임 UI 없이(locked) → 로딩이 끝나면 맵 위에 로그인 창
+  //   로그인하면 같은 맵에서 바로 캐릭터가 생김 (로딩 화면은 처음 한 번만)
+  const locked = USE_SERVER && !loggedIn
+  //   로그인 버튼을 누른 뒤 "입장하는 중…" 카드는 GameRoot.jsx가 띄우고 걷음 (캐릭터가 서고 첫 화면이 그려질 때까지)
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-      <Scene />
-      <UiRoot />
-      <StudioPanel />
-      <AdminLauncher />
-      <CheerGame />
-      <AuditionPanel />
-      <KpopGuide />
-      <KeyHints />
-      <ClockTowerMap />
-      <KpopIntro />
-      <LoginModal />
-    </div>
+    <>
+      <Suspense fallback={<MapLoading />}>
+        <GameRoot locked={locked} />
+      </Suspense>
+      {locked ? <LoginGate /> : <LoginModal />}
+    </>
   )
 }

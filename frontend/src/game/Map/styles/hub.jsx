@@ -2,9 +2,12 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { GEO, mat } from './kit.jsx'
-import { getSignTexture } from './textures.js'
+import { getSignTexture, getTiledTexture, TILE_METERS } from './textures.js'
+import { HUB_GARDEN_BORDER, HUB_GARDEN_STONE } from '../../data/hubGardenLayout.js'
 import { NIGHT_UNIFORM, colorize, nightGlow, piece } from './dateCourse.jsx'
+import { getHubMapTexture } from './bk_hubMapTexture.js'
 
 // 중앙 광장(hub.json) 전용 스타일: 나침반 바닥 무늬, 시계탑, 나무 둘레 벤치, 방향 표지판, 안내 지도판,
 // 퍼걸러 쉼터, 푸드트럭, 버스킹 무대.
@@ -87,16 +90,173 @@ const benchParts = (len = 1.8) => [
   ...[-len / 2 + 0.12, len / 2 - 0.12].map((x) => piece('box', [x, 0.22, 0], [0.08, 0.44, 0.45], C.dark)),
 ]
 
+const GARDEN_BORDER = mat(HUB_GARDEN_BORDER)
+const GARDEN_STONE = mat(HUB_GARDEN_STONE)
+const INLAY_MAT = mat('#f7e9cb')
+const BORDER_INLAY = new THREE.MeshStandardMaterial({
+  color: HUB_GARDEN_BORDER, roughness: .85,
+  polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -3,
+})
+const GROUND_DETAIL = { noShadow: true }
+let paverMaterial
+
+function gardenPavers() {
+  if (!paverMaterial) {
+    const map = getTiledTexture('hubLimestone', 1, 1)
+    paverMaterial = new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: .045, roughness: .88 })
+  }
+  return paverMaterial
+}
+
+function promenadeStrip(points, from, to) {
+  const vertices = []
+  const uv = []
+  const indices = []
+  for (const [i, [x, z]] of points.entries()) {
+    const [prevX, prevZ] = points[Math.max(0, i - 1)]
+    const [nextX, nextZ] = points[Math.min(points.length - 1, i + 1)]
+    const dx = nextX - prevX
+    const dz = nextZ - prevZ
+    const length = Math.hypot(dx, dz)
+    for (const offset of [from, to]) {
+      const px = x - dz / length * offset
+      const pz = z + dx / length * offset
+      vertices.push(px, 0, pz)
+      uv.push(px / TILE_METERS.hubLimestone, -pz / TILE_METERS.hubLimestone)
+    }
+    if (i) {
+      const n = i * 2
+      indices.push(n - 2, n - 1, n, n - 1, n + 1, n)
+    }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+export function HubPromenade({ item }) {
+  const { points, width } = item.ribbon
+  const [edge, surface] = useMemo(() => {
+    const outer = width / 2
+    const inner = outer - .23
+    return [
+      merge([promenadeStrip(points, -outer, -inner), promenadeStrip(points, inner, outer)]),
+      promenadeStrip(points, -inner, inner),
+    ]
+  }, [points, width])
+  return (
+    <group userData={GROUND_DETAIL}>
+      <mesh geometry={edge} material={GARDEN_BORDER} position-y={.045} userData={GROUND_DETAIL} />
+      <mesh geometry={surface} material={gardenPavers()} position-y={.045} userData={GROUND_DETAIL} />
+    </group>
+  )
+}
+
+export function HubGardenCourt({ item }) {
+  const radius = item.size[0] / 2
+  const geometry = cached(`garden-court:${radius}`, () => {
+    const surface = new THREE.CircleGeometry(radius - .33, 64).rotateX(-Math.PI / 2)
+    const uv = surface.attributes.uv
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, surface.attributes.position.getX(i) / TILE_METERS.hubLimestone,
+        -surface.attributes.position.getZ(i) / TILE_METERS.hubLimestone)
+    }
+    return surface
+  })
+  const border = cached(`garden-court-edge:${radius}`, () => new THREE.RingGeometry(radius - .33, radius, 64).rotateX(-Math.PI / 2))
+  const [inner, outer] = useMemo(() => [
+    new THREE.RingGeometry(radius - .65, radius - .55, 64).rotateX(-Math.PI / 2),
+    new THREE.RingGeometry(radius - .21, radius - .13, 64).rotateX(-Math.PI / 2),
+  ], [radius])
+  return (
+    <group position-y={.068}>
+      <mesh geometry={border} material={GARDEN_BORDER} userData={GROUND_DETAIL} dispose={null} />
+      <mesh geometry={geometry} material={gardenPavers()} userData={GROUND_DETAIL} dispose={null} />
+      <mesh geometry={inner} material={BORDER_INLAY} position-y={.009} userData={GROUND_DETAIL} />
+      <mesh geometry={outer} material={INLAY_MAT} position-y={.012} userData={GROUND_DETAIL} />
+    </group>
+  )
+}
+
+export function HubCompassBorder({ item }) {
+  const radius = item.size[0] / 2
+  const rings = useMemo(() => [
+    new THREE.RingGeometry(radius - .59, radius, 96).rotateX(-Math.PI / 2),
+    new THREE.RingGeometry(radius - .41, radius - .25, 96).rotateX(-Math.PI / 2),
+  ], [radius])
+  return (
+    <group position-y={.132}>
+      <mesh geometry={rings[0]} material={GARDEN_STONE} userData={GROUND_DETAIL} />
+      <mesh geometry={rings[1]} material={BORDER_INLAY} position-y={.007} userData={GROUND_DETAIL} />
+    </group>
+  )
+}
+
+export function HubGardenLantern() {
+  const geometry = cached('garden-lantern', () => merge([
+    piece('box', [0, .075, 0], [.32, .15, .32], C.stoneDark),
+    piece('box', [0, .43, 0], [.12, .69, .12], '#4e554c'),
+    piece('box', [0, .78, 0], [.27, .07, .27], '#4e554c'),
+    piece('box', [0, .862, 0], [.2, .12, .2], C.lamp, 1.35),
+    piece('box', [0, .947, 0], [.31, .055, .31], '#4e554c'),
+  ]))
+  return <mesh geometry={geometry} material={HUB_MAT} dispose={null} />
+}
+
+let plantingSoil
+const PLANTING_CIRCLE = new THREE.CircleGeometry(.467, 40).rotateX(-Math.PI / 2)
+const PLANTING_EDGE = new THREE.RingGeometry(.467, .5, 40).rotateX(-Math.PI / 2)
+
+export function HubPlantingBed({ item }) {
+  const [w, , d] = item.size
+  if (!plantingSoil) {
+    const map = getTiledTexture('hubSoil', 2, 2)
+    plantingSoil = new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: .035, roughness: .97 })
+  }
+  return (
+    <group scale={[w, 1, d]}>
+      <mesh geometry={PLANTING_CIRCLE} material={plantingSoil} userData={GROUND_DETAIL} dispose={null} />
+      <mesh geometry={PLANTING_EDGE} material={GARDEN_STONE} userData={GROUND_DETAIL} dispose={null} />
+    </group>
+  )
+}
+
+export function HubLoungeChair({ item }) {
+  const upholstery = item.color
+  const geometry = cached(`lounge-chair:${upholstery}`, () => {
+    const cushion = (w, h, d, rounding, color, x, y, z, tilt = 0) =>
+      colorize(new RoundedBoxGeometry(w, h, d, 3, rounding).rotateX(tilt).translate(x, y, z), color)
+    const seatColor = new THREE.Color(upholstery).lerp(new THREE.Color('#fff3df'), .19)
+    return merge([
+      cushion(.99, .22, .92, .105, upholstery, 0, .2, 0),
+      cushion(.74, .24, .66, .115, seatColor, 0, .36, .08),
+      cushion(.92, .58, .25, .12, upholstery, 0, .57, -.32, -.14),
+      ...[-1, 1].flatMap(x => [
+        cushion(.22, .26, .74, .105, upholstery, x * .4, .48, .025),
+        ...[-.31, .31].map(z => piece('box', [x * .33, .066, z], [.12, .132, .12], '#635348')),
+      ]),
+    ])
+  })
+  return <mesh geometry={geometry} material={HUB_MAT} dispose={null} />
+}
+
 // ════════════════════════════════════════════
 // 나침반 바닥 무늬: 광장 가운데 큰 원. 네 구역 방향으로 구역 색 화살표 (북=JM, 동=BK, 남=HJ, 서=SG)
 // ════════════════════════════════════════════
-let compassTexture = null
-function getCompassTexture() {
-  if (compassTexture) return compassTexture
+let compassTextures = null
+function getCompassTextures() {
+  if (compassTextures) return compassTextures
   const S = 1024
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = S
   const ctx = canvas.getContext('2d')
+  const ledCanvas = canvas.cloneNode()
+  const led = ledCanvas.getContext('2d')
+  led.fillStyle = '#000000'
+  led.fillRect(0, 0, S, S)
   const c = S / 2
   const ring = (r, color, width) => {
     ctx.strokeStyle = color
@@ -120,6 +280,7 @@ function getCompassTexture() {
   ring(c - 8, '#b9a58e', 14)
   ring(c - 40, '#d4c4ae', 6)
   ring(c * 0.55, '#d4c4ae', 6)
+  ring(c * 0.76, '#aa9a8366', 2.8)
   // 네 방향 화살표 (캔버스 위 = 북쪽 = -z)
   const dirs = [
     ['JM', -Math.PI / 2],
@@ -141,18 +302,27 @@ function getCompassTexture() {
     ctx.restore()
     // 구역 이름: 시계탑(가운데)을 기준으로 회전 → 시계탑 쪽에서 바깥(그 구역 방향)을 바라보면 바로 읽힘 (글자 위쪽이 바깥을 향함)
     const r = c - 150
-    ctx.save()
-    ctx.translate(c + Math.cos(a) * r, c + Math.sin(a) * r)
-    ctx.rotate(a + Math.PI / 2)
-    ctx.fillStyle = '#5b4636'
-    ctx.font = 'bold 54px sans-serif'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.lineWidth = 8
-    ctx.strokeStyle = 'rgba(251,243,230,0.85)'
-    ctx.strokeText(ZONE[key].area, 0, 0)
-    ctx.fillText(ZONE[key].area, 0, 0)
-    ctx.restore()
+    const { area, color } = ZONE[key]
+    for (const ink of [ctx, led]) {
+      ink.save()
+      ink.translate(c + Math.cos(a) * r, c + Math.sin(a) * r)
+      ink.rotate(a + Math.PI / 2)
+      ink.font = 'bold 54px sans-serif'
+      ink.textAlign = 'center'
+      ink.textBaseline = 'middle'
+      if (ink === ctx) {
+        ink.fillStyle = '#5b4636'
+        ink.lineWidth = 8
+        ink.strokeStyle = 'rgba(251,243,230,0.85)'
+        ink.strokeText(area, 0, 0)
+      } else {
+        ink.fillStyle = color
+        ink.shadowColor = `${color}55`
+        ink.shadowBlur = 6
+      }
+      ink.fillText(area, 0, 0)
+      ink.restore()
+    }
   }
   // 대각선 작은 화살
   for (let i = 0; i < 4; i++) {
@@ -176,10 +346,23 @@ function getCompassTexture() {
   ctx.beginPath()
   ctx.arc(c, c, 36, 0, Math.PI * 2)
   ctx.fill()
-  compassTexture = new THREE.CanvasTexture(canvas)
-  compassTexture.colorSpace = THREE.SRGBColorSpace
-  compassTexture.anisotropy = 4
-  return compassTexture
+  // Fine mineral flecks tie the compass inlay to the paving without obscuring its labels.
+  const grain = seeded(721)
+  for (let i = 0; i < 15500; i++) {
+    const x = grain() * c * 2
+    const y = grain() * c * 2
+    if (Math.hypot(x - c, y - c) > c - 2) continue
+    ctx.fillStyle = i % 3 === 0 ? '#72664c2d' : '#fff9db4a'
+    ctx.fillRect(x, y, 1 + grain() * 2, 1 + grain() * 2)
+  }
+  const [map, emissiveMap] = [canvas, ledCanvas].map((source) => {
+    const texture = new THREE.CanvasTexture(source)
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.anisotropy = 4
+    return texture
+  })
+  compassTextures = { map, emissiveMap }
+  return compassTextures
 }
 const COMPASS_GEO = new THREE.CircleGeometry(0.5, 64).rotateX(-Math.PI / 2)
 let compassMat = null
@@ -187,7 +370,14 @@ let compassMat = null
 export function HubCompass({ item }) {
   const [w] = item.size
   if (!compassMat) {
-    compassMat = new THREE.MeshStandardMaterial({ map: getCompassTexture(), roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 })
+    compassMat = nightGlow(new THREE.MeshStandardMaterial({
+      ...getCompassTextures(),
+      emissive: '#ffffff',
+      emissiveIntensity: 0,
+      roughness: 0.9,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    }), 0.62)
   }
   return <mesh geometry={COMPASS_GEO} material={compassMat} position={[0, 0.14, 0]} scale={[w, 1, w]} receiveShadow userData={{ noShadow: true }} />
 }
@@ -381,74 +571,9 @@ function signMaterial(text, bg, fg = '#3b3633', aspect = BOARD.len / BOARD.h) {
 // ════════════════════════════════════════════
 // 안내 지도판: 지붕 달린 게시판 + 미니 지도(광장 가운데, 네 구역, 현재 위치)
 // ════════════════════════════════════════════
-let mapTexture = null
-function getMapTexture() {
-  if (mapTexture) return mapTexture
-  const W = 512
-  const H = 340
-  const canvas = document.createElement('canvas')
-  canvas.width = W
-  canvas.height = H
-  const ctx = canvas.getContext('2d')
-  ctx.fillStyle = '#fffaf0'
-  ctx.fillRect(0, 0, W, H)
-  ctx.fillStyle = '#3b3633'
-  ctx.font = 'bold 30px sans-serif'
-  ctx.textAlign = 'left'
-  ctx.fillText('SceneWalk 안내 지도', 20, 42)
-  const cx = 300
-  const cy = 190
-  const u = 46
-  // 길
-  ctx.fillStyle = '#d6cfc4'
-  ctx.fillRect(cx - 8, cy - u * 2.6, 16, u * 5.2)
-  ctx.fillRect(cx - u * 2.6, cy - 8, u * 5.2, 16)
-  const box = (x, y, w, h, color, label) => {
-    ctx.fillStyle = color
-    ctx.fillRect(x, y, w, h)
-    ctx.fillStyle = '#3b3633'
-    ctx.textAlign = 'center'
-    // 칸 폭에 맞게 글자 크기 줄임
-    let size = 20
-    do {
-      ctx.font = `bold ${size}px sans-serif`
-      size -= 1
-    } while (ctx.measureText(label).width > w - 6 && size > 10)
-    ctx.fillText(label, x + w / 2, y + h / 2 + size * 0.35)
-  }
-  box(cx - u * 0.85, cy - u * 2.75, u * 1.7, u * 1.4, ZONE.JM.color, ZONE.JM.area)
-  box(cx + u * 1.35, cy - u * 0.7, u * 1.4, u * 1.4, ZONE.BK.color, ZONE.BK.area)
-  box(cx - u * 0.85, cy + u * 1.35, u * 1.7, u * 1.4, ZONE.HJ.color, ZONE.HJ.area)
-  box(cx - u * 2.75, cy - u * 0.7, u * 1.4, u * 1.4, ZONE.SG.color, ZONE.SG.area)
-  ctx.fillStyle = '#e9e1d4'
-  ctx.fillRect(cx - u * 0.6, cy - u * 0.6, u * 1.2, u * 1.2)
-  ctx.fillStyle = '#ff5c8a'
-  ctx.beginPath()
-  ctx.arc(cx, cy + u * 0.3, 9, 0, Math.PI * 2)
-  ctx.fill()
-  // 범례
-  ctx.textAlign = 'left'
-  ctx.font = '18px sans-serif'
-  const rows = ['JM', 'BK', 'HJ', 'SG'].map((key) => [key, ZONE[key].area])
-  rows.forEach(([key, label], i) => {
-    ctx.fillStyle = ZONE[key].color
-    ctx.fillRect(20, 82 + i * 36, 22, 22)
-    ctx.fillStyle = '#3b3633'
-    ctx.fillText(label, 52, 100 + i * 36)
-  })
-  ctx.fillStyle = '#ff5c8a'
-  ctx.beginPath()
-  ctx.arc(31, 245, 9, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.fillStyle = '#3b3633'
-  ctx.fillText('현재 위치', 52, 251)
-  mapTexture = new THREE.CanvasTexture(canvas)
-  mapTexture.colorSpace = THREE.SRGBColorSpace
-  return mapTexture
-}
 let mapMat = null
 
-export function HubMapBoard() {
+export function HubMapBoard({ item }) {
   const geometry = cached('mapBoard', () =>
     merge([
       ...[-1.35, 1.35].map((x) => piece('box', [x, 1.25, 0], [0.12, 2.5, 0.12], C.woodDark)),
@@ -459,11 +584,15 @@ export function HubMapBoard() {
       piece('box', [0, 0.45, 0.06], [2.4, 0.08, 0.2], C.wood),
     ]),
   )
-  if (!mapMat) mapMat = nightGlow(new THREE.MeshStandardMaterial({ map: getMapTexture(), emissive: '#ffffff', emissiveMap: getMapTexture(), emissiveIntensity: 0.12 }), 0.75)
+  if (!mapMat) {
+    const map = getHubMapTexture(item.position)
+    mapMat = nightGlow(new THREE.MeshStandardMaterial({ map, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.12 }), 0.75)
+  }
   return (
     <group>
       <mesh geometry={geometry} material={HUB_MAT} castShadow />
       <mesh geometry={GEO.plane} material={mapMat} position={[0, 1.55, 0.02]} scale={[2.4, 1.6, 1]} />
+      <mesh geometry={GEO.plane} material={mapMat} position={[0, 1.55, -0.08]} rotation={[0, Math.PI, 0]} scale={[2.4, 1.6, 1]} />
     </group>
   )
 }

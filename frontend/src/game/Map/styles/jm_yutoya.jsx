@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { hipRoofGeometry } from './geometry.js'
@@ -6,6 +6,8 @@ import { Ball, Box, Cyl, GEO, Instances, mat, texMat } from './kit.jsx'
 import { canvasTexture, getJpSignTexture, GlowMaterial, JP_FONT } from './jm_landmarks.jsx'
 import { JmGrandBridge } from './jm_kyoto.jsx'
 import { WadeSplash } from './jm_water.jsx'
+import { rebuild as rebuildMerged } from './jm_perf.jsx'
+import { HERBS, useYuHerb } from './jm_yuBath.jsx'
 
 // 애니메이션 구역(JM) 큰 여관 「湯灯屋」 (11/25 다시 지음) — 담당: 지민
 // 참고: 지민이 보낸 사진들
@@ -16,9 +18,10 @@ import { WadeSplash } from './jm_water.jsx'
 // 걷는 판정(바닥판·벽·난간·계단·누각·가구)은 생성 스크립트(gen-jm-kyoto.mjs 7-5)가 item.yutoya와 같은 값으로 깔고, 여기서는 그림만
 // 로컬 좌표: 건물 가운데, +z = 정면, y = 앞마당 바닥
 
-const RED = '#b9443a'
-const RED_DARK = '#7d2a22'
-const VERM = '#d2412a'
+// (11/26 지민 요청: 너무 빨강빨강) 영화 속 온천장처럼 채도를 낮춘 녹슨 벽돌빛 · 짙은 나무빛 붉은색
+const RED = '#a9543a' // 여관 앞 큰 다리(jmGrandBridge)와 같은 빨강 — 11/27 지민: 회갈색으로 빠진 붉은색을 다리 색으로 통일. 어두운 붉은색은 같은 색조의 #7d3d2a
+const RED_DARK = '#6a3428'
+const VERM = '#a9543a'
 const GREEN = '#3f7a5c'
 const GREEN_DARK = '#2c5a43'
 const GOLD = '#d4a83e'
@@ -57,7 +60,7 @@ function cofferTexture() {
   const tex = canvasTexture('yu-coffer', 128, 128, (ctx, w, h) => {
     ctx.fillStyle = '#4a1410'
     ctx.fillRect(0, 0, w, h)
-    ctx.fillStyle = '#7a2218'
+    ctx.fillStyle = '#7d3d2a'
     ctx.fillRect(8, 8, w - 16, h - 16)
     ctx.strokeStyle = '#d4a83e'
     ctx.lineWidth = 3
@@ -76,7 +79,7 @@ function cofferTexture() {
     ctx.stroke()
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2
-      ctx.fillStyle = i % 2 ? '#2f7a5c' : '#b8322a'
+      ctx.fillStyle = i % 2 ? '#2f7a5c' : '#a9543a'
       ctx.beginPath()
       ctx.ellipse(64 + Math.cos(a) * 18, 64 + Math.sin(a) * 18, 7, 4, a, 0, Math.PI * 2)
       ctx.fill()
@@ -99,7 +102,7 @@ function cofferTexture() {
 
 // 금색 꽃 패널 n칸 (회랑 앞판·연회장 띠). 칸마다 둥근 꽃 화환
 const WREATH = [
-  ['#c23b3b', '#e48a8a'],
+  ['#a9543a', '#e48a8a'],
   ['#3b6fc2', '#8ab0e4'],
   ['#8a3bc2', '#c89ae4'],
   ['#d9822b', '#f2c27a'],
@@ -215,6 +218,11 @@ function FarOnly({ radius, children }) {
   const acc = useRef(1)
   const v = useMemo(() => new THREE.Vector3(), [])
   useFrame(({ camera }, dt) => {
+    if (camera.userData.showFullMap && ref.current) {
+      ref.current.visible = false
+      acc.current = 1
+      return
+    }
     acc.current += dt
     if (acc.current < 0.25 || !ref.current) return
     acc.current = 0
@@ -223,7 +231,7 @@ function FarOnly({ radius, children }) {
   })
   return <group ref={ref} userData={{ noMerge: true }}>{children}</group>
 }
-const ENTRY_GLOW = new THREE.MeshStandardMaterial({ color: '#7a4a24', emissive: '#f0a85a', emissiveIntensity: 0.55, roughness: 1 })
+const ENTRY_GLOW = new THREE.MeshStandardMaterial({ color: '#594b38', emissive: '#f0a85a', emissiveIntensity: 0.55, roughness: 1 })
 
 // 1층 옆벽 소나무 벽화
 function pineMuralTexture() {
@@ -286,7 +294,7 @@ function dragonTexture() {
     ctx.strokeStyle = '#7fc48a'
     ctx.lineWidth = 5
     ctx.stroke()
-    ctx.fillStyle = '#d0402e'
+    ctx.fillStyle = '#a9543a'
     ctx.beginPath()
     ctx.arc(w / 2, 52, 22, 0, Math.PI * 2)
     ctx.fill()
@@ -459,7 +467,7 @@ function YuEave({ w, d, y, out = 1.1 }) {
 }
 
 // (11/26 점검: 여관 겉모습 퀄리티) 밋밋한 붉은 벽 → 층마다 짙은 나무 띠 + 일정 간격 붉은 기둥, 1층 처마 밑 붉은 초롱 줄, 옆면 층 난간
-const LANTERN_M = mat('#e0442e', { emissive: '#ff6a3a', emissiveIntensity: 0.9 })
+const LANTERN_M = mat('#a26a5b', { emissive: '#ff6a3a', emissiveIntensity: 0.9 })
 function YuWallDetail({ W, D, Y }) {
   const { lv, base } = Y
   const R = lv[5]
@@ -555,19 +563,39 @@ function Pine({ p, s = 1, flip = 1 }) {
 
 // ── 본체 ───────────────────────────────────
 // 카메라가 가까울 때만 보이는 묶음 (0.25초마다 거리 확인). 큰 건물 안쪽처럼 늘 그려지는 큰 소품의 렉 줄이기용
-export function NearOnly({ radius, children }) {
+// (11/26 최적화) 묶음 안의 안 움직이는 부품도 재질별로 합쳐 그림 (jm_perf rebuild) — 예전엔 noMerge라 여관 안 수천 개 부품이 하나하나 그려졌음
+//   합친 메시는 이 묶음 안에 두어서 거리별 숨기기는 그대로. 움직이는 부품은 userData.noMerge로 빼야 함
+export function NearOnly({ radius, children, merge = true }) {
   const ref = useRef(null)
+  const root = useRef(null)
+  const holder = useRef(null)
   const tmp = useMemo(() => ({ p: null, next: 0 }), [])
   useFrame(({ camera, clock }) => {
     const g = ref.current
+    if (camera.userData.showFullMap && g) {
+      g.visible = true
+      tmp.next = 0
+      return
+    }
     if (!g || clock.elapsedTime < tmp.next) return
     tmp.next = clock.elapsedTime + 0.25
     tmp.p = tmp.p ?? g.position.clone()
     g.getWorldPosition(tmp.p)
     g.visible = camera.position.distanceTo(tmp.p) < radius
   })
-  // noMerge: 맵의 메시 합치기(jm_perf)가 이 묶음 안을 합치지 않게 → 거리별로 숨기기가 동작
-  return <group ref={ref} userData={{ noMerge: true }}>{children}</group>
+  useLayoutEffect(() => {
+    if (merge && root.current && holder.current) rebuildMerged(root.current, holder.current)
+  })
+  useLayoutEffect(() => () => {
+    for (const c of [...(holder.current?.children ?? [])]) c.geometry.dispose()
+  }, [])
+  // noMerge: 맵의 메시 합치기(jm_perf withMerge)가 바깥에서 이 묶음을 통째로 합치지 않게 → 거리별로 숨기기가 동작
+  return (
+    <group ref={ref} userData={{ noMerge: true }}>
+      <group ref={root}>{children}</group>
+      <group ref={holder} />
+    </group>
+  )
 }
 
 export function JmYutoya({ item }) {
@@ -584,11 +612,11 @@ export function JmYutoya({ item }) {
         <YuGroundHall W={W} D={D} Y={Y} />
         <YuFloors W={W} D={D} Y={Y} />
         <YuPavilion Y={Y} />
+        <YuGuestShaft Y={Y} />
         <YuInnerBridge Y={Y} />
         <YuBathWing Y={Y} />
         <YuBanquetRooms W={W} D={D} Y={Y} />
-        <YuOffice W={W} D={D} Y={Y} />
-        <YuStaffShaft Y={Y} />
+        {!Y.top && <YuOffice W={W} D={D} Y={Y} />}{/* (11/27) 3층 나안은 jm_yuTop.jsx */}
       </NearOnly>
     </group>
   )
@@ -689,7 +717,15 @@ function YuExterior({ W, D, Y, sign }) {
       const y0 = lv[k]
       const h = (lv[k + 1] - lv[k]) * 0.52
       const y = y0 + (lv[k + 1] - lv[k]) * 0.5
-      for (const [sx, len] of [[-(W / 2 + 4.8) / 2, W / 2 - 4.8 - 0.6], [(W / 2 + 4.8) / 2, W / 2 - 4.8 - 0.6]]) out.push({ p: [sx, y, front + 0.03], s: [len, h], r: 0 })
+      for (const [sx, len] of [[-(W / 2 + 4.8) / 2, W / 2 - 4.8 - 0.6], [(W / 2 + 4.8) / 2, W / 2 - 4.8 - 0.6]]) {
+        const fd = Y.feastDoor
+        if (k === 1 && sx > 0 && fd) {
+          // (11/27) 2층 연회장 미닫이 자리는 격자창을 비움
+          for (const [a, b] of [[sx - len / 2, fd.x0 - 0.3], [fd.x1 + 0.3, sx + len / 2]]) if (b - a > 0.5) out.push({ p: [(a + b) / 2, y, front + 0.03], s: [b - a, h], r: 0 })
+          continue
+        }
+        out.push({ p: [sx, y, front + 0.03], s: [len, h], r: 0 })
+      }
       out.push({ p: [0, y, -front - 0.03], s: [W - 1.2, h], r: Math.PI })
       for (const s of [-1, 1]) out.push({ p: [s * (W / 2 + 0.03), y, 0], s: [D - 1.2, h], r: (s * Math.PI) / 2 })
     }
@@ -703,20 +739,30 @@ function YuExterior({ W, D, Y, sign }) {
       {rectHoles([-(W + 1) / 2, -(D + 1) / 2, (W + 1) / 2, (D + 1) / 2], Y.floorHoles).map(([x0, z0, x1, z1], i) => (
         <Box key={`bs${i}`} p={[(x0 + x1) / 2, base / 2, (z0 + z1) / 2]} s={[x1 - x0, base, z1 - z0]} c={STONE} />
       ))}
-      {range(3).map((i) => (
-        <Box key={i} p={[0, 0.1 + i * 0.2, front + 1.7 - i * 0.4]} s={[9, 0.2, 0.4]} c="#b5ad9f" />
+      {/* (11/27) 바깥 돌계단 없앰 — 현관 흙바닥이 마당 높이 (생성 스크립트 YU_DOMA). 문 옆 벽 밑 기단 구멍 자리는 벽으로 막음 */}
+      {Y.doma && [[Y.doma.x0, -door / 2], [door / 2, Y.doma.x1]].map(([a, b]) => (
+        <Box key={`dw${a}`} p={[(a + b) / 2, base / 2, front - wt / 2]} s={[b - a, base, wt]} c={RED} />
       ))}
       {/* 바깥 벽 (안쪽 면은 각 층 그림이 덮음) */}
       <Box p={[0, (base + R) / 2, -front + wt / 2]} s={[W, R - base, wt]} c={RED} />
       {[-1, 1].map((s) => (
         <group key={s}>
           <Box p={[s * (W / 2 - wt / 2), (base + R) / 2, 0]} s={[wt, R - base, D]} c={RED} />
-          <Box p={[s * (door / 2 + side / 2), (base + R) / 2, front - wt / 2]} s={[side, R - base, wt]} c={RED} />
+          {s > 0 && Y.feastDoor ? (
+            // (11/27) 2층 연회장 미닫이 자리(x0 ~ x1, 2층 바닥 ~ +h)는 비움
+            [[door / 2, Y.feastDoor.x0, base, R], [Y.feastDoor.x1, W / 2, base, R], [Y.feastDoor.x0, Y.feastDoor.x1, base, lv[1]], [Y.feastDoor.x0, Y.feastDoor.x1, lv[1] + Y.feastDoor.h, R]].map(([a, b, y0, y1]) => (
+              <Box key={`${a}${y0}`} p={[(a + b) / 2, (y0 + y1) / 2, front - wt / 2]} s={[b - a, y1 - y0, wt]} c={RED} />
+            ))
+          ) : (
+            <Box p={[s * (door / 2 + side / 2), (base + R) / 2, front - wt / 2]} s={[side, R - base, wt]} c={RED} />
+          )}
         </group>
       ))}
       <Box p={[0, (base + doorH + R) / 2, front - wt / 2]} s={[door, R - base - doorH, wt]} c={RED} />
-      {/* 1층 아래 짙은 나무 띠 + 모서리 기둥 */}
-      <Box p={[0, base + 0.5, front + 0.02]} s={[W, 1, 0.05]} c={DARK} />
+      {/* 1층 아래 짙은 나무 띠 + 모서리 기둥 — (11/27) 띠가 정문 자리까지 가로질러 입구 아래쪽을 막아서, 문 양옆 두 조각으로 나눔 */}
+      {[-1, 1].map((s) => (
+        <Box key={`skirt${s}`} p={[s * (door / 2 + side / 2), base + 0.5, front + 0.02]} s={[side, 1, 0.05]} c={DARK} />
+      ))}
       {[-1, 1].map((sx) => [-1, 1].map((sz) => <Box key={`${sx}${sz}`} p={[sx * (W / 2 - 0.1), (base + R) / 2, sz * (front - 0.1)]} s={[0.4, R - base, 0.4]} c={RED_DARK} />))}
       {/* 격자창 */}
       {windows.map((w, i) => (
@@ -777,7 +823,7 @@ function YuExterior({ W, D, Y, sign }) {
         ))}
         <Box p={[0, base + doorH + 0.05, 0.08]} s={[door + 0.4, 0.16, 0.18]} c="#2a1a12" />
         <Box p={[0, base + 0.04, 0.1]} s={[door + 0.3, 0.08, 0.3]} c="#3a2a1c" />
-        <NorenSplit w={door - 0.1} h={1.5} y={base + doorH - 0.05} z={0.14} />
+        <NorenSplit w={door - 0.1} h={1.2} y={base + doorH - 0.05} z={0.14} />
       </group>
       {/* 큰 지붕 */}
       <Box p={[0, R + 0.15, 0]} s={[W, 0.3, D]} c={RED_DARK} />
@@ -825,6 +871,659 @@ function YuExterior({ W, D, Y, sign }) {
 }
 
 // ── 1층 큰 홀: 나무 마루, 가운데 붉은 길과 등불, 양옆 탕 칸, 앞쪽 접수대 ──
+// ── (11/26 지민이 보낸 영화 장면) 현관 안쪽 ─────────────
+// 작은 문 → 어두운 돌바닥(신 벗는 곳) + 디딤돌 + 마루 턱, 붉은 칠 벽에 짙은 나무 기둥과 보, 보에 줄줄이 걸린 나무 패,
+// 접수대 뒤 금 병풍(붓꽃), 벽 등, 쌓아 둔 보라 방석. 글자는 우리 것(湯灯屋)만
+function entryTagTexture() {
+  return canvasTexture('jmyu:entrytag', 64, 160, (ctx, w, h) => {
+    ctx.fillStyle = '#e9dcc0'
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = '#7d3d2a'
+    ctx.fillRect(0, 0, w, 14)
+    ctx.fillStyle = '#3a2416'
+    ctx.font = `bold 30px ${JP_FONT}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ;['湯', '灯', '屋'].forEach((ch, i) => ctx.fillText(ch, w / 2, 40 + i * 38))
+  })
+}
+function irisScreenTexture() {
+  return canvasTexture('jmyu:irisscreen', 512, 256, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, 0, h)
+    g.addColorStop(0, '#e9b84a')
+    g.addColorStop(1, '#d49a30')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, w, h)
+    for (let i = 0; i < 14; i++) {
+      const x = 20 + i * 36 + Math.sin(i * 2.7) * 8
+      ctx.strokeStyle = '#4f7a3a'
+      ctx.lineWidth = 4
+      for (let k = -1; k <= 1; k++) {
+        ctx.beginPath()
+        ctx.moveTo(x, h)
+        ctx.quadraticCurveTo(x + k * 10, h * 0.6, x + k * 18, h * (0.35 + Math.abs(k) * 0.12))
+        ctx.stroke()
+      }
+      if (i % 2 === 0) {
+        ctx.fillStyle = i % 4 ? '#6a4aa0' : '#8a6ac8'
+        for (let p = 0; p < 3; p++) {
+          ctx.beginPath()
+          ctx.ellipse(x + (p - 1) * 8, h * 0.32 + (p === 1 ? -8 : 0), 7, 13, (p - 1) * 0.6, 0, Math.PI * 2)
+          ctx.fill()
+        }
+      }
+    }
+  })
+}
+function sunHillsTexture() {
+  return canvasTexture('jmyu:sunhills', 256, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#2a3a2e'
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = '#d9b84a'
+    ctx.beginPath()
+    ctx.arc(w * 0.55, h * 0.38, 26, 0, Math.PI * 2)
+    ctx.fill()
+    ;[[0.15, 0.3], [0.38, 0.22], [0.62, 0.32], [0.85, 0.26]].forEach(([x, y], i) => {
+      ctx.fillStyle = i % 2 ? '#3f7a4a' : '#2f6a3c'
+      ctx.beginPath()
+      ctx.moveTo(w * (x - 0.16), h)
+      ctx.quadraticCurveTo(w * x, h * y - 10, w * (x + 0.16), h)
+      ctx.fill()
+    })
+    ctx.strokeStyle = '#c9a24a'
+    ctx.lineWidth = 6
+    ctx.strokeRect(3, 3, w - 6, h - 6)
+  })
+}
+// (11/27 지민이 보낸 영화 장면) 금 병풍: 등꽃 넝쿨이 위에서 늘어지고 아래에 국화·붓꽃
+function wisteriaScreenTexture() {
+  return canvasTexture('jmyu:wisteriascreen', 512, 320, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, w, h)
+    g.addColorStop(0, '#f0c25a')
+    g.addColorStop(1, '#d9a23a')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, w, h)
+    for (let k = 0; k < 5; k++) {
+      const x = 40 + k * 105 + Math.sin(k * 1.7) * 14
+      ctx.strokeStyle = '#6a5a3a'
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.moveTo(x - 30, 0)
+      ctx.quadraticCurveTo(x + 10, 30, x, 60)
+      ctx.stroke()
+      for (let j = 0; j < 9; j++) {
+        const t = j / 9
+        ctx.fillStyle = j % 3 === 0 ? '#9a7ac8' : j % 3 === 1 ? '#b79ae0' : '#7f5ab0'
+        ctx.beginPath()
+        ctx.ellipse(x + Math.sin(j * 1.3) * 6, 55 + t * 130, 11 - t * 6, 8, 0, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      ctx.fillStyle = '#7a9a4a'
+      for (let j = 0; j < 3; j++) {
+        ctx.beginPath()
+        ctx.ellipse(x - 22 + j * 20, 40 + j * 6, 12, 5, 0.5 - j * 0.4, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+    // 아래 국화 두 송이 + 붓꽃 잎
+    ;[[110, 255, '#f4e3a0'], [330, 270, '#f7f0dc']].forEach(([cx, cy, c]) => {
+      for (let p = 0; p < 18; p++) {
+        const a = (p / 18) * Math.PI * 2
+        ctx.fillStyle = c
+        ctx.beginPath()
+        ctx.ellipse(cx + Math.cos(a) * 18, cy + Math.sin(a) * 18, 14, 5, a, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      ctx.fillStyle = '#c99a2a'
+      ctx.beginPath()
+      ctx.arc(cx, cy, 9, 0, Math.PI * 2)
+      ctx.fill()
+    })
+    ctx.strokeStyle = '#4f7a3a'
+    ctx.lineWidth = 4
+    for (let i = 0; i < 7; i++) {
+      const x = 200 + i * 40
+      ctx.beginPath()
+      ctx.moveTo(x, h)
+      ctx.quadraticCurveTo(x + 8, h - 40, x + 16, h - 75)
+      ctx.stroke()
+    }
+    ctx.strokeStyle = '#2a1a12'
+    ctx.lineWidth = 8
+    ctx.strokeRect(4, 4, w - 8, h - 8)
+  })
+}
+// (11/27) 들어서면 정면을 가리는 붉은 벽: 짙은 기둥 + 머리 위 보 + 보에 줄줄이 걸린 나무 패(앞면), 뒷면엔 백합 그림판
+function YuEntryScreen({ E, base }) {
+  const wisteria = useMemo(() => wisteriaScreenTexture(), [])
+  // (11/27 3차 지민 요청) 가림막처럼 보이던 기둥·나무 패·등 → 2층 바닥 밑까지 닿는 매끈한 벽. 큰 금 병풍은 접힌 모양 그대로 반듯하게
+  const x0 = E.x0 ?? -E.w / 2
+  const x1 = E.x1 ?? E.w / 2
+  const w = x1 - x0
+  const cx = (x0 + x1) / 2
+  // 병풍 6폭: 이웃한 폭끼리 모서리가 딱 붙는 지그재그(병풍 접힌 모양). 벽 앞 0.35m에서 시작
+  const by = useMemo(() => {
+    const n = 6
+    const pw = 1.4
+    const ph = 2.8
+    const th = 0.38 // 폭마다 꺾인 각도
+    const span = n * pw * Math.cos(th)
+    let px = x0 + 9.6 - span / 2
+    let pz = 0
+    const panels = []
+    for (let k = 0; k < n; k++) {
+      const a = k % 2 ? -th : th // (x, z) 방향: 앞으로 나왔다 들어갔다
+      const nx = px + pw * Math.cos(a)
+      const nz = pz + pw * Math.sin(a)
+      panels.push({ p: [(px + nx) / 2, (pz + nz) / 2], r: -a, edge: [px, pz] })
+      px = nx
+      pz = nz
+    }
+    panels.push({ edge: [px, pz] })
+    return { panels, pw, ph }
+  }, [x0])
+  return (
+    <group position={[0, base, E.z]}>
+      {/* 벽: 붉은 칠 + 아래 짙은 걸레받이 + 1m 높이 금 띠 + 위 나무 테 (앞뒤 같음) */}
+      <Box p={[cx, E.h / 2, 0]} s={[w, E.h, 0.24]} c={RED} />
+      {[-1, 1].map((f) => (
+        <group key={f}>
+          <Box p={[cx, 0.12, f * 0.13]} s={[w, 0.24, 0.04]} c={DARK} />
+          <Box p={[cx, 1.0, f * 0.13]} s={[w, 0.05, 0.03]} m={GOLD_M} />
+          <Box p={[cx, E.h - 0.12, f * 0.14]} s={[w, 0.24, 0.06]} c="#3a2214" />
+        </group>
+      ))}
+      {/* 큰 금 병풍 (등꽃) — 폭마다 검은 옻칠 테, 꺾이는 모서리마다 기둥 하나 */}
+      <group position={[0, 0, 0.35]}>
+        {by.panels.filter((pn) => pn.p).map((pn, k) => (
+          <group key={k} position={[pn.p[0], 0, pn.p[1]]} rotation={[0, pn.r, 0]}>
+            <mesh position={[0, by.ph / 2 + 0.1, 0]}>
+              <planeGeometry args={[by.pw - 0.06, by.ph - 0.06]} />
+              <meshStandardMaterial map={wisteria} side={THREE.DoubleSide} roughness={0.45} metalness={0.2} />
+            </mesh>
+            <Box p={[0, by.ph + 0.1, 0]} s={[by.pw, 0.06, 0.05]} c="#1e140f" />
+            <Box p={[0, 0.1, 0]} s={[by.pw, 0.06, 0.05]} c="#1e140f" />
+          </group>
+        ))}
+        {by.panels.map((pn, k) => (
+          <Box key={`e${k}`} p={[pn.edge[0], by.ph / 2 + 0.1, pn.edge[1]]} s={[0.06, by.ph + 0.06, 0.06]} c="#1e140f" />
+        ))}
+      </group>
+    </group>
+  )
+}
+function YuEntryHall({ ix, iz, base, H, door, doorH, doma }) {
+  const tag = useMemo(() => entryTagTexture(), [])
+  const iris = useMemo(() => irisScreenTexture(), [])
+  const hills = useMemo(() => sunHillsTexture(), [])
+  const wisteria = useMemo(() => wisteriaScreenTexture(), [])
+  const posts = useMemo(() => {
+    const out = []
+    for (let x = door / 2 + 0.25; x < ix - 0.5; x += 3.2) out.push(x, -x)
+    return out
+  }, [ix, door])
+  // (11/27) 현관: 흙바닥(마당 높이, 기단에 뚫린 자리) → 큰 디딤돌 단(0.3) → 마루 턱(0.6). 두 단 충돌·돌 그림은 생성 스크립트 stairs
+  const D = doma ?? { x0: -(door / 2 + 0.8), x1: door / 2 + 0.8, z0: iz - 2.6, z1: iz + 0.8, step: iz - 1.5 }
+  const dw = D.x1 - D.x0
+  const dc = (D.x0 + D.x1) / 2
+  const mid = (D.z0 + D.step) / 2 // 아래 단(돌)과 위 단(마루) 경계
+  return (
+    <group>
+      {/* 흙바닥: 어두운 돌판 + 줄눈 (문 밖 기단 끝까지) */}
+      {/* 섬 윗면 잔디판(+0.04)보다 위에 깔아야 보임 */}
+      <Box p={[dc, 0.06, (D.step + D.z1) / 2]} s={[dw, 0.04, D.z1 - D.step]} c="#4a4a4c" />
+      {range(Math.floor((D.z1 - D.step) / 0.6)).map((k) => (
+        <Box key={k} p={[dc, 0.082, D.step + 0.6 * (k + 1)]} s={[dw, 0.005, 0.03]} c="#2a2a2c" />
+      ))}
+      {[-1, 0, 1].map((k) => (
+        <Box key={`v${k}`} p={[dc + k * (dw / 4), 0.082, (D.step + D.z1) / 2]} s={[0.03, 0.005, D.z1 - D.step]} c="#2a2a2c" />
+      ))}
+      {/* 흙바닥 양옆: 기단 단면을 짙은 나무판으로 */}
+      {[D.x0, D.x1].map((x) => (
+        <Box key={`sd${x}`} p={[x, base / 2, (D.z0 + iz) / 2]} s={[0.06, base, iz - D.z0]} c="#3a2214" />
+      ))}
+      {/* 위 단: 마루판을 덮고 짙은 나무 턱(上がり框) */}
+      <Box p={[dc, base + 0.012, (D.z0 + mid) / 2]} s={[dw, 0.024, mid - D.z0]} c="#9a6a42" />
+      <Box p={[dc, base - 0.05, mid]} s={[dw + 0.06, 0.12, 0.14]} c="#2a1a12" />
+      <Box p={[dc, (base * 0.5 + base) / 2, mid + 0.02]} s={[dw, base * 0.5, 0.05]} c="#3a2214" />
+      {/* 아래 단 위 큰 디딤돌 (영화처럼 넓적한 돌) */}
+      <mesh position={[dc - 0.15, base * 0.5 + 0.03, (mid + D.step) / 2]} scale={[0.95, 0.07, 0.3]} geometry={GEO.sphere}>
+        <meshStandardMaterial color="#c4bcaa" roughness={0.55} />
+      </mesh>
+      {/* 짙은 나무 기둥 + 머리 높이 보 + 아래 굽 */}
+      {posts.map((x) => (
+        <Box key={x} p={[x, base + H / 2, iz - 0.12]} s={[0.26, H, 0.2]} c="#3a2214" />
+      ))}
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          <Box p={[s * (ix / 2 + door / 4), base + doorH + 0.35, iz - 0.12]} s={[ix - door / 2, 0.24, 0.2]} c="#3a2214" />
+          <Box p={[s * (ix / 2 + door / 4), base + 0.12, iz - 0.06]} s={[ix - door / 2, 0.24, 0.1]} c="#3a2214" />
+        </group>
+      ))}
+      {/* 보에 줄줄이 걸린 나무 패 (현관 양옆) */}
+      {[-1, 1].map((s) =>
+        range(8).map((k) => (
+          <mesh key={`${s}${k}`} position={[s * (door / 2 + 0.6 + k * 0.32), base + doorH + 0.02, iz - 0.25]}>
+            <planeGeometry args={[0.2, 0.5]} />
+            <meshStandardMaterial map={tag} side={THREE.DoubleSide} />
+          </mesh>
+        )),
+      )}
+      {/* 벽 등 */}
+      {posts.slice(0, 4).map((x) => (
+        <group key={`l${x}`} position={[x, base + 2.6, iz - 0.3]}>
+          <Box p={[0, -0.12, 0.08]} s={[0.04, 0.3, 0.16]} c="#b8913c" />
+          <Ball p={[0, 0.06, -0.08]} rad={0.15} m={GLOBE} />
+        </group>
+      ))}
+      {/* 접수대 뒤 금 병풍(붓꽃, 4폭 지그재그) */}
+      <group position={[12.6, base, 12.25]} rotation={[0, Math.PI, 0]}>
+        {range(4).map((k) => (
+          <mesh key={k} position={[(k - 1.5) * 0.88, 0.95, k % 2 ? 0.12 : 0]} rotation={[0, k % 2 ? -0.28 : 0.28, 0]}>
+            <planeGeometry args={[0.9, 1.7]} />
+            <meshStandardMaterial map={iris} side={THREE.DoubleSide} roughness={0.5} metalness={0.15} />
+          </mesh>
+        ))}
+        <Box p={[0, 1.82, 0.06]} s={[3.6, 0.05, 0.08]} c="#2a1a12" />
+      </group>
+      {/* 접수대 앞판: 해와 산 그림 + 붉은 난간 (帳場 상자 위에 덧댐) */}
+      <group position={[12.6, base, 11.0]} rotation={[0, Math.PI, 0]}>
+        <mesh position={[0, 0.55, 0.47]}>
+          <planeGeometry args={[2.6, 0.8]} />
+          <meshStandardMaterial map={hills} />
+        </mesh>
+        <Box p={[0, 1.5, 0.42]} s={[3.5, 0.08, 0.08]} c="#a9543a" />
+        <Box p={[0, 1.25, 0.42]} s={[3.5, 0.06, 0.06]} c="#a9543a" />
+        {[-1.7, -0.57, 0.57, 1.7].map((x) => (
+          <group key={x}>
+            <Box p={[x, 1.25, 0.42]} s={[0.08, 0.5, 0.08]} c="#a9543a" />
+            <Box p={[x, 1.55, 0.42]} s={[0.12, 0.08, 0.12]} m={GOLD_M} />
+          </group>
+        ))}
+      </group>
+      {/* 쌓아 둔 보라 방석 */}
+      <group position={[15.8, base, 11.3]}>
+        {range(8).map((k) => (
+          <Box key={k} p={[0, 0.06 + k * 0.11, 0]} s={[0.75, 0.1, 0.75]} c={k % 2 ? '#6a3a8a' : '#7a4a9a'} />
+        ))}
+      </group>
+    </group>
+  )
+}
+// ── (11/26 지민 요청: 영화 속 로비는 아주 작음) 작은 로비 ↔ 목욕탕 칸막이: 로비 쪽 붉은 칠 + 짙은 기둥, 목욕탕 쪽 나무판, 가운데 문에 「大湯」 노렌 ──
+function YuLobbyPartition({ L, base, H }) {
+  const d0 = L.door.x - L.door.w / 2
+  const d1 = L.door.x + L.door.w / 2
+  const pieces = [[L.x0, d0], [d1, L.x1]]
+  const noren = useMemo(() => getJpSignTexture('大湯', '#1e3a6a', '#f3e6c8', L.door.w / 1.1), [L.door.w])
+  return (
+    <group>
+      {pieces.map(([a, b]) => (
+        <group key={a}>
+          <Box p={[(a + b) / 2, base + H / 2, L.z + 0.07]} s={[b - a, H, 0.12]} c="#a9543a" />
+          <Box p={[(a + b) / 2, base + H / 2, L.z - 0.07]} s={[b - a, H, 0.12]} c="#8a6a48" />
+          {range(Math.floor((b - a) / 3.2) + 1).map((i) => (
+            <Box key={i} p={[a + 0.15 + i * ((b - a - 0.3) / Math.max(1, Math.floor((b - a) / 3.2))), base + H / 2, L.z + 0.16]} s={[0.24, H, 0.1]} c="#3a2214" />
+          ))}
+          <Box p={[(a + b) / 2, base + 0.12, L.z + 0.15]} s={[b - a, 0.24, 0.08]} c="#3a2214" />
+        </group>
+      ))}
+      <Box p={[L.door.x, base + L.door.h + (H - L.door.h) / 2, L.z]} s={[L.door.w, H - L.door.h, 0.26]} c="#a9543a" />
+      {[d0, d1].map((x) => (
+        <Box key={x} p={[x, base + L.door.h / 2, L.z]} s={[0.18, L.door.h, 0.34]} c="#2a1a12" />
+      ))}
+      <Box p={[L.door.x, base + L.door.h + 0.06, L.z]} s={[L.door.w + 0.36, 0.14, 0.36]} c="#2a1a12" />
+      {[1, -1].map((sd) => (
+        <mesh key={sd} position={[L.door.x, base + L.door.h - 0.55, L.z + sd * 0.2]} rotation={[0, sd > 0 ? 0 : Math.PI, 0]}>
+          <planeGeometry args={[L.door.w - 0.1, 1.0]} />
+          <meshStandardMaterial map={noren} side={THREE.DoubleSide} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+// ── (11/26) 홀 다리 밑 큰 목욕탕 ─────────────
+// 영화 장면: 가운데 붉은 길 양옆으로 낮은 칸막이로 나뉜 탕 칸, 칸마다 둥글게 꺼진 큰 탕(크림색 테두리 + 노르스름한 약탕 물),
+//   밧줄 감은 큰 나무 욕조, 작은 나무 들통·비누, 길 위 붉은 긴 의자(보라 방석). 걷는 판정은 생성 스크립트(YU_HALL_BATH)
+const HB_RIM = mat('#e2d3b0', { roughness: 0.85 })
+const HB_WATER = mat('#d6cf72', { emissive: '#8a8a2a', emissiveIntensity: 0.25, roughness: 0.15, transparent: true, opacity: 0.88 })
+const HB_WOOD = mat('#9a6a3a', { roughness: 0.7 })
+const HB_ROPE = mat('#c9a86a', { roughness: 0.9 })
+const HB_PART = mat('#b8b48a', { roughness: 0.8 })
+function HbBucket({ p, soap }) {
+  return (
+    <group position={p}>
+      <mesh position={[0, 0.13, 0]}>
+        <cylinderGeometry args={[0.17, 0.15, 0.26, 12, 1, true]} />
+        <primitive object={HB_WOOD} attach="material" />
+      </mesh>
+      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.15, 12]} />
+        <primitive object={HB_WOOD} attach="material" />
+      </mesh>
+      {[0.06, 0.2].map((y) => (
+        <mesh key={y} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.165, 0.012, 4, 16]} />
+          <primitive object={HB_ROPE} attach="material" />
+        </mesh>
+      ))}
+      {soap && <Box p={[0, 0.06, 0]} s={[0.12, 0.05, 0.08]} c="#e8a090" />}
+    </group>
+  )
+}
+// (11/26 지민 요청) 물 효과: 두 장의 물결 노멀맵이 서로 다른 방향으로 흘러 일렁임 + 가끔 번지는 둥근 물결 + 들어가면 물 튐(WadeSplash)
+function waterNormalTexture() {
+  const tex = canvasTexture('jmyu:waternormal', 256, 256, (ctx, w, h) => {
+    const img = ctx.createImageData(w, h)
+    const H = (x, y) => {
+      const u = (x / w) * Math.PI * 2
+      const v = (y / h) * Math.PI * 2
+      return Math.sin(u * 3 + v * 2) * 0.5 + Math.sin(u * 5 - v * 3 + 1.3) * 0.3 + Math.sin(u * 2 + v * 7 + 2.1) * 0.2 + Math.sin(u * 9 + v * 4) * 0.12
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dx = (H(x + 1, y) - H(x - 1, y)) * 6
+      const dy = (H(x, y + 1) - H(x, y - 1)) * 6
+      const l = Math.hypot(dx, dy, 1)
+      const i = (y * w + x) * 4
+      img.data[i] = ((-dx / l) * 0.5 + 0.5) * 255
+      img.data[i + 1] = ((-dy / l) * 0.5 + 0.5) * 255
+      img.data[i + 2] = ((1 / l) * 0.5 + 0.5) * 255
+      img.data[i + 3] = 255
+    }
+    ctx.putImageData(img, 0, 0)
+  })
+  tex.colorSpace = THREE.NoColorSpace
+  return tex
+}
+const HERB_TMP = new THREE.Color()
+function useWaterMaterial(color, rx, rz, herb = false) {
+  const mats = useMemo(() => {
+    const n1 = tiled(waterNormalTexture(), rx / 1.6, rz / 1.6)
+    const m = new THREE.MeshStandardMaterial({ color, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.86, normalMap: n1, normalScale: new THREE.Vector2(0.6, 0.6), emissive: color, emissiveIntensity: 0.12, depthWrite: false })
+    return { m, n1 }
+  }, [color, rx, rz])
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime
+    mats.n1.offset.set(Math.sin(t * 0.13) * 0.4 + t * 0.03, Math.cos(t * 0.11) * 0.4 - t * 0.02)
+    mats.m.normalScale.setScalar(0.5 + Math.sin(t * 0.9) * 0.12)
+    // (11/27 누각 기능 1) 큰 목욕탕 탕은 누각 앞 약탕 패 색으로 천천히 바뀜 (jm_yuBath.jsx)
+    if (herb) {
+      HERB_TMP.set(HERBS[useYuHerb.getState().i]?.color ?? color)
+      mats.m.color.lerp(HERB_TMP, 0.03)
+      mats.m.emissive.lerp(HERB_TMP, 0.03)
+    }
+  })
+  return mats.m
+}
+function ellipseRing(rx, rz, t, h) {
+  const shape = new THREE.Shape()
+  shape.absellipse(0, 0, rx + t, rz + t, 0, Math.PI * 2, false)
+  const hole = new THREE.Path()
+  hole.absellipse(0, 0, rx, rz, 0, Math.PI * 2, true)
+  shape.holes.push(hole)
+  return new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.06, bevelSegments: 2, curveSegments: 72 })
+}
+function ellipseDisc(rx, rz) {
+  const shape = new THREE.Shape()
+  shape.absellipse(0, 0, rx, rz, 0, Math.PI * 2, false)
+  return new THREE.ShapeGeometry(shape, 72)
+}
+// 둥근 물결: 탕 안 아무 데서나 번졌다 사라짐 (탕마다 3개)
+function HbRipples({ rx, rz, y }) {
+  const st = useMemo(() => Array.from({ length: 3 }, (_, i) => ({ x: 0, z: 0, t0: -i * 1.3, m: new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }) })), [])
+  const refs = useRef([])
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime
+    st.forEach((r, i) => {
+      const m = refs.current[i]
+      if (!m) return
+      let u = (t - r.t0) / 3.6
+      if (u > 1 || u < 0) {
+        r.t0 = t
+        const a = Math.random() * Math.PI * 2
+        const k = Math.sqrt(Math.random()) * 0.7
+        r.x = Math.cos(a) * rx * k
+        r.z = Math.sin(a) * rz * k
+        u = 0
+      }
+      const sc = 0.2 + u * 1.8
+      m.position.set(r.x, y + 0.01, r.z)
+      m.scale.set(sc, sc, 1)
+      r.m.opacity = 0.35 * (1 - u)
+    })
+  })
+  return st.map((r, i) => <mesh key={i} ref={(el) => (refs.current[i] = el)} geometry={RIPPLE_GEO} material={r.m} rotation={[-Math.PI / 2, 0, 0]} userData={{ noMerge: true }} />)
+}
+// 실제처럼 피어오르는 김: 물 위 낮게 깔려 천천히 도는 안개 + 위로 솟으며 퍼지고 옅어지는 큰 김 덩어리 (탕 넓이만큼 많이)
+// (11/26 최적화) 김 덩어리마다 스프라이트(그리기 1번씩, 탕 하나에 20~26번) → 탕마다 인스턴스 한 덩어리(그리기 1번)
+//   카메라를 바라보는 판(빌보드)을 셰이더에서 만들고, 덩어리마다 투명도·회전은 인스턴스 속성으로
+const STEAM_VERT = /* glsl */ `
+attribute float aOpacity;
+attribute float aRot;
+varying vec2 vUv;
+varying float vOp;
+void main() {
+  vUv = uv;
+  vOp = aOpacity;
+  vec4 c = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  float sx = length(instanceMatrix[0].xyz);
+  float sy = length(instanceMatrix[1].xyz);
+  float cs = cos(aRot), sn = sin(aRot);
+  vec2 p = vec2(position.x * cs - position.y * sn, position.x * sn + position.y * cs);
+  c.xy += p * vec2(sx, sy);
+  gl_Position = projectionMatrix * c;
+}`
+const STEAM_FRAG = /* glsl */ `
+uniform sampler2D map;
+uniform vec3 color;
+varying vec2 vUv;
+varying float vOp;
+void main() {
+  vec4 t = texture2D(map, vUv);
+  gl_FragColor = vec4(color * t.rgb, t.a * vOp);
+  if (gl_FragColor.a < 0.004) discard;
+}`
+let steamMat = null
+function steamMaterial() {
+  if (steamMat) return steamMat
+  steamMat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: steamTexture() }, color: { value: new THREE.Color('#fffaf0') } },
+    vertexShader: STEAM_VERT, fragmentShader: STEAM_FRAG, transparent: true, depthWrite: false,
+  })
+  return steamMat
+}
+function HbSteam({ rx, rz, y, rise = 6.5 }) {
+  const puffs = useMemo(() => {
+    const n = Math.min(22, Math.max(8, Math.round(rx * rz * 0.9)))
+    const out = []
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + i * 0.7
+      const k = Math.sqrt(((i * 0.618) % 1)) * 0.75
+      out.push({ kind: 'rise', x: Math.cos(a) * rx * k, z: Math.sin(a) * rz * k, phase: (i * 0.37) % 1, seed: i * 1.7, size: 2.0 + ((i * 0.29) % 1) * 1.8, speed: 0.07 + ((i * 0.13) % 1) * 0.05 })
+    }
+    for (let i = 0; i < 4; i++) out.push({ kind: 'mist', x: 0, z: 0, phase: i / 4, seed: 50 + i * 2.3, size: Math.max(rx, rz) * 1.5, speed: 0.03 })
+    return out
+  }, [rx, rz])
+  const n = puffs.length
+  const ref = useRef(null)
+  const attrs = useMemo(() => ({ op: new THREE.InstancedBufferAttribute(new Float32Array(n), 1), rot: new THREE.InstancedBufferAttribute(new Float32Array(n), 1) }), [n])
+  const geo = useMemo(() => {
+    const g = new THREE.PlaneGeometry(1, 1)
+    g.setAttribute('aOpacity', attrs.op)
+    g.setAttribute('aRot', attrs.rot)
+    return g
+  }, [attrs])
+  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() }), [])
+  useFrame(({ clock }) => {
+    const mesh = ref.current
+    if (!mesh) return
+    const t = clock.elapsedTime
+    puffs.forEach((p, i) => {
+      let op
+      if (p.kind === 'mist') {
+        const a = t * 0.05 + p.seed
+        tmp.p.set(Math.cos(a) * rx * 0.3, y + 0.35 + Math.sin(t * 0.3 + p.seed) * 0.08, Math.sin(a) * rz * 0.3)
+        tmp.s.set(p.size, p.size * 0.35, 1)
+        op = 0.32 + Math.sin(t * 0.4 + p.seed) * 0.08
+        attrs.rot.array[i] = 0
+      } else {
+        const u = (t * p.speed + p.phase) % 1
+        const swayX = Math.sin(t * 0.6 + p.seed) * 0.6 * u + Math.sin(t * 0.23 + p.seed * 2) * 0.3
+        const swayZ = Math.cos(t * 0.5 + p.seed) * 0.5 * u
+        tmp.p.set(p.x + swayX, y + 0.3 + u * rise, p.z + swayZ)
+        const sc = p.size * (0.45 + u * 1.6)
+        tmp.s.set(sc, sc, 1)
+        op = 0.5 * Math.sin(Math.PI * Math.min(1, u * 1.4)) * (1 - u * 0.5)
+        attrs.rot.array[i] = p.seed + t * 0.05 * (i % 2 ? 1 : -1)
+      }
+      tmp.m.compose(tmp.p, tmp.q, tmp.s)
+      mesh.setMatrixAt(i, tmp.m)
+      attrs.op.array[i] = op
+    })
+    mesh.instanceMatrix.needsUpdate = true
+    attrs.op.needsUpdate = true
+    attrs.rot.needsUpdate = true
+  })
+  return <instancedMesh ref={ref} args={[geo, steamMaterial(), n]} frustumCulled={false} renderOrder={2} userData={{ noMerge: true }} />
+}
+function HbTub({ x, z, rx, rz, rim, water, i }) {
+  const geo = useMemo(() => ({ ring: ellipseRing(rx, rz, 0.4, rim), disc: ellipseDisc(rx, rz) }), [rx, rz, rim])
+  const wmat = useWaterMaterial('#8ed6cc', rx, rz, true) // 지민 요청: 녹색 기가 도는 하늘색 (약탕 패로 바뀜)
+  return (
+    <group position={[x, 0, z]}>
+      <mesh geometry={geo.ring} rotation={[-Math.PI / 2, 0, 0]} material={HB_RIM} />
+      <mesh geometry={geo.disc} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
+        <meshStandardMaterial color="#4f8f8a" roughness={0.6} />
+      </mesh>
+      <mesh geometry={geo.disc} rotation={[-Math.PI / 2, 0, 0]} position={[0, water, 0]} material={wmat} userData={{ noMerge: true }} />
+      <HbRipples rx={rx} rz={rz} y={water} />
+      <WadeSplash w={rx * 1.6} len={rz * 1.6} y={water} />
+      <HbSteam rx={rx} rz={rz} y={water} />
+      <HbBucket p={[rx + 0.9, 0, 0.6]} soap={i % 2 === 0} />
+      <HbBucket p={[rx * 0.4, 0, rz + 0.9]} />
+    </group>
+  )
+}
+function YuHallBaths({ HB, base }) {
+  const rim = HB.rim ?? 0.5
+  const water = HB.water ?? 0.4
+  const ph = HB.part?.h ?? 2.4
+  return (
+    <group position={[0, base, 0]}>
+      {/* (11/26 지민 요청: 사진처럼 칸막이, 신들 기준이라 사람보다 높게) 연두빛 판 + 나무 기둥·갓 */}
+      {(HB.part?.segs ?? []).map(([x0, z0, x1, z1], i) => {
+        const len = Math.hypot(x1 - x0, z1 - z0)
+        const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0)
+        const n = Math.max(1, Math.round(len / 1.8))
+        return (
+          <group key={`pt${i}`} position={[(x0 + x1) / 2, 0, (z0 + z1) / 2]} rotation={[0, alongX ? 0 : Math.PI / 2, 0]}>
+            <mesh position={[0, ph / 2, 0]} scale={[len, ph, 0.15]} geometry={GEO.box} material={HB_PART} />
+            <Box p={[0, ph + 0.04, 0]} s={[len + 0.1, 0.08, 0.26]} c="#8a6a48" />
+            <Box p={[0, 0.12, 0]} s={[len, 0.24, 0.2]} c="#6a4a30" />
+            {range(n + 1).map((k) => (
+              <Box key={k} p={[-len / 2 + (k * len) / n, ph / 2, 0]} s={[0.12, ph, 0.22]} c="#8a6a48" />
+            ))}
+          </group>
+        )
+      })}
+      {HB.tubs.map(([x, z, rx, rz], i) => (
+        <HbTub key={i} x={x} z={z} rx={rx} rz={rz ?? rx} rim={rim} water={water} i={i} />
+      ))}
+      {/* 밟고 오르는 돌 */}
+      {(HB.steps ?? []).map(([x, z], i) => (
+        <mesh key={`s${i}`} position={[x, 0.15, z]} scale={[0.55, 0.15, 0.55]} geometry={GEO.sphere}>
+          <meshStandardMaterial color="#b9b2a2" roughness={0.7} flatShading />
+        </mesh>
+      ))}
+      {/* 밧줄 감은 큰 나무 욕조 (물 + 띠 두 줄 + 받침 돌) */}
+      {HB.barrels.map(([x, z, r], i) => (
+        <group key={`b${i}`} position={[x, 0, z]}>
+          <mesh position={[0, 0.12, 0]}>
+            <cylinderGeometry args={[r + 0.12, r + 0.16, 0.24, 28]} />
+            <primitive object={HB_RIM} attach="material" />
+          </mesh>
+          <mesh position={[0, 0.55, 0]}>
+            <cylinderGeometry args={[r, r * 0.92, 0.65, 28, 1, true]} />
+            <meshStandardMaterial color="#8a5a30" roughness={0.7} side={THREE.DoubleSide} />
+          </mesh>
+          {[0.4, 0.75].map((y) => (
+            <mesh key={y} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[r * (1.0 - (0.8 - y) * 0.1) + 0.01, 0.04, 6, 32]} />
+              <primitive object={HB_ROPE} attach="material" />
+            </mesh>
+          ))}
+          <mesh position={[0, 0.78, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[r - 0.04, 28]} />
+            <meshStandardMaterial color="#8ed6cc" emissive="#2f6a64" emissiveIntensity={0.25} roughness={0.08} />
+          </mesh>
+          <HbSteam rx={r * 0.8} rz={r * 0.8} y={0.78} rise={4} />
+          <HbBucket p={[r + 0.5, 0, -0.2]} soap />
+        </group>
+      ))}
+      {/* (11/27 한 공간 큰 목욕탕) 가운데 붉은 나무 길 + 길가 등 + 씻는 곳 + 노렌 입구 + 로비 쪽 벽 */}
+      {HB.path && (
+        <group>
+          <Box p={[(HB.path.x0 + HB.path.x1) / 2, 0.035, (HB.path.z0 + HB.path.z1) / 2]} s={[HB.path.x1 - HB.path.x0, 0.07, HB.path.z1 - HB.path.z0]} c="#7d3d2a" />
+          {range(Math.floor((HB.path.z1 - HB.path.z0) / 0.6)).map((k) => (
+            <Box key={k} p={[(HB.path.x0 + HB.path.x1) / 2, 0.072, HB.path.z0 + 0.6 * (k + 1)]} s={[HB.path.x1 - HB.path.x0, 0.005, 0.03]} c="#4a2418" />
+          ))}
+          {[HB.path.x0, HB.path.x1].map((x) => <Box key={x} p={[x, 0.08, (HB.path.z0 + HB.path.z1) / 2]} s={[0.12, 0.16, HB.path.z1 - HB.path.z0]} c="#3a1a12" />)}
+        </group>
+      )}
+      {(HB.lamps ?? []).map(([x, z], i) => (
+        <group key={`lp${i}`} position={[x, 0, z]}>
+          <Box p={[0, 1.15, 0]} s={[0.14, 2.3, 0.14]} c="#5a3d2a" />
+          <Box p={[0, 2.32, 0]} s={[0.3, 0.06, 0.3]} c="#3a2214" />
+          <Ball p={[0, 2.6, 0]} rad={0.26} m={GLOBE} />
+        </group>
+      ))}
+      {(HB.wash ?? []).map(([x, z], i) => (
+        <group key={`w${i}`} position={[x, 0, z]}>
+          <Box p={[0, 0.16, 0]} s={[0.5, 0.32, 0.4]} c="#8a6a48" />
+          <mesh position={[0, 0.06, -0.55]}>
+            <cylinderGeometry args={[0.32, 0.26, 0.12, 16]} />
+            <primitive object={HB_WOOD} attach="material" />
+          </mesh>
+          <HbBucket p={[0.55, 0, -0.1]} soap={i % 2 === 0} />
+        </group>
+      ))}
+      {HB.noren && (
+        <group position={[0, 0, HB.noren.z]}>
+          {range(3).map((k) => {
+            const w = (HB.noren.x1 - HB.noren.x0) / 3
+            return (
+              <mesh key={k} position={[HB.noren.x0 + w * (k + 0.5), 2.6, 0.05]}>
+                <planeGeometry args={[w - 0.06, 1.3]} />
+                <meshStandardMaterial color={k === 1 ? '#2f4f8a' : '#24407a'} side={THREE.DoubleSide} roughness={0.9} />
+              </mesh>
+            )
+          })}
+          <Box p={[(HB.noren.x0 + HB.noren.x1) / 2, 3.28, 0.05]} s={[HB.noren.x1 - HB.noren.x0 + 0.3, 0.08, 0.08]} c="#3a2214" />
+          <mesh position={[(HB.noren.x0 + HB.noren.x1) / 2, 2.7, 0.07]}>
+            <planeGeometry args={[0.9, 0.9]} />
+            <meshStandardMaterial map={getJpSignTexture('ゆ', '#2f4f8a', '#f5f0e6', 1)} transparent side={THREE.DoubleSide} />
+          </mesh>
+        </group>
+      )}
+      {(HB.walls ?? []).map(([x0, z0, x1, z1], i) => {
+        const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0)
+        const len = Math.hypot(x1 - x0, z1 - z0)
+        const hh = HB.wallH ?? 6.7
+        return <Box key={`wl${i}`} p={[(x0 + x1) / 2, hh / 2, (z0 + z1) / 2]} s={alongX ? [len, hh, 0.25] : [0.25, hh, len]} c={RED} />
+      })}
+      {/* 길 위 붉은 긴 의자 + 보라 방석 */}
+      {HB.benches.map(([x, z, len], i) => (
+        <group key={`n${i}`} position={[x, 0, z]}>
+          <Box p={[0, 0.38, 0]} s={[0.62, 0.1, len]} c="#a9543a" />
+          <Box p={[0, 0.17, 0]} s={[0.5, 0.34, len - 0.2]} c="#7d3d2a" />
+          {[-1, 0, 1].map((k) => (
+            <Box key={k} p={[0, 0.45, k * (len / 3)]} s={[0.48, 0.05, len / 3 - 0.12]} c="#7a4a9a" />
+          ))}
+        </group>
+      ))}
+    </group>
+  )
+}
 function YuGroundHall({ W, D, Y }) {
   const { base, wt, pav, lv, bath } = Y
   const ix = W / 2 - wt
@@ -834,7 +1533,7 @@ function YuGroundHall({ W, D, Y }) {
   const pine = useMemo(() => pineMuralTexture(), [])
   const lamps = useMemo(() => {
     const out = []
-    for (let z = iz - 2.2; z > pav.z1 + 0.6; z -= 2.2) for (const s of [-1, 1]) out.push([s * 1.55, z])
+    for (let z = 6.6; z > pav.z1 + 0.6; z -= 2.2) for (const s of [-1, 1]) out.push([s * 1.55, z])
     return out
   }, [iz, pav.z1])
   return (
@@ -847,27 +1546,24 @@ function YuGroundHall({ W, D, Y }) {
         </mesh>
       ))}
       {/* 가운데 붉은 길 + 금 테 */}
-      <Box p={[0, base + 0.03, (iz + pav.z1) / 2]} s={[2.2, 0.02, iz - pav.z1]} c="#8f2a24" />
-      {[-1, 1].map((s) => (
-        <Box key={s} p={[s * 1.12, base + 0.035, (iz + pav.z1) / 2]} s={[0.06, 0.02, iz - pav.z1]} m={GOLD_M} />
-      ))}
-      {/* 길가 등불 기둥 */}
-      {lamps.map(([x, z]) => (
-        <group key={`${x}${z}`} position={[x, base, z]}>
-          <Cyl p={[0, 0.65, 0]} rad={0.05} h={1.3} c={DARK} />
-          <Ball p={[0, 1.42, 0]} rad={0.2} m={GLOBE} />
-        </group>
-      ))}
-      {/* (11/25) 홀 안 탕 칸막이는 없애고 1층은 로비만 — 목욕탕은 뒤 서쪽 문으로 꺾어 들어가는 뒤채 (YuBathWing) */}
-      {[-1, 1].map((s) => (
-        <group key={s} position={[s * 4.6, base, 2.5]}>
-          <Box p={[0, 0.25, 0]} s={[1.0, 0.5, 2.6]} c="#7f1d1d" />
-          <Box p={[s * 0.45, 0.6, 0]} s={[0.12, 0.7, 2.6]} c="#7f1d1d" />
-          <Box p={[0, 0.52, 0]} s={[1.04, 0.04, 2.64]} m={GOLD_M} />
-        </group>
-      ))}
+      {/* 붉은 길은 현관 돌바닥(마루 턱 iz-2.6) 안쪽부터 */}
+      {/* (11/27) 정면 붉은 벽(Y.entry) 뒤에서 시작 — 문에서 끝까지 곧게 보이지 않게 */}
+      {(() => {
+        const z0 = Y.entry ? Y.entry.z - 0.2 : iz - 2.7
+        return (
+          <>
+            <Box p={[0, base + 0.03, (z0 + pav.z1) / 2]} s={[2.2, 0.02, z0 - pav.z1]} c="#7d3d2a" />
+            {[-1, 1].map((s) => (
+              <Box key={s} p={[s * 1.12, base + 0.035, (z0 + pav.z1) / 2]} s={[0.06, 0.02, z0 - pav.z1]} m={GOLD_M} />
+            ))}
+          </>
+        )
+      })()}
+      {/* (11/26 지민 요청) 붉은 길 위·옆 장식(흰 공 등불 기둥)은 뺌 */}
+      {/* (11/26 지민이 보낸 영화 장면) 다리 밑 신들의 큰 목욕탕 — 남탕·여탕 구분 없음 */}
+      {Y.hallBath && <YuHallBaths HB={Y.hallBath} base={base} />}
       {/* 목욕탕 문 위 간판 (로비 쪽) */}
-      <mesh position={[bath.x1 + 0.2, base + bath.door.h + 0.7, bath.door.z]} rotation={[0, Math.PI / 2, 0]}>
+      <mesh position={bath.off && Y.hallBath?.noren ? [(Y.hallBath.noren.x0 + Y.hallBath.noren.x1) / 2, base + 3.4, Y.hallBath.noren.z + 0.2] : [bath.x1 + 0.2, base + bath.door.h + 0.7, bath.door.z]} rotation={[0, bath.off ? 0 : Math.PI / 2, 0]}>
         <planeGeometry args={[1.8, 0.65]} />
         <GlowMaterial glow={0.5} map={getJpSignTexture('大湯', '#1e3a8a', '#f5f0e6', 1.8 / 0.65)} side={THREE.DoubleSide} />
       </mesh>
@@ -880,7 +1576,7 @@ function YuGroundHall({ W, D, Y }) {
           )}
         </group>
       ))}
-      <group position={[12.6, base, 11.4]}>
+      <group position={[12.6, base, 11.0]} rotation={[0, Math.PI, 0]}>
         <Box p={[0, 0.5, 0]} s={[3.4, 1, 0.9]} c="#4a2f1f" />
         <Box p={[0, 1.03, 0]} s={[3.6, 0.06, 1.0]} c="#2b1d14" />
         <Box p={[0, 0.5, 0.46]} s={[3.2, 0.7, 0.02]} m={GOLD_M} />
@@ -910,14 +1606,17 @@ function YuGroundHall({ W, D, Y }) {
           <Box p={[0, 1.2, 0.03]} s={[0.04, 2.3, 0.02]} m={GOLD_M} />
         </group>
       ))}
-      {/* 앞벽 안쪽 */}
+      {/* 앞벽 안쪽: (11/26 영화 장면) 붉은 칠 벽 + 짙은 나무 기둥·보 + 보에 걸린 나무 패 줄 + 벽 등 */}
       {[-1, 1].map((s) => (
-        <Box key={s} p={[s * (ix / 2 + Y.door / 4), base + H / 2, iz - 0.02]} s={[ix - Y.door / 2, H, 0.02]} c="#6b4630" />
+        <Box key={s} p={[s * (ix / 2 + Y.door / 4), base + H / 2, iz - 0.02]} s={[ix - Y.door / 2, H, 0.02]} c="#a9543a" />
       ))}
-      {/* 홀 기둥 (2층~5층까지 이어짐) */}
+      <YuEntryHall ix={ix} iz={iz} base={base} H={H} door={Y.door} doorH={Y.doorH} doma={Y.doma} />
+      {Y.entry && <YuEntryScreen E={Y.entry} base={base} />}
+      {Y.lobby && <YuLobbyPartition L={Y.lobby} base={base} H={H} />}
+      {/* 홀 기둥 (1층 ~ 집무실 바닥 밑까지 이어짐) */}
       {Y.pillars?.map(([x, z]) => (
         <group key={`${x}${z}`}>
-          <Cyl p={[x, (base + lv[4]) / 2, z]} rad={0.22} h={lv[4] - base} c={VERM} />
+          <Cyl p={[x, (base + lv[Y.officeLv ?? 4]) / 2, z]} rad={0.22} h={lv[Y.officeLv ?? 4] - base} c={VERM} />
           <Box p={[x, base + 0.15, z]} s={[0.55, 0.3, 0.55]} c={DARK} />
         </group>
       ))}
@@ -928,6 +1627,7 @@ function YuGroundHall({ W, D, Y }) {
 // ── 2~5층 바닥판·회랑 난간·금 꽃 패널·장지문 방·천장 ──
 function YuFloors({ W, D, Y }) {
   const { lv, wt, slabs, rails, void: V } = Y
+  const OF = Y.officeLv ?? 4 // 집무실 층 (그 바닥판 밑면 = 홀 천장)
   const ix = W / 2 - wt
   const iz = D / 2 - wt
   const planks = useMemo(() => plankTexture(), [])
@@ -979,7 +1679,7 @@ function YuFloors({ W, D, Y }) {
     [slabs],
   )
   // 5층 바닥판 밑면 = 홀·4층 회랑 천장 (금 원형 격자). 칸 1.4m, 사각형마다 이어지게 offset
-  const ceiling = slabs.find((s) => s.lv === 4)
+  const ceiling = slabs.find((s) => s.lv === OF)
   return (
     <group>
       <Instances geometry={GEO.box} material={mat('#5a2a1e')} items={slabBoxes} />
@@ -1005,14 +1705,16 @@ function YuFloors({ W, D, Y }) {
       ))}
       {/* 2~5층 바깥벽 안쪽: 불 켜진 장지문 방 줄 + 짙은 살 (5층 뒷벽은 금 병풍이 대신) */}
       {/* (11/25) 5층은 집무실 벽지(YuOffice)라 2~4층만 */}
-      {[1, 2, 3].map((k) => {
+      {[1, 2, 3].filter((k) => k < OF).map((k) => {
         const y = lv[k]
         const h = lv[k + 1] - lv[k]
         return (
           <group key={k}>
             {[
               [0, -iz + 0.03, ix * 2 - 0.6, 0],
-              [0, iz - 0.03, ix * 2 - 0.6, Math.PI],
+              ...(k === 1 && Y.feastDoor
+                ? [[-ix + 0.3, Y.feastDoor.x0 - 0.1], [Y.feastDoor.x1 + 0.1, ix - 0.3]].map(([a, b]) => [(a + b) / 2, iz - 0.03, b - a, Math.PI]) // 미닫이 자리 비움
+                : [[0, iz - 0.03, ix * 2 - 0.6, Math.PI]]),
               [-ix + 0.03, 0, iz * 2 - 0.6, Math.PI / 2],
               [ix - 0.03, 0, iz * 2 - 0.6, -Math.PI / 2],
             ].map(([x, z, len, r], j) => k === 4 && j === 0 ? null : (
@@ -1031,11 +1733,11 @@ function YuFloors({ W, D, Y }) {
       })}
       {/* 홀 샹들리에 */}
       {[[-4.2, 3], [4.2, 3], [-4.6, -5.2], [4.6, -5.2], [0, 4.8]].map(([x, z]) => (
-        <Chandelier key={`${x}${z}`} p={[x, lv[4] - 0.26, z]} drop={x === 0 ? 1.2 : 2.2} r={0.7} n={7} />
+        <Chandelier key={`${x}${z}`} p={[x, lv[OF] - 0.26, z]} drop={x === 0 ? 1.2 : 2.2} r={0.7} n={7} />
       ))}
       {/* 홀 가장자리 위 금 들보 (5층 바닥판 밑) */}
-      <Box p={[0, lv[4] - 0.45, V.z1]} s={[V.x1 - V.x0, 0.4, 0.3]} c={RED_DARK} />
-      <Box p={[0, lv[4] - 0.45, V.z0]} s={[V.x1 - V.x0, 0.4, 0.3]} c={RED_DARK} />
+      <Box p={[0, lv[OF] - 0.45, V.z1]} s={[V.x1 - V.x0, 0.4, 0.3]} c={RED_DARK} />
+      <Box p={[0, lv[OF] - 0.45, V.z0]} s={[V.x1 - V.x0, 0.4, 0.3]} c={RED_DARK} />
     </group>
   )
 }
@@ -1046,7 +1748,9 @@ function YuPavilion({ Y }) {
   const cz = (pav.z0 + pav.z1) / 2
   const f = pav.z1 // 앞면
   const w = pav.x1 - pav.x0
-  const top = lv[4]
+  const OF = Y.officeLv ?? 4
+  const top = lv[OF] // 홀 천장(집무실 바닥 밑)
+  const tall = top - lv[2] > 2 // 3층 위로 더 뚫려 있을 때만 위 발코니·기둥·용 판
   const dragon = useMemo(() => dragonTexture(), [])
   const folds = range(9)
   const cw = (Y.guest?.w ?? 2.8) + 0.2
@@ -1055,13 +1759,35 @@ function YuPavilion({ Y }) {
     <group>
       {/* (11/25) 몸체 속은 손님용 엘리베이터 승강로: 양옆 짙은 나무 덩어리 + 층마다 앞·뒤 판 (1층은 앞, 2~4층은 뒤가 열림) */}
       {[-1, 1].map((s) => (
-        <Box key={s} p={[s * (cw / 2 + side / 2), (base + top) / 2, cz]} s={[side, top - base, pav.z1 - pav.z0 - 0.2]} c={DARK} />
+        <Box key={s} p={[s * (cw / 2 + side / 2), (base + top) / 2, cz]} s={[side, top - base, pav.z1 - pav.z0 - 0.2]} c="#5e2a1f" />
       ))}
-      <Box p={[0, (base + 3.6 + lv[1]) / 2, f - 0.15]} s={[cw, lv[1] - base - 3.6, 0.3]} c={DARK} />
-      <Box p={[0, (base + lv[1]) / 2, pav.z0 + 0.15]} s={[cw, lv[1] - base, 0.3]} c={DARK} />
-      {[1, 2, 3].map((k) => (
+      {Y.look ? (
+        // (11/27 전망대) 앞은 발코니 높이(4.2) 위로 열림, 뒤는 4.0 ~ 6.8 문 + 금 문틀, 안에 바닥판
+        <group>
+          <Box p={[0, base + (3.6 + Y.look.deck) / 2, f - 0.15]} s={[cw, Y.look.deck - 3.6, 0.3]} c={DARK} />
+          <Box p={[0, base + Y.look.floor / 2, pav.z0 + 0.15]} s={[cw, Y.look.floor, 0.3]} c={DARK} />
+          <Box p={[0, (base + Y.look.floor + Y.look.open + lv[1]) / 2, pav.z0 + 0.15]} s={[cw, lv[1] - base - Y.look.floor - Y.look.open, 0.3]} c={DARK} />
+          {[-1, 1].map((sx) => <Box key={sx} p={[sx * (cw / 2 - 0.07), base + Y.look.floor + Y.look.open / 2, pav.z0 - 0.02]} s={[0.14, Y.look.open, 0.14]} m={GOLD_M} />)}
+          <Box p={[0, base + Y.look.floor + Y.look.open, pav.z0 - 0.02]} s={[cw, 0.16, 0.14]} m={GOLD_M} />
+          <Box p={[0, base + Y.look.floor - 0.1, cz]} s={[cw, 0.2, pav.z1 - pav.z0 - 0.3]} c="#6a4a30" />
+        </group>
+      ) : (
+        <>
+          <Box p={[0, (base + 3.6 + lv[1]) / 2, f - 0.15]} s={[cw, lv[1] - base - 3.6, 0.3]} c={DARK} />
+          <Box p={[0, (base + lv[1]) / 2, pav.z0 + 0.15]} s={[cw, lv[1] - base, 0.3]} c={DARK} />
+        </>
+      )}
+      {[1, 2, 3].filter((k) => k < OF).map((k) => (
         <group key={k}>
-          <Box p={[0, (lv[k] + lv[k + 1]) / 2, f - 0.15]} s={[cw, lv[k + 1] - lv[k], 0.3]} c={DARK} />
+          {/* (11/26 여관 점검) 홀 쪽 앞면이 짙은 검은 판이라 홀 가운데 구멍처럼 보였음 → 붉은 칠 + 금 테 + 안쪽 짙은 붉은 판 */}
+          <Box p={[0, (lv[k] + lv[k + 1]) / 2, f - 0.15]} s={[cw, lv[k + 1] - lv[k], 0.3]} c="#7d3d2a" />
+          <Box p={[0, (lv[k] + lv[k + 1]) / 2, f + 0.01]} s={[cw - 0.7, lv[k + 1] - lv[k] - 1.0, 0.04]} c="#7d3d2a" />
+          {[lv[k] + 0.25, lv[k + 1] - 0.25].map((y) => (
+            <Box key={y} p={[0, y, f + 0.02]} s={[cw, 0.14, 0.06]} m={GOLD_M} />
+          ))}
+          {[-1, 1].map((s) => (
+            <Box key={s} p={[s * (cw / 2 - 0.07), (lv[k] + lv[k + 1]) / 2, f + 0.02]} s={[0.14, lv[k + 1] - lv[k], 0.06]} m={GOLD_M} />
+          ))}
           <Box p={[0, lv[k] + 3.6 + (lv[k + 1] - lv[k] - 3.6) / 2, pav.z0 + 0.15]} s={[cw, lv[k + 1] - lv[k] - 3.6, 0.3]} c={DARK} />
           {/* 뒤 회랑 쪽 금 문틀 + 층 현판 */}
           {[-1, 1].map((s) => (
@@ -1073,9 +1799,10 @@ function YuPavilion({ Y }) {
       {[-1, 1].map((s) => (
         <Box key={`gf${s}`} p={[s * (cw / 2 + 0.06), base + 1.8, f + 0.02]} s={[0.14, 3.6, 0.12]} m={GOLD_M} />
       ))}
-      <GuestDoors x={0} y={base} z={f + 0.08} face={1} cw={cw} />
-      {[1, 2, 3].map((k) => (
-        <GuestDoors key={`gd${k}`} x={0} y={lv[k]} z={pav.z0 - 0.08} face={-1} cw={cw} />
+      {/* (11/26) 손님용 엘리베이터는 로비로 옮김 → 누각 문은 모두 닫힌 붉은 문 (장식) */}
+      <ClosedDoors x={0} y={base} z={f - 0.12} cw={cw} />
+      {[1, 2, 3].filter((k) => k < OF).map((k) => (
+        <ClosedDoors key={`gd${k}`} x={0} y={lv[k]} z={pav.z0 + 0.12} cw={cw} />
       ))}
       <Box p={[0, base + 3.65, f + 0.02]} s={[cw + 0.4, 0.16, 0.14]} m={GOLD_M} />
       {/* 아래: 보라 휘장 + 매듭 (가운데 엘리베이터 문 자리는 비움) */}
@@ -1087,13 +1814,39 @@ function YuPavilion({ Y }) {
       <Box p={[0, base + 4.0, f + 0.5]} s={[w + 0.4, 0.4, 1.4]} c="#5a3a24" />
       <Box p={[0, base + 4.0, f + 1.21]} s={[w + 0.4, 0.3, 0.04]} m={GOLD_M} />
       {range(5).map((i) => (
-        <Box key={i} p={[-w / 2 + 0.4 + (i * (w - 0.8)) / 4, base + 4.0, f + 1.24]} s={[0.3, 0.3, 0.03]} c="#7a2218" />
+        <Box key={i} p={[-w / 2 + 0.4 + (i * (w - 0.8)) / 4, base + 4.0, f + 1.24]} s={[0.3, 0.3, 0.03]} c="#7d3d2a" />
       ))}
+      {Y.look && (
+        // 전망대 발코니 붉은 난간 (앞 + 양옆)
+        <group position={[0, base + Y.look.deck, f + 0.5]}>
+          <Box p={[0, 1.0, 0.65]} s={[w + 0.4, 0.1, 0.1]} c={VERM} />
+          <Box p={[0, 0.5, 0.65]} s={[w + 0.4, 0.06, 0.06]} c={RED_DARK} />
+          {range(7).map((i) => <Box key={i} p={[-w / 2 - 0.15 + (i * (w + 0.3)) / 6, 0.5, 0.65]} s={[0.1, 1.0, 0.1]} c={VERM} />)}
+          {[-1, 1].map((sx) => (
+            <group key={sx}>
+              <Box p={[sx * (w / 2 + 0.15), 1.0, 0]} s={[0.1, 0.1, 1.4]} c={VERM} />
+              <Box p={[sx * (w / 2 + 0.15), 0.5, -0.6]} s={[0.1, 1.0, 0.1]} c={VERM} />
+            </group>
+          ))}
+        </group>
+      )}
       {/* 가운데: 붉은 두짝문 + 금 장식, 양옆 검은 기둥, 금 문틀 */}
       <group position={[0, base + 4.3, f + 0.02]}>
-        <Box p={[0, 1.6, 0]} s={[2.8, 3.0, 0.06]} c="#c0302a" />
-        <Box p={[0, 1.6, 0.04]} s={[0.05, 3.0, 0.02]} m={GOLD_M} />
-        {[-0.7, 0.7].flatMap((x) => [0.7, 1.6, 2.5].map((y) => <Box key={`${x}${y}`} p={[x, y, 0.05]} s={[0.4, 0.14, 0.03]} m={GOLD_M} />))}
+        {Y.look ? (
+          // 전망대로 드나드는 문: 두 짝이 발코니 쪽으로 활짝 열림
+          [-1, 1].map((sx) => (
+            <group key={sx} position={[sx * 1.4, 0, 0]} rotation={[0, sx * 1.25, 0]}>
+              <Box p={[-sx * 0.7, 1.4, 0]} s={[1.38, 2.7, 0.06]} c="#a9543a" />
+              {[0.7, 1.6, 2.4].map((y) => <Box key={y} p={[-sx * 0.7, y, 0.05]} s={[0.4, 0.12, 0.03]} m={GOLD_M} />)}
+            </group>
+          ))
+        ) : (
+          <>
+            <Box p={[0, 1.6, 0]} s={[2.8, 3.0, 0.06]} c="#a9543a" />
+            <Box p={[0, 1.6, 0.04]} s={[0.05, 3.0, 0.02]} m={GOLD_M} />
+            {[-0.7, 0.7].flatMap((x) => [0.7, 1.6, 2.5].map((y) => <Box key={`${x}${y}`} p={[x, y, 0.05]} s={[0.4, 0.14, 0.03]} m={GOLD_M} />))}
+          </>
+        )}
         <Box p={[0, 3.2, 0.03]} s={[3.2, 0.2, 0.08]} m={GOLD_M} />
         {[-1, 1].map((s) => (
           <group key={s}>
@@ -1115,7 +1868,7 @@ function YuPavilion({ Y }) {
       {/* 초록 둥근 지붕 + 금 현판 */}
       <Karahafu p={[0, base + 6.7, cz + 0.6]} w={w + 1.4} h={2.0} depth={(pav.z1 - pav.z0) + 1.6} sign={{ text: '天楽', w: 2.2, h: 0.8 }} />
       {/* 위: 붉은 난간 발코니 (3층 높이) */}
-      <group position={[0, lv[2], cz]}>
+      {tall && <group position={[0, lv[2], cz]}>
         <Box p={[0, -0.1, 0]} s={[w + 0.6, 0.2, pav.z1 - pav.z0 + 0.6]} c="#5a3a24" />
         {[-1, 1].map((s) => (
           <group key={s}>
@@ -1128,14 +1881,14 @@ function YuPavilion({ Y }) {
         ))}
         {/* 위에서 빛나는 등 (엘리베이터 칸 위로 올림) */}
         <Ball p={[0, 3.9, 0.9]} rad={0.3} m={GLOBE} />
-      </group>
+      </group>}
       {/* 붉은 기둥 4개 (3층 → 천장) + 꼭대기 용 장식 판 */}
-      {[-1, 1].flatMap((sx) =>
+      {tall && [-1, 1].flatMap((sx) =>
         [-1, 1].map((sz) => (
           <Cyl key={`${sx}${sz}`} p={[sx * (w / 2 - 0.2), (lv[2] + top) / 2, cz + sz * ((pav.z1 - pav.z0) / 2 - 0.2)]} rad={0.25} h={top - lv[2]} c={VERM} />
         )),
       )}
-      <group position={[0, top - 1.1, cz]}>
+      {tall && <group position={[0, top - 1.1, cz]}>
         <Box p={[0, 0, 0]} s={[w + 0.8, 1.6, pav.z1 - pav.z0 + 0.8]} m={GOLD_M} />
         {[-1, 1].map((s) => (
           <mesh key={s} position={[0, 0, s * ((pav.z1 - pav.z0) / 2 + 0.42)]} rotation={[0, s > 0 ? 0 : Math.PI, 0]}>
@@ -1150,7 +1903,7 @@ function YuPavilion({ Y }) {
           return <Ball key={i} p={[Math.cos(a) * 1.0, -1.15, Math.sin(a) * 0.8]} rad={0.13} m={GLOBE} />
         })}
         <Ball p={[0, -1.2, 0]} rad={0.2} m={GLOBE} />
-      </group>
+      </group>}
     </group>
   )
 }
@@ -1158,7 +1911,7 @@ function YuPavilion({ Y }) {
 // 손님용 엘리베이터 문짝: 붉은 옻칠 두짝문에 금 글자 「上」, 문 앞쪽으로 활짝 열려 있음 (face = 문이 보는 방향 ±z)
 function upTexture() {
   return canvasTexture('jmyu:updoor-ko', 128, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#9a2018'
+    ctx.fillStyle = '#7d3d2a'
     ctx.fillRect(0, 0, w, h)
     ctx.strokeStyle = '#d4a83e'
     ctx.lineWidth = 6
@@ -1171,6 +1924,55 @@ function upTexture() {
     ctx.font = `bold ${Math.round(w * 0.17)}px "Malgun Gothic", sans-serif`
     ctx.fillText('위로 가는 문', w / 2, h * 0.74)
   })
+}
+function ClosedDoors({ x, y, z, cw }) {
+  return (
+    <group position={[x, y, z]}>
+      <Box p={[0, 1.8, 0]} s={[cw, 3.6, 0.12]} c="#7d3d2a" />
+      <Box p={[0, 1.8, 0]} s={[0.05, 3.5, 0.16]} m={GOLD_M} />
+      {[-1, 1].map((sd) => [1.1, 2.5].map((yy) => (
+        <Box key={`${sd}${yy}`} p={[sd * cw / 4, yy, 0]} s={[cw / 2 - 0.4, 0.9, 0.15]} c="#6a1410" />
+      )))}
+    </group>
+  )
+}
+// ── (11/26) 손님용 엘리베이터 승강로: 작은 로비 서쪽 끝, 1층 ~ 5층 바닥 밑. 문은 동쪽(+x) ──
+function YuGuestShaft({ Y }) {
+  const { guest: G, lv, base } = Y
+  if (!G?.shaft) return null
+  const S = G.shaft
+  const OF = Y.officeLv ?? 4
+  const top = lv[OF + 1] // 손님용이 집무실 층 천장까지 (11/27 3층 구조: 3층)
+  const cw = G.w + 0.2
+  return (
+    <group position={[G.x, 0, G.z]}>
+      {/* 붉은 칠 벽 3면 + 모서리 금 띠 */}
+      <Box p={[0, (base + top) / 2, -S]} s={[S * 2 + 0.2, top - base, 0.2]} c="#7d3d2a" />
+      <Box p={[0, (base + top) / 2, S]} s={[S * 2 + 0.2, top - base, 0.2]} c="#7d3d2a" />
+      <Box p={[-S, (base + top) / 2, 0]} s={[0.2, top - base, S * 2]} c="#7d3d2a" />
+      {[-1, 1].map((sz) => (
+        <Box key={sz} p={[S + 0.02, (base + top) / 2, sz * (S - 0.05)]} s={[0.16, top - base, 0.16]} m={GOLD_M} />
+      ))}
+      {range(OF + 1).map((k) => {
+        const y = k === 0 ? base : lv[k]
+        const h = lv[k + 1] - (k === 0 ? base : lv[k])
+        return (
+          <group key={k}>
+            {/* 문 위 판 + 금 문틀 + 층 현판 */}
+            <Box p={[S, y + 3.6 + (h - 3.6) / 2, 0]} s={[0.2, h - 3.6, S * 2]} c="#7d3d2a" />
+            <Box p={[S + 0.12, y + 3.65, 0]} s={[0.12, 0.16, cw + 0.4]} m={GOLD_M} />
+            {[-1, 1].map((sz) => (
+              <Box key={sz} p={[S + 0.12, y + 1.8, sz * (cw / 2 + 0.06)]} s={[0.12, 3.6, 0.14]} m={GOLD_M} />
+            ))}
+            <mesh position={[S + 0.2, y + 4.2, 0]} rotation={[0, Math.PI / 2, 0]}>
+              <planeGeometry args={[1.4, 0.45]} />
+              <GlowMaterial glow={0.5} map={getJpSignTexture('客用', '#2b1a12', '#e8c35a', 1.4 / 0.45)} side={THREE.DoubleSide} />
+            </mesh>
+          </group>
+        )
+      })}
+    </group>
+  )
 }
 function GuestDoors({ x, y, z, face, cw }) {
   const map = upTexture()
@@ -1219,7 +2021,7 @@ function tagBoardTexture() {
         const y = r * (h / 2) + 14
         ctx.fillStyle = (r + c) % 3 === 0 ? '#e9d3a5' : '#d9bf8a'
         ctx.fillRect(x, y, tw * 0.76, h / 2 - 28)
-        ctx.fillStyle = '#7a1d12'
+        ctx.fillStyle = '#7d3d2a'
         ctx.beginPath()
         ctx.arc(x + tw * 0.38, y + 10, 4, 0, Math.PI * 2)
         ctx.fill()
@@ -1238,6 +2040,7 @@ function tagBoardTexture() {
 
 function YuBathWing({ Y }) {
   const { base, bath } = Y
+  if (bath?.off) return null // (11/27) 한 공간 큰 목욕탕으로 합쳐 서쪽 칸은 없음 (YuHallBaths가 그림)
   const { x0, x1, z0, z1, h, door, part, counter, tubs, center } = bath
   const cx = (x0 + x1) / 2
   const cz = (z0 + z1) / 2
@@ -1285,7 +2088,7 @@ function YuBathWing({ Y }) {
       <Box p={[(g0 + g1) / 2, base + h - 0.6, part.z]} s={[g1 - g0, 1.2, 0.2]} c="#6b4630" />
       <mesh position={[(g0 + g1) / 2, base + h - 1.7, part.z + 0.12]}>
         <planeGeometry args={[g1 - g0 - 0.1, 1.0]} />
-        <GlowMaterial glow={0.4} map={getJpSignTexture('大湯', '#7a1d12', '#f5f0e6', (g1 - g0 - 0.1) / 1.0)} side={THREE.DoubleSide} />
+        <GlowMaterial glow={0.4} map={getJpSignTexture('大湯', '#7d3d2a', '#f5f0e6', (g1 - g0 - 0.1) / 1.0)} side={THREE.DoubleSide} />
       </mesh>
       {/* 번대: 높은 나무 접수대 + 칸막이에 걸린 약탕 패 판 + 간판 */}
       <group position={[counter.x, base, counter.z]}>
@@ -1418,7 +2221,7 @@ function BathRipples({ base, tubs, center }) {
     })
   })
   return rings.map((r, i) => (
-    <mesh key={i} ref={(el) => (refs.current[i] = el)} geometry={RIPPLE_GEO} material={r.m} position={[r.x, base + r.y, r.z]} rotation={[-Math.PI / 2, 0, 0]} />
+    <mesh key={i} ref={(el) => (refs.current[i] = el)} geometry={RIPPLE_GEO} material={r.m} position={[r.x, base + r.y, r.z]} rotation={[-Math.PI / 2, 0, 0]} userData={{ noMerge: true }} />
   ))
 }
 // 가운데 큰 욕조: 위 관에서 물줄기가 떨어지고 닿는 곳에 물방울이 조금씩 튐
@@ -1456,7 +2259,7 @@ function PourStream({ x, z, top, y }) {
   const len = top - y
   return (
     <group>
-      <mesh ref={stream} position={[x, y + len / 2, z]} material={STREAM_M}>
+      <mesh ref={stream} position={[x, y + len / 2, z]} material={STREAM_M} userData={{ noMerge: true }}>
         <cylinderGeometry args={[0.05, 0.08, len, 8, 1, true]} />
       </mesh>
       <instancedMesh ref={drops} args={[null, DROP_M2, N]} frustumCulled={false}>
@@ -1496,7 +2299,7 @@ function fusumaTexture(kind) {
         ctx.lineTo(x - 70, y - 50)
         ctx.lineTo(x + 20, y - 8)
         ctx.fill()
-        ctx.fillStyle = '#c0392b'
+        ctx.fillStyle = '#a9543a'
         ctx.beginPath()
         ctx.arc(x + 36, y - 14, 5, 0, Math.PI * 2)
         ctx.fill()
@@ -1521,7 +2324,7 @@ function fusumaTexture(kind) {
         ctx.ellipse(x, y, 70, 22, 0, 0, Math.PI * 2)
         ctx.fill()
       }
-      ctx.fillStyle = '#c0392b'
+      ctx.fillStyle = '#a9543a'
       ctx.beginPath()
       ctx.arc(190, 90, 34, 0, Math.PI * 2)
       ctx.fill()
@@ -1596,13 +2399,28 @@ function YuBanquetRooms({ W, D, Y }) {
     const trays = []
     const cushions = []
     const dishes = []
-    for (let k = 1; k <= 3; k++) {
+    const guest = { tables: [], futons: [], lamps: [] }
+    for (let k = 1; k < (Y.officeLv ?? 4); k++) {
       const y = lv[k]
       for (const band of [rooms.front, rooms.back]) {
         const outer = band.z > 0 ? iz : -iz
         const zRow = r1((band.z + outer) / 2)
         const xs = [band.x0, ...band.splits, band.x1]
+        // (11/26 지민 요청) 연회장은 2층(k=1) 한 층만 — 3·4층 방은 객실: 낮은 상 + 방석 2장 + 개어 둔 이불 + 바닥 등
+        if (k > 1) {
+          for (let i = 0; i < xs.length - 1; i++) {
+            const x = (xs[i] + xs[i + 1]) / 2
+            guest.tables.push({ p: [x, y + 0.3, zRow], s: [1.2, 0.06, 0.8] }, { p: [x, y + 0.14, zRow], s: [1.0, 0.24, 0.6] })
+            for (const sd of [-1, 1]) cushions.push({ p: [x, y + 0.05, zRow + sd * 0.8], s: [0.6, 0.1, 0.55] })
+            const fz = outer - Math.sign(outer) * 0.7
+            for (let f = 0; f < 3; f++) guest.futons.push({ p: [xs[i + 1] - 1.4, y + 0.1 + f * 0.17, fz], s: [1.6, 0.16, 0.9], c: f % 2 ? '#e8dcc0' : '#c9d6e8' })
+            guest.lamps.push({ p: [xs[i] + 0.8, y + 0.35, fz], s: [0.28, 0.6, 0.28] })
+          }
+          continue
+        }
         for (let i = 0; i < xs.length - 1; i++) {
+          if (band.hall && xs[i] === band.hall[0]) continue // 엘리베이터 홀은 상 없이 비움
+          if (band.feast !== undefined && xs[i] === band.feast) continue // 큰 연회장 상·초롱은 jm_banquet.jsx
           const a = xs[i] + 1.2
           const b = xs[i + 1] - 1.2
           const n = Math.max(1, Math.floor((b - a) / 2.1))
@@ -1626,18 +2444,26 @@ function YuBanquetRooms({ W, D, Y }) {
       lanterns.push({ p: [t.p[0], ly, t.p[2]], s: [0.32, 0.4, 0.32] })
       cords.push({ p: [t.p[0], (ly + top) / 2 + 0.2, t.p[2]], s: [0.02, top - ly - 0.4, 0.02] })
     })
-    return { trays, cushions, dishes, lanterns, cords, legs: trays.map((t) => ({ p: [t.p[0], t.p[1] - 0.1, t.p[2]], s: [1.3, 0.12, 0.5] })) }
-  }, [lv, rooms, iz])
+    // (11/26) 손님용 승강로(로비 서쪽, 2~4층 앞쪽 가운데 방 구석)에 걸리는 소품은 뺌
+    const G = Y.guest
+    const out = (arr) => (G?.shaft ? arr.filter((t) => Math.abs(t.p[0] - G.x) > G.shaft + 0.9 || Math.abs(t.p[2] - G.z) > G.shaft + 0.7) : arr)
+    const tr = out(trays)
+    return { trays: tr, cushions: out(cushions), dishes: out(dishes), lanterns: out(lanterns), cords: out(cords), guest: { tables: out(guest.tables), futons: out(guest.futons), lamps: out(guest.lamps) }, legs: tr.map((t) => ({ p: [t.p[0], t.p[1] - 0.1, t.p[2]], s: [1.3, 0.12, 0.5] })) }
+  }, [lv, rooms, iz, Y.guest])
   const tatami = useMemo(() => tatamiTexture(), [])
+  const shaftHole = Y.guest?.shaft ? [[Y.guest.x - Y.guest.shaft + 0.1, Y.guest.z - Y.guest.shaft + 0.1, Y.guest.x + Y.guest.shaft - 0.1, Y.guest.z + Y.guest.shaft - 0.1]] : []
   return (
     <group>
       <Instances geometry={GEO.box} material={mat('#5a1e14', { roughness: 0.5 })} items={rows.trays} />
       <Instances geometry={GEO.box} material={mat('#2b1a12')} items={rows.legs} />
-      <Instances geometry={GEO.box} material={mat('#8f2a24')} items={rows.cushions} />
+      <Instances geometry={GEO.box} material={mat('#7d3d2a')} items={rows.cushions} />
       <Instances geometry={GEO.cyl} material={mat('#f1e8d6')} items={rows.dishes} />
       <Instances geometry={GEO.sphere} material={PAPER_LANTERN} items={rows.lanterns} />
       <Instances geometry={GEO.box} material={mat('#2b1a12')} items={rows.cords} />
-      {[1, 2, 3].map((k) => {
+      <Instances geometry={GEO.box} material={mat('#5a3a24', { roughness: 0.5 })} items={rows.guest.tables} />
+      <Instances geometry={GEO.box} material={mat('#ffffff', { roughness: 0.9 })} items={rows.guest.futons} />
+      <Instances geometry={GEO.box} material={mat('#fff1d6', { emissive: '#ffcf7a', emissiveIntensity: 0.9 })} items={rows.guest.lamps} />
+      {[1, 2, 3].filter((k) => k < (Y.officeLv ?? 4)).map((k) => {
         const y = lv[k]
         const h = lv[k + 1] - lv[k] - 0.25
         return (
@@ -1648,10 +2474,13 @@ function YuBanquetRooms({ W, D, Y }) {
               const depth = Math.abs(outer - band.z)
               return (
                 <group key={j}>
-                  <mesh position={[(band.x0 + band.x1) / 2, y + 0.015, zc]} rotation={[-Math.PI / 2, 0, 0]}>
-                    <planeGeometry args={[band.x1 - band.x0, depth]} />
-                    <primitive object={texMat(tiled(tatami, (band.x1 - band.x0) / 1.8, depth / 0.9))} attach="material" />
-                  </mesh>
+                  {/* (11/27) 손님용 엘리베이터 칸이 실제로 오르내림 → 승강로 자리(바닥판 구멍과 같은 크기)는 다다미를 비움 */}
+                  {rectHoles([band.x0, Math.min(band.z, outer), band.x1, Math.max(band.z, outer)], shaftHole).map(([x0, z0, x1, z1], m) => (
+                    <mesh key={m} position={[(x0 + x1) / 2, y + 0.015, (z0 + z1) / 2]} rotation={[-Math.PI / 2, 0, 0]}>
+                      <planeGeometry args={[x1 - x0, z1 - z0]} />
+                      <primitive object={texMat(tiled(tatami, (x1 - x0) / 1.8, (z1 - z0) / 0.9))} attach="material" />
+                    </mesh>
+                  ))}
                   {/* 회랑 쪽 면(현판 포함) + 방 안쪽 면 */}
                   <FusumaRow band={band} y={y} h={h} doorW={rooms.doorW} face={-sign} k={k} solid />
                   <FusumaRow band={band} y={y} h={h} doorW={rooms.doorW} face={sign} k={k + 1} />
@@ -1667,7 +2496,7 @@ function YuBanquetRooms({ W, D, Y }) {
                       ))}
                     </group>
                   ))}
-                  {range(Math.round((band.x1 - band.x0) / 2.6)).map((i) => (
+                  {range(Math.round((band.x1 - band.x0) / 2.6)).filter((i) => !(sign > 0 && Y.feastDoor && Math.abs(band.x0 + 1.3 + i * 2.6 - (Y.feastDoor.x0 + Y.feastDoor.x1) / 2) < (Y.feastDoor.x1 - Y.feastDoor.x0) / 2 + 1.4) && !(sign > 0 && k === 1 && band.x0 + 1.3 + i * 2.6 < -10)).map((i) => ( /* (11/27) 2층 대기실 앞벽은 3층 가는 계단 자리라 꽃 그림 판 뺌 */
                     <mesh key={`b${i}`} position={[band.x0 + 1.3 + i * 2.6, y + 1.3, outer - sign * (0.14 + (i % 2) * 0.1)]} rotation={[0, (sign > 0 ? Math.PI : 0) + (i % 2 ? -1 : 1) * 0.2, 0]}>
                       <planeGeometry args={[2.65, 2.2]} />
                       <primitive object={texMat(flowerPanelTexture(1), { emissive: '#ffffff', emissiveIntensity: 0.15 })} attach="material" />
@@ -1679,7 +2508,7 @@ function YuBanquetRooms({ W, D, Y }) {
             <Box p={[rooms.back.x1, y + h / 2, (rooms.back.z - iz) / 2]} s={[0.2, h, iz + rooms.back.z]} c="#6b4630" />
             <mesh position={[-ix + 0.08, lv[k + 1] - 0.75, -8.2]} rotation={[0, Math.PI / 2, 0]}>
               <planeGeometry args={[2.0, 0.6]} />
-              <GlowMaterial glow={0.5} map={getJpSignTexture('宴会場', '#2b1a12', '#e8c35a', 2.0 / 0.6)} side={THREE.DoubleSide} />
+              <GlowMaterial glow={0.5} map={getJpSignTexture(k === 1 ? '宴会場' : '客室', '#2b1a12', '#e8c35a', 2.0 / 0.6)} side={THREE.DoubleSide} />
             </mesh>
           </group>
         )
@@ -1693,63 +2522,148 @@ const r1 = (n) => Math.round(n * 10) / 10
 // 모티브: 영화 속 온천장 주인 할머니의 꼭대기 방 (서양식 호화 방: 붉은 무늬 벽지, 무늬 카펫, 금 장식, 큰 책상·높은 등받이 의자,
 //   벽난로, 책장, 큰 크리스털 샹들리에, 큰 도자기 항아리, 무거운 커튼, 금빛 문). 캐릭터는 넣지 않음
 function damaskTexture() {
-  return canvasTexture('jmyu:damask', 256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#7a1622'
+  // (11/26 영화 장면) 어두운 붉은 바탕 + 금빛 소용돌이 덩굴(다마스크)
+  return canvasTexture('jmyu:damask2', 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#4e1016'
     ctx.fillRect(0, 0, w, h)
-    ctx.strokeStyle = '#c9963e'
-    ctx.fillStyle = 'rgba(201,150,62,0.55)'
-    ctx.lineWidth = 3
-    for (const [cx, cy] of [[w / 2, h / 2], [0, 0], [w, 0], [0, h], [w, h]]) {
+    const swirl = (cx, cy, sc, flip) => {
+      ctx.save()
+      ctx.translate(cx, cy)
+      ctx.scale(sc * flip, sc)
+      ctx.strokeStyle = 'rgba(205,152,64,0.85)'
+      ctx.lineWidth = 7
+      ctx.lineCap = 'round'
       ctx.beginPath()
-      ctx.ellipse(cx, cy, 34, 58, 0, 0, Math.PI * 2)
+      ctx.moveTo(0, 60)
+      ctx.bezierCurveTo(40, 30, -30, -10, 20, -50)
+      ctx.bezierCurveTo(50, -75, 70, -30, 40, -20)
       ctx.stroke()
+      ctx.lineWidth = 4
       ctx.beginPath()
-      ctx.moveTo(cx, cy - 46)
-      ctx.quadraticCurveTo(cx + 26, cy, cx, cy + 46)
-      ctx.quadraticCurveTo(cx - 26, cy, cx, cy - 46)
-      ctx.fill()
+      ctx.moveTo(10, 20)
+      ctx.bezierCurveTo(-40, 10, -50, -30, -20, -40)
+      ctx.stroke()
+      ctx.fillStyle = 'rgba(205,152,64,0.75)'
+      for (const [x, y, r] of [[40, -20, 6], [-20, -40, 5], [-10, 45, 4]]) {
+        ctx.beginPath()
+        ctx.arc(x, y, r, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      ctx.restore()
+    }
+    swirl(w * 0.3, h * 0.5, 1, 1)
+    swirl(w * 0.75, h * 0.5, 1, -1)
+    for (const y of [0.02, 1.0]) {
+      swirl(w * 0.05, h * y, 0.8, -1)
+      swirl(w * 0.55, h * y, 0.8, 1)
     }
   })
 }
 function carpetTexture() {
-  return canvasTexture('jmyu:carpet', 512, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#5b1a1a'
+  // (11/26 영화 장면) 붉은 페르시아풍 카펫: 겹친 테두리 띠(꽃점) + 가운데 덩굴 무늬
+  return canvasTexture('jmyu:carpet2', 512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#6a1418'
     ctx.fillRect(0, 0, w, h)
-    ctx.strokeStyle = '#d4a83e'
-    ctx.lineWidth = 10
-    ctx.strokeRect(20, 20, w - 40, h - 40)
-    ctx.lineWidth = 4
-    ctx.strokeRect(44, 44, w - 88, h - 88)
-    ctx.fillStyle = '#1f3a5f'
+    const band = (m, th, col) => {
+      ctx.fillStyle = col
+      ctx.fillRect(m, m, w - 2 * m, th)
+      ctx.fillRect(m, h - m - th, w - 2 * m, th)
+      ctx.fillRect(m, m, th, h - 2 * m)
+      ctx.fillRect(w - m - th, m, th, h - 2 * m)
+    }
+    band(10, 26, '#1f2a4a')
+    band(36, 6, '#d4a83e')
+    band(48, 18, '#7d3d2a')
+    band(70, 4, '#d4a83e')
+    ctx.fillStyle = '#e8c35a'
+    for (let i = 0; i < 24; i++) {
+      const t = (i + 0.5) / 24
+      for (const [x, y] of [[t * w, 23], [t * w, h - 23], [23, t * h], [w - 23, t * h]]) {
+        ctx.beginPath()
+        ctx.arc(x, y, 5, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+    ctx.strokeStyle = 'rgba(212,168,62,0.8)'
+    ctx.lineWidth = 5
+    for (let k = 0; k < 4; k++) {
+      ctx.save()
+      ctx.translate(w / 2, h / 2)
+      ctx.rotate((k * Math.PI) / 2)
+      ctx.beginPath()
+      ctx.moveTo(0, 0)
+      ctx.bezierCurveTo(60, -20, 120, 40, 160, -40)
+      ctx.bezierCurveTo(180, -90, 120, -120, 100, -80)
+      ctx.stroke()
+      ctx.restore()
+    }
+    ctx.fillStyle = '#1f2a4a'
     ctx.beginPath()
-    ctx.ellipse(w / 2, h / 2, 150, 110, 0, 0, Math.PI * 2)
+    ctx.ellipse(w / 2, h / 2, 50, 36, 0, 0, Math.PI * 2)
     ctx.fill()
     ctx.strokeStyle = '#e8c35a'
     ctx.stroke()
-    ctx.fillStyle = '#d4a83e'
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2
-      ctx.beginPath()
-      ctx.arc(w / 2 + Math.cos(a) * 110, h / 2 + Math.sin(a) * 80, 10, 0, Math.PI * 2)
-      ctx.fill()
-    }
   })
 }
 function mosaicTexture() {
-  return canvasTexture('jmyu:mosaic', 512, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#e9dcc0'
-    ctx.fillRect(0, 0, w, h)
-    const cols = ['#b8352a', '#1f4a7a', '#d4a83e', '#2f6b4a', '#e9dcc0']
-    const n = 16
+  // (11/26 영화 장면) 초록 대리석 큰 칸 + 크림색 띠 + 띠가 만나는 곳 검은 작은 칸
+  return canvasTexture('jmyu:mosaic2', 512, 512, (ctx, w, h) => {
+    const n = 4
     const c = w / n
+    const bw = 14
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      const d = Math.abs(x - n / 2 + 0.5) + Math.abs(y - n / 2 + 0.5)
-      ctx.fillStyle = cols[Math.floor(d) % cols.length]
-      ctx.fillRect(x * c + 1, y * c + 1, c - 2, c - 2)
+      ctx.fillStyle = (x + y) % 3 ? '#2f6a48' : '#3a7a52'
+      ctx.fillRect(x * c, y * c, c, c)
+      for (let k = 0; k < 6; k++) {
+        ctx.fillStyle = k % 2 ? 'rgba(20,60,40,0.35)' : 'rgba(90,130,80,0.35)'
+        ctx.beginPath()
+        ctx.ellipse(x * c + ((k * 37) % c), y * c + ((k * 53) % c), 18 + k * 3, 8, k, 0, Math.PI * 2)
+        ctx.fill()
+      }
     }
-    ctx.strokeStyle = '#d4a83e'
-    ctx.lineWidth = 10
-    ctx.strokeRect(5, 5, w - 10, h - 10)
+    ctx.fillStyle = '#e6dcc4'
+    for (let i = 0; i <= n; i++) {
+      ctx.fillRect(i * c - bw / 2, 0, bw, h)
+      ctx.fillRect(0, i * c - bw / 2, w, bw)
+    }
+    ctx.fillStyle = '#141414'
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) ctx.fillRect(i * c - bw / 2, j * c - bw / 2, bw, bw)
+  })
+}
+function zigzagTexture() {
+  return canvasTexture('jmyu:zigzag', 256, 32, (ctx, w, h) => {
+    ctx.fillStyle = '#efe6d2'
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = '#a9543a'
+    for (let x = 0; x < w; x += 16) {
+      ctx.beginPath()
+      ctx.moveTo(x, h * 0.2)
+      ctx.lineTo(x + 16, h * 0.2)
+      ctx.lineTo(x + 8, h * 0.8)
+      ctx.fill()
+    }
+    ctx.fillStyle = '#d4a83e'
+    ctx.fillRect(0, 0, w, 4)
+    ctx.fillRect(0, h - 4, w, 4)
+  })
+}
+function darkCofferTexture() {
+  // 집무실 천장: 영화처럼 어두운 나무 격자 + 은은한 금 테 (홀 천장의 밝은 금 원 격자와 구분)
+  return canvasTexture('jmyu:darkcoffer', 128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#1e0f0b'
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = '#3a1c12'
+    ctx.fillRect(10, 10, w - 20, h - 20)
+    ctx.strokeStyle = 'rgba(190,140,60,0.6)'
+    ctx.lineWidth = 2
+    ctx.strokeRect(14, 14, w - 28, h - 28)
+    ctx.beginPath()
+    ctx.arc(64, 64, 24, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.fillStyle = 'rgba(190,140,60,0.45)'
+    ctx.beginPath()
+    ctx.arc(64, 64, 7, 0, Math.PI * 2)
+    ctx.fill()
   })
 }
 function marbleTexture() {
@@ -1764,7 +2678,7 @@ function paintingTexture(k) {
   return canvasTexture(`jmyu:painting:${k}`, 256, 192, (ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, 0, h)
     g.addColorStop(0, ['#7aa6c9', '#d9a066', '#5a7a5a'][k % 3])
-    g.addColorStop(1, ['#2f4a6a', '#7a3a2a', '#2a3a2a'][k % 3])
+    g.addColorStop(1, ['#2f4a6a', '#5b463c', '#2a3a2a'][k % 3])
     ctx.fillStyle = g
     ctx.fillRect(0, 0, w, h)
     ctx.fillStyle = 'rgba(255,240,200,0.6)'
@@ -1783,7 +2697,7 @@ function paintingTexture(k) {
 }
 const PORCELAIN = mat('#eef2f5', { roughness: 0.25 })
 const COBALT = mat('#1f3a8a', { roughness: 0.3 })
-const VELVET = mat('#8a1c24', { roughness: 0.9 })
+const VELVET = mat('#7d3d2a', { roughness: 0.9 })
 const CUSHION_COLORS = ['#e86a9a', '#f2c94c', '#7aa7e8', '#59b36b', '#b05fd0', '#f28a3a', '#ffffff']
 
 // ── (11/25) 꼭대기 5층: 여관 주인의 방 ─────────────
@@ -1813,18 +2727,20 @@ function babyWallMat(len, h) {
 }
 function YuOffice({ W, D, Y }) {
   const { lv, wt, office: O } = Y
-  const y = lv[4]
-  const h = lv[5] - lv[4]
+  const OF = Y.officeLv ?? 4 // (11/27 3층 구조) 예전 5층 → 3층
+  const y = lv[OF]
+  const h = lv[OF + 1] - lv[OF]
   const ix = W / 2 - wt
   const iz = D / 2 - wt
-  const coffer = useMemo(() => cofferTexture(), [])
+  const coffer = useMemo(() => darkCofferTexture(), [])
+  const zigzag = useMemo(() => zigzagTexture(), [])
   const damask = useMemo(() => damaskTexture(), [])
   const carpet = useMemo(() => carpetTexture(), [])
   const mosaic = useMemo(() => mosaicTexture(), [])
   const marble = useMemo(() => marbleTexture(), [])
   const books = useMemo(() => {
     const out = []
-    const cols = ['#7a1d12', '#1f3a5f', '#2f4a2a', '#5a3d2a', '#7c5a1a', '#3b2a4f']
+    const cols = ['#7d3d2a', '#1f3a5f', '#2f4a2a', '#5a3d2a', '#7c5a1a', '#3b2a4f']
     for (const [bx, bz] of O.bookcases) for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) {
       out.push({ p: [bx + 0.15, y + 0.45 + r * 0.62, bz - 1.05 + i * 0.25 + (r % 2) * 0.04], s: [0.32, 0.42 + ((i * 7 + r) % 3) * 0.06, 0.18], c: cols[(i + r * 2) % cols.length] })
     }
@@ -1872,17 +2788,20 @@ function YuOffice({ W, D, Y }) {
       ))}
       {[[gap[0], 1], [gap[1], -1]].map(([z, s]) => (
         <group key={z} position={[x, y, z]} rotation={[0, s * 1.15, 0]}>
-          <Box p={[(gap[1] - gap[0]) / 4, 1.75, 0]} s={[(gap[1] - gap[0]) / 2, 3.4, 0.08]} c="#8a1622" />
+          <Box p={[(gap[1] - gap[0]) / 4, 1.75, 0]} s={[(gap[1] - gap[0]) / 2, 3.4, 0.08]} c="#7d3d2a" />
           <Box p={[(gap[1] - gap[0]) / 4, 1.75, 0.05]} s={[(gap[1] - gap[0]) / 2 - 0.25, 3.0, 0.02]} m={GOLD_M} />
         </group>
       ))}
     </group>
   )
   const B = O.boh
+  const flip = O.mirror ? -1 : 1 // (11/27) 3층 좌우 뒤집기: 그림 전체를 x로 뒤집고 글씨 판만 다시 뒤집어 바로 보이게
+  const side = B.side ?? B.x1
+  const out = side === B.x0 ? -1 : 1 // 아기 방 옆벽 바깥쪽
   return (
-    <group>
+    <group scale={[flip, 1, 1]}>
       {/* 천장(금 원형 격자) + 바깥벽 붉은 무늬 벽지 */}
-      <mesh position={[0, lv[5] - 0.01, 0]} rotation={[Math.PI / 2, 0, 0]}>
+      <mesh position={[0, lv[OF + 1] - 0.01, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <planeGeometry args={[ix * 2, iz * 2]} />
         <primitive object={texMat(tiled(coffer, (ix * 2) / 1.4, (iz * 2) / 1.4))} attach="material" />
       </mesh>
@@ -1895,7 +2814,7 @@ function YuOffice({ W, D, Y }) {
         <group key={i} position={[x, y, z]} rotation={[0, r, 0]}>
           <mesh position={[0, h / 2, 0]}>
             <planeGeometry args={[len, h]} />
-            <primitive object={texMat(tiled(damask, len / 1.2, h / 1.2))} attach="material" />
+            <primitive object={texMat(tiled(damask, len / 1.8, h / 1.8))} attach="material" />
           </mesh>
           <Box p={[0, 0.5, 0.02]} s={[len, 1, 0.04]} c="#3b1d12" />
           <Box p={[0, 1.02, 0.04]} s={[len, 0.06, 0.06]} m={GOLD_M} />
@@ -1913,14 +2832,33 @@ function YuOffice({ W, D, Y }) {
       </mesh>
       <mesh position={[(O.east.x + ix) / 2, y + 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[ix - O.east.x, iz * 2]} />
-        <primitive object={texMat(tiled(mosaic, 1, (iz * 2) / (ix - O.east.x)))} attach="material" />
+        <primitive object={texMat(tiled(mosaic, (ix - O.east.x) / 3, (iz * 2) / 3))} attach="material" />
       </mesh>
-      <Partition x={O.west.x} gap={O.west.gap} />
+      {/* 모자이크 방: 집무실 쪽 큰 문 벽을 따라 빨강·흰 톱니 띠 + 가운데 둥근 문양(湯) */}
+      <mesh position={[O.east.x + 0.55, y + 0.025, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 2]}>
+        <planeGeometry args={[iz * 2, 0.5]} />
+        <primitive object={texMat(tiled(zigzag, (iz * 2) / 4, 1))} attach="material" />
+      </mesh>
+      <group position={[(O.east.x + ix) / 2, y + 0.027, 4]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh>
+          <ringGeometry args={[2.4, 2.7, 48]} />
+          <meshStandardMaterial color="#7d3d2a" />
+        </mesh>
+        <mesh position={[0, 0, 0.001]}>
+          <circleGeometry args={[2.4, 48]} />
+          <meshStandardMaterial color="#1f3a6a" />
+        </mesh>
+        <mesh position={[0, 0, 0.002]} scale={[flip, 1, 1]}>
+          <planeGeometry args={[2.2, 2.2]} />
+          <meshStandardMaterial map={getJpSignTexture('湯', '#1f3a6a', '#c9a24a', 1)} />
+        </mesh>
+      </group>
+      {O.west.x > -ix + 0.5 && <Partition x={O.west.x} gap={O.west.gap} />}
       <Partition x={O.inner.x} gap={O.inner.gap} />
       <Partition x={O.east.x} gap={O.east.gap} />
       {/* 큰 문 왼쪽 한 짝은 닫힌 문 (모자이크 방 쪽에서 보이는 두 문) */}
       <group position={[O.east.x + 0.16, y, O.east.fakeZ]}>
-        <Box p={[0, 1.9, 0]} s={[0.1, 3.8, 2.8]} c="#8a1622" />
+        <Box p={[0, 1.9, 0]} s={[0.1, 3.8, 2.8]} c="#7d3d2a" />
         <Box p={[0.06, 1.9, 0]} s={[0.02, 3.3, 2.3]} m={GOLD_M} />
         <Box p={[0.08, 1.9, 0]} s={[0.03, 3.3, 0.06]} m={GOLD_M} />
         <Ball p={[0.15, 1.7, 0.5]} rad={0.12} m={GOLD_M} />
@@ -1928,15 +2866,15 @@ function YuOffice({ W, D, Y }) {
       {/* 아기 방: 벽 2면(문 자리 비움) + 알록달록 쿠션 더미 + 공 */}
       <group>
         {/* (11/26 점검) 아무 무늬 없는 분홍 판이라 집무실 안에 빈 상자처럼 보였음 → 줄무늬·꽃점 벽지 + 금 테 + 아래 짙은 징두리판 + 문틀 */}
-        <Box p={[B.x1, y + h / 2, (-iz + B.z1) / 2]} s={[0.2, h, B.z1 + iz]} m={babyWallMat(B.z1 + iz, h)} />
+        <Box p={[side, y + h / 2, (-iz + B.z1) / 2]} s={[0.2, h, B.z1 + iz]} m={babyWallMat(B.z1 + iz, h)} />
         {[[B.x0, B.doorX - B.doorW / 2], [B.doorX + B.doorW / 2, B.x1]].map(([a, b]) => (
           <Box key={a} p={[(a + b) / 2, y + h / 2, B.z1]} s={[b - a, h, 0.2]} m={babyWallMat(b - a, h)} />
         ))}
         <Box p={[B.doorX, y + 3.2 + (h - 3.2) / 2, B.z1]} s={[B.doorW, h - 3.2, 0.2]} m={babyWallMat(B.doorW, h - 3.2)} />
         {/* 징두리판 + 위 금 띠 (바깥 두 면) */}
-        <Box p={[B.x1 + 0.12, y + 0.6, (-iz + B.z1) / 2]} s={[0.04, 1.2, B.z1 + iz]} c="#5a1018" />
-        <Box p={[B.x1 + 0.14, y + 1.22, (-iz + B.z1) / 2]} s={[0.05, 0.08, B.z1 + iz]} m={GOLD_M} />
-        <Box p={[B.x1 + 0.14, y + h - 0.3, (-iz + B.z1) / 2]} s={[0.06, 0.24, B.z1 + iz]} m={GOLD_M} />
+        <Box p={[side + out * 0.12, y + 0.6, (-iz + B.z1) / 2]} s={[0.04, 1.2, B.z1 + iz]} c="#5a1018" />
+        <Box p={[side + out * 0.14, y + 1.22, (-iz + B.z1) / 2]} s={[0.05, 0.08, B.z1 + iz]} m={GOLD_M} />
+        <Box p={[side + out * 0.14, y + h - 0.3, (-iz + B.z1) / 2]} s={[0.06, 0.24, B.z1 + iz]} m={GOLD_M} />
         {[[B.x0, B.doorX - B.doorW / 2], [B.doorX + B.doorW / 2, B.x1]].map(([a, b]) => (
           <group key={`wd${a}`}>
             <Box p={[(a + b) / 2, y + 0.6, B.z1 + 0.12]} s={[b - a, 1.2, 0.04]} c="#5a1018" />
@@ -1954,7 +2892,7 @@ function YuOffice({ W, D, Y }) {
             <meshStandardMaterial color={c.c} roughness={0.9} />
           </mesh>
         ))}
-        {[[-11.5, -11], [-6, -16], [-5.5, -11.5]].map(([x, z], i) => (
+        {[[-3, 3], [2.5, -2], [3, 2.5]].map(([dx, dz]) => [B.pile[0] + dx, B.pile[1] + dz]).map(([x, z], i) => (
           <Ball key={i} p={[x, y + 0.35, z]} rad={0.35} c={CUSHION_COLORS[(i * 2 + 1) % CUSHION_COLORS.length]} />
         ))}
       </group>
@@ -1995,15 +2933,40 @@ function YuOffice({ W, D, Y }) {
           </group>
         ))}
       </group>
+      {/* (11/26 영화 장면) 책상 옆 놋쇠 스탠드 (원뿔 갓 아래 불빛) */}
+      <group position={[O.desk[0] + 2.9, y, O.desk[1] - 0.6]}>
+        <Cyl p={[0, 0.04, 0]} rad={0.28} h={0.08} m={GOLD_M} />
+        <Cyl p={[0, 1.15, 0]} rad={0.035} h={2.3} m={GOLD_M} />
+        {[0.7, 1.6].map((yy) => <Ball key={yy} p={[0, yy, 0]} rad={0.07} m={GOLD_M} />)}
+        <Box p={[-0.35, 2.25, 0]} s={[0.7, 0.04, 0.04]} m={GOLD_M} />
+        <mesh position={[-0.7, 2.0, 0]}>
+          <cylinderGeometry args={[0.12, 0.42, 0.36, 16, 1, true]} />
+          <meshStandardMaterial color="#f5e2a8" emissive="#ffcf7a" emissiveIntensity={0.9} side={THREE.DoubleSide} />
+        </mesh>
+      </group>
       {/* 벽난로(안쪽 문 칸막이에 붙음, 서쪽을 봄) + 위 금 거울 */}
       <group position={[O.fire[0], y, O.fire[1]]} rotation={[0, -Math.PI / 2, 0]}>
-        <Box p={[0, 0.8, 0]} s={[2.6, 1.6, 0.7]} c="#e6dccb" />
-        <Box p={[0, 1.65, 0.05]} s={[2.9, 0.14, 0.85]} c="#d6c9b2" />
-        <Box p={[0, 0.6, 0.3]} s={[1.3, 1.0, 0.12]} c="#1a1110" />
-        <mesh position={[0, 0.4, 0.37]}>
-          <planeGeometry args={[1.0, 0.55]} />
-          <meshStandardMaterial color="#ff8a2a" emissive="#ff6a10" emissiveIntensity={1.6} />
+        {/* (11/26 영화 장면) 흰 대리석 → 어두운 돌 벽난로 + 아치 입 + 큰 불 + 놋쇠 받침 두 개 */}
+        <Box p={[0, 0.85, 0]} s={[2.8, 1.7, 0.7]} c="#2e2826" />
+        <Box p={[0, 1.75, 0.05]} s={[3.1, 0.14, 0.85]} c="#3e3532" />
+        {[-1, 1].map((sd) => (
+          <Box key={sd} p={[sd * 1.25, 0.85, 0.38]} s={[0.22, 1.7, 0.12]} c="#4a3f3a" />
+        ))}
+        <Box p={[0, 0.55, 0.3]} s={[1.5, 1.1, 0.12]} c="#120c0a" />
+        <mesh position={[0, 0.55, 0.37]}>
+          <planeGeometry args={[1.3, 0.9]} />
+          <meshStandardMaterial color="#ff8a2a" emissive="#ff5a10" emissiveIntensity={1.8} />
         </mesh>
+        <mesh position={[0, 1.1, 0.37]}>
+          <circleGeometry args={[0.65, 24, 0, Math.PI]} />
+          <meshStandardMaterial color="#ff7a20" emissive="#ff4a08" emissiveIntensity={1.4} />
+        </mesh>
+        {[-0.55, 0.55].map((x) => (
+          <group key={x} position={[x, 0, 0.55]}>
+            <Cyl p={[0, 0.3, 0]} rad={0.06} h={0.6} m={GOLD_M} />
+            <mesh position={[0, 0.7, 0]} scale={[0.09, 0.2, 0.09]} geometry={GEO.sphere} material={GOLD_M} />
+          </group>
+        ))}
         <Box p={[0, 2.8, 0.0]} s={[1.7, 1.9, 0.06]} m={GOLD_M} />
         <Box p={[0, 2.8, 0.04]} s={[1.4, 1.6, 0.02]} c="#c9d6dc" />
         {[-1, 1].map((s) => (
@@ -2066,7 +3029,7 @@ function YuOffice({ W, D, Y }) {
         )
       })}
       {/* 뒷벽 금 액자 그림 */}
-      {[-9, 1, 18].map((x, i) => (
+      {(O.paintings ?? [-9, 1, 18]).map((x, i) => (
         <group key={x} position={[x, y + 2.6, -iz + 0.12]}>
           <Box p={[0, 0, 0]} s={[2.4, 1.8, 0.08]} m={GOLD_M} />
           <mesh position={[0, 0, 0.05]}>
@@ -2076,8 +3039,8 @@ function YuOffice({ W, D, Y }) {
         </group>
       ))}
       {/* 크리스털 샹들리에: 집무실 2개 + 모자이크 방 1개 */}
-      {[[-3, -4], [-3, 9], [18.4, 2]].map(([cx, cz]) => (
-        <group key={`${cx}${cz}`} position={[cx, lv[5] - 0.4, cz]}>
+      {(O.chandeliers ?? [[-3, -4], [-3, 9], [18.4, 2]]).map(([cx, cz]) => (
+        <group key={`${cx}${cz}`} position={[cx, lv[OF + 1] - 0.4, cz]}>
           <Cyl p={[0, -0.2, 0]} rad={0.04} h={0.6} m={GOLD_M} />
           {[[1.2, -0.7, 10], [0.8, -1.2, 8], [0.4, -1.6, 6]].map(([r, yy, n], j) => (
             <group key={j}>
@@ -2101,11 +3064,11 @@ function YuOffice({ W, D, Y }) {
         </group>
       ))}
       {/* 서쪽 대기실 문 위 방 이름 현판 */}
-      <mesh position={[O.west.x - 0.2, y + 4.1, 0]} rotation={[0, -Math.PI / 2, 0]}>
+      {O.west.x > -ix + 0.5 && <mesh position={[O.west.x - 0.2, y + 4.1, 0]} rotation={[0, -Math.PI / 2, 0]} scale={[flip, 1, 1]}>
         <planeGeometry args={[1.8, 0.55]} />
         <GlowMaterial glow={0.5} map={getJpSignTexture('主人の間', '#2b1a12', '#e8c35a', 1.8 / 0.55)} side={THREE.DoubleSide} />
-      </mesh>
-      <mesh position={[O.east.x + 0.2, y + 4.1, (O.east.gap[0] + O.east.gap[1]) / 2]} rotation={[0, Math.PI / 2, 0]}>
+      </mesh>}
+      <mesh position={[O.east.x + 0.2, y + 4.1, (O.east.gap[0] + O.east.gap[1]) / 2]} rotation={[0, Math.PI / 2, 0]} scale={[flip, 1, 1]}>
         <planeGeometry args={[1.8, 0.55]} />
         <GlowMaterial glow={0.5} map={getJpSignTexture('主人の間', '#2b1a12', '#e8c35a', 1.8 / 0.55)} side={THREE.DoubleSide} />
       </mesh>
@@ -2163,7 +3126,7 @@ function YuStaffShaft({ Y }) {
         <Cyl key={dz} p={[E.x, (base + top) / 2 + 1, E.z + dz]} rad={0.025} h={top - base + 2} m={SHAFT_IRON} />
       ))}
       <group position={[E.x, top + 0.3, E.z]}>
-        <Box p={[0, 1.1, 0]} s={[w + 0.6, 2.2, w + 0.6]} c="#7d2a22" />
+        <Box p={[0, 1.1, 0]} s={[w + 0.6, 2.2, w + 0.6]} c="#7d3d2a" />
         <mesh position={[0, 2.2, 0]} geometry={GEO.box} scale={[w + 1.2, 0.2, w + 1.2]}>
           <meshStandardMaterial color={GREEN} />
         </mesh>

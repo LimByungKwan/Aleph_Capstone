@@ -4,6 +4,7 @@ import { CAMERA_MAX_DISTANCE } from '../../game/config.js'
 import { indoorAt } from './palaceGuide.js'
 import { usePalaceSeatStore } from './palaceSeating.js'
 import { useViewMode } from './viewMode.js'
+import { findPlayer } from '../../game/Player/findPlayer.js'
 
 // [3. 개발 > 프론트엔드] 실내에 들어가면 1인칭 (혜진 영화·드라마 구역 · 경복궁)
 // 3인칭 카메라가 벽·지붕을 뚫고 지나가 보이지 않게, 전각 안에서는 카메라를 머리 바로 뒤로 당기고
@@ -45,7 +46,7 @@ export default function IndoorView({ playerRef }) {
     const userFp = useViewMode.getState().fp // V 키 · [👁 1인칭] 버튼으로 바깥에서도 1인칭
     const standView = usePalaceSeatStore.getState().seated?.pose === 'stand' // 정자에서 서서 풍경 보기
     const mode = onRickshaw || onVehicle || standView ? 'ride' : area ? (seated ? 'seat' : 'fp') : userFp && !seated ? 'fp' : null
-    if (!playerObject.current) playerObject.current = scene.getObjectByName('player') ?? null
+    if (!playerObject.current) playerObject.current = findPlayer(scene)
     if (mode === inside.current) return
     if (!inside.current) savedDistance.current = Math.max(3, controls.distance)
     if (mode === 'fp' || mode === 'ride') {
