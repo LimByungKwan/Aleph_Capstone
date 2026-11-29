@@ -18,6 +18,7 @@ import { isWavingInPhoto } from '../Map/styles/bk_photoRoom.js'
 import { createWavePose } from '../Player/wavePose.js'
 import { useRealtimeStore } from './realtimeStore.js'
 import { useRemoteSeats } from '../../components/movieZone/hjSync.js' // [혜진] 다른 사람이 앉아 있으면 앉은 자세로
+import { applyHorsePose, isHorseSeatId, isStandSeatId, tiltRemote } from '../../components/movieZone/ridePose.js' // [혜진] 회전목마 말 타는 자세
 import { findSeatById } from '../../components/movieZone/rideSeats.js' // [혜진] 탈것 좌석에 앉은 사람은 그 좌석에 붙여 그림
 
 // [지민] 다른 사람 캐릭터 1명
@@ -113,13 +114,15 @@ function RemoteModel({ id, character }) {
     // [혜진] 앉아 있으면(hj.sit) 다른 동작은 끄고 앉은 자세 + 좌판 높이에 맞춰 내려 앉힘
     const sit = useRemoteSeats.getState().seats[id]
     let target = inAir ? { Idle: 0, Walk: 0, Run: 0, Jump: 1 } : { Idle: 1 - walk, Walk: walk * (1 - run), Run: walk * run, Jump: 0 }
-    if (sit && current.Sit) {
+    const standing = Boolean(sit) && isStandSeatId(sit.seat) // [혜진] 열기구: 서서 타요
+    if (standing) target = { Idle: 1, Walk: 0, Run: 0, Jump: 0 }
+    else if (sit && current.Sit) {
       target = { Idle: 0, Walk: 0, Run: 0, Jump: 0 }
       current.Sit.time = current.Sit.getClip().duration - 0.00001
     }
-    weight.current.Sit = MathUtils.damp(weight.current.Sit ?? 0, sit && current.Sit ? 1 : 0, 12, dt)
+    weight.current.Sit = MathUtils.damp(weight.current.Sit ?? 0, sit && !standing && current.Sit ? 1 : 0, 12, dt)
     current.Sit?.setEffectiveWeight(weight.current.Sit)
-    model.position.y = sit && current.Sit ? -(sit.h ?? 0.91) - (model.userData.seatHipHeight ?? 0.45) : -1
+    model.position.y = standing ? -(sit.h ?? 0.91) : sit && current.Sit ? -(sit.h ?? 0.91) - (model.userData.seatHipHeight ?? 0.45) : -1
     for (const name of CLIPS) {
       if (!current[name]) continue
       weight.current[name] = MathUtils.damp(weight.current[name], target[name], 10, dt)
@@ -130,6 +133,7 @@ function RemoteModel({ id, character }) {
     current.Run?.setEffectiveTimeScale(Math.max(speed / PLAYER_SPEED_BOOST, 0.3) / character.gaitSpeed.Run)
     wave?.reset()
     mixer.update(dt)
+    if (sit && isHorseSeatId(sit.seat)) applyHorsePose(model, weight.current.Sit) // [혜진] 말 위: 다리를 말 양옆으로
     const waving = state.length > 6 ? state[6] === 1 : isWavingInPhoto(id)
     wave?.updatePhoto(waving, clock.elapsedTime, dt)
   })
@@ -194,6 +198,8 @@ export default function RemotePlayer({ id, name, characterId, playerRef }) {
     g.rotation.y = teleported.current || rideSeat
       ? faceYaw
       : MathUtils.damp(g.rotation.y, shortestAngle(g.rotation.y, faceYaw), FOLLOW, Math.min(delta, 0.1))
+    // [혜진] 기울어지는 그네 의자면 같이 기울이고, 내리면 기울기를 풀어요
+    if (!(rideSeat && p && tiltRemote(g, rideSeat, p, sit.h ?? 0.91)) && (g.rotation.x || g.rotation.z)) g.rotation.set(0, g.rotation.y, 0)
     teleported.current = false
   })
 

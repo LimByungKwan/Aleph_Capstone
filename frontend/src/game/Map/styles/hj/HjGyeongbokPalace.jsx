@@ -22,6 +22,7 @@ import { Box, Cyl, GEO, Instances, mat, texMat } from '../kit.jsx'
 import { TiledRoof, arches } from './HjPalace.jsx'
 import { Deumu, Haetae } from './HjGyeongbok.jsx'
 import HjThroneHall from './HjThroneHall.jsx'
+import PalaceNightGlow from './HjPalaceNightGlow.jsx'
 import { Samdo, StoneFloor } from './HjPalaceGround.jsx'
 import { useHallDoors, usePalaceGuide } from '../../../../components/movieZone/palaceGuide.js'
 import { GEO_COL12, GEO_HEX, HanokHall, HexRoof, StoneRail, Willows, WoodRail, ashlarMat, dancheongMat, latticeMat } from './HjHanok.jsx'
@@ -151,6 +152,7 @@ export default function HjGyeongbokPalace({ item }) {
         <Gyeonghoeru />
         <Hyangwonjeong />
         <Willows spots={WILLOWS} />
+        <PalaceNightGlow />
         <Amisan />
         <PumgyeRows />
         {HAETAE.map(([ax, az], i) => (

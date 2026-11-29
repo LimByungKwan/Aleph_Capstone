@@ -3,11 +3,12 @@ import { formatDate, formatTime, listMyCoupons } from '../../api/client.js'
 import { dayKey } from '../../api/mockDb.js'
 import { useUiStore } from './uiStore.js'
 import { LoadingBlock, Modal, errorText, useAsync } from './common.jsx'
-import { TIME_COUPON_TITLE, selectTimePass, useTimePass } from './specialAccessStore.js'
+import { ZONE_COUPONS } from './zoneCoupons.js'
 
 // [3. 개발 > 프론트엔드] 나의 골목 쿠폰함 (티켓 지갑)
 // - 전체 / 사용 가능 / 사용 완료 필터
 // - 사용 처리는 "해당 가게 사장님만" 가능 → 손님 화면엔 [사용하기] 버튼 대신 6자리 코드를 보여 줘요.
+// - 구역 쿠폰(zoneCoupons.js): 네 구역 + 별빛 전망대 + 해월 드림파크 쿠폰이 처음부터 들어 있어요 (11/27, 시간 탐정 쿠폰 대신)
 const FILTERS = [
   { id: 'all', label: '전체 보기' },
   { id: 'active', label: '사용 가능' },
@@ -25,17 +26,12 @@ export default function CouponBox({ onClose }) {
   const openModal = useUiStore((s) => s.openModal)
   const [filter, setFilter] = useState('all')
   const { data, loading, error, reload } = useAsync(() => listMyCoupons({ userId }), [userId])
-  const pass = useTimePass((state) => selectTimePass(state,userId))
-  const rewards = [
-    { discount:'30%', title:TIME_COUPON_TITLE, issuedAt:pass.couponIssuedAt },
-    { discount:'20%', title:'한복·개화기 의상 대여 20% 가상 체험 쿠폰', issuedAt:pass.legacyCouponIssuedAt },
-  ].filter(({ issuedAt }) => issuedAt)
-  const showTimeCoupon = rewards.length > 0 && filter !== 'used'
+  const showZoneCoupons = filter !== 'used'
 
   const today = dayKey()
   const coupons = (data?.coupons ?? []).map((c) => ({ ...c, state: couponState(c, today) }))
   const shown = coupons.filter((c) => (filter === 'all' ? true : filter === 'active' ? c.state === 'active' : c.state !== 'active'))
-  const rewardCount = rewards.length
+  const rewardCount = ZONE_COUPONS.length
   const counts = { all: coupons.length + rewardCount, active: coupons.filter((c) => c.state === 'active').length + rewardCount, used: coupons.filter((c) => c.state !== 'active').length }
 
   return (
@@ -54,19 +50,34 @@ export default function CouponBox({ onClose }) {
         </div>
       </div>
 
-      {showTimeCoupon && rewards.map(({ discount,title,issuedAt }) => (
-        <article key={discount} className="ui-ticket special-coupon">
-          <div className="ui-ticket__stub">
-            <span className="ui-ticket__brand">시간 탐정</span>
-            <strong className="ui-ticket__discount">{discount}</strong>
+      {showZoneCoupons && (
+        <section aria-label="구역 쿠폰">
+          <h3 className="zone-coupons__title">🎁 구역 쿠폰 <small>화면을 보여 주면 바로 쓸 수 있어요</small></h3>
+          <div className="ui-tickets">
+            {ZONE_COUPONS.map((c) => (
+              <article key={c.id} className="ui-ticket zone-coupon" style={{ '--zone-color': c.color }}>
+                <div className="ui-ticket__stub">
+                  <div>
+                    <span className="ui-ticket__brand">{c.zone}</span>
+                    <div className="ui-ticket__discount">{c.discount}</div>
+                  </div>
+                  <div className="ui-ticket__shop">📍 {c.shopName}</div>
+                </div>
+                <div className="ui-ticket__body">
+                  <div>
+                    <h3 className="ui-ticket__title">{c.title}</h3>
+                    <p className="ui-ticket__meta">유효기간: {formatDate(c.validUntil)} 까지 · SceneWalk 구역 쿠폰</p>
+                  </div>
+                  <div className="ui-ticket__foot">
+                    <span className="special-tag">가상 체험 쿠폰</span>
+                  </div>
+                </div>
+              </article>
+            ))}
           </div>
-          <div className="ui-ticket__body">
-            <h3 className="ui-ticket__title">{title}</h3>
-            <p className="ui-ticket__meta">{formatTime(issuedAt)} 발급 · 시간 탐정 코스 완주</p>
-            <span className="special-tag">가상 체험 전용</span>
-          </div>
-        </article>
-      ))}
+          <h3 className="zone-coupons__title">🎟 스탬프로 받은 가게 쿠폰</h3>
+        </section>
+      )}
       {loading && !data ? (
         <LoadingBlock rows={2} />
       ) : error ? (
@@ -76,13 +87,13 @@ export default function CouponBox({ onClose }) {
             다시 불러오기
           </button>
         </div>
-      ) : shown.length === 0 && !showTimeCoupon ? (
+      ) : shown.length === 0 ? (
         <div className="ui-empty">
           {filter === 'used' ? (
             <p style={{ margin: 0 }}>아직 사용한 쿠폰이 없어요.</p>
           ) : (
             <>
-              <p style={{ margin: '0 0 12px' }}>사용할 수 있는 쿠폰이 없어요. 촬영지 스탬프를 찍으면 연결된 가게 쿠폰이 들어와요.</p>
+              <p style={{ margin: '0 0 12px' }}>아직 스탬프로 받은 가게 쿠폰이 없어요. 촬영지 스탬프를 찍으면 연결된 가게 쿠폰이 들어와요.</p>
               <button type="button" className="ui-btn ui-btn--primary" onClick={() => openModal('stampbook')}>
                 스탬프북 보기
               </button>

@@ -52,6 +52,8 @@ const FOREST = [new THREE.Color('#3f6b3a'), new THREE.Color('#4f7d43'), new THRE
 const GRANITE = new THREE.Color('#d2cdbf')
 const FAR = new THREE.Color('#8fa6ad')
 const FOOT = new THREE.Color('#6d8f55')
+const AUTUMN = [new THREE.Color('#c9652a'), new THREE.Color('#b8432a'), new THREE.Color('#d99a32'), new THREE.Color('#8a6a2e')]
+const SNOW = new THREE.Color('#eef2f4')
 
 /**
  * 산줄기 지형. width × depth 땅에 peaks로 솟은 산을 그려요 (아이템 기준 x: -width/2~width/2, z: 0~depth)
@@ -124,6 +126,7 @@ export function MountainRange({ peaks = BUGAK_PEAKS, width = 460, depth = 300, s
   )
 }
 const LEAVES = mat('#ffffff', { roughness: 0.95, flat: true })
+const FALL_LEAVES = ['#d9532a', '#e07a2a', '#e8b23a', '#c0392b', '#f0c24a', '#b85a2a']
 const ROCK = mat('#ffffff', { roughness: 0.9, flat: true })
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -144,7 +147,7 @@ const TUNNEL = { x0: -53.5, x1: -39.7, z0: 45.6 } // 기찻길 터널 입구 (gs
 // 봉우리: [cx, cz, rx, rz, 높이, 뾰족함, 바위(0~1)]
 const PASS_PEAKS = [
   [SUMMIT.x, SUMMIT.z, 28, 27, 42, 1.05, 0.32], // 북악산 (대부분 숲, 군데군데 흰 바위)
-  [-22, 29, 22, 23, 33, 1.3, 0.7], // 서쪽 바위 봉우리
+  [-22, 29, 22, 23, 40, 1.45, 1.0], // 서쪽 바위 봉우리 (11/30: 더 높게, 바위만)
 ]
 const noise = (x, z) =>
   Math.sin(x * 0.21 + z * 0.13) * 1.1 + Math.cos(x * 0.11 - z * 0.27) * 1.3 + Math.sin(x * 0.53 + z * 0.41) * 0.45 + Math.cos(x * 0.07 + z * 0.05) * 1.6
@@ -165,6 +168,14 @@ function rawHeight(x, z) {
   const dPass = Math.max(PASS.x0 - x, x - PASS.x1)
   if (dPass < 0) return 0
   h = Math.min(h, 3.5 + dPass * 1.9)
+  // [11/30] 숙정문 둘레는 산이 석축을 덮지 않게 낮춰요 (문 앞뒤 6m · 양끝까지 석축 벽이 다 보여요)
+  {
+    const mid = (PASS.x0 + PASS.x1) / 2
+    const gx = Math.max(0, Math.abs(x - mid) - (GATE.w / 2 + 0.5))
+    const gz = Math.max(0, Math.abs(z - GATE_Z) - (GATE.d / 2 + 6))
+    const gd = Math.hypot(gx, gz)
+    if (gd < 12) h = Math.min(h, (Math.abs(x - mid) < GATE.w / 2 + 0.5 ? 0.8 : 1.2) + gd * 1.5)
+  }
   // 기찻길 터널: 입구 돌벽(z0+5.2~6) 뒤에서 땅이 끝나요 → 아치 구멍 앞을 산비탈이 메우지 않고 굴이 그대로 보여요
   // (땅이 내려오는 비탈은 입구 흙언덕·돌벽 안쪽에 숨겨요)
   if (x > TUNNEL.x0 - 1 && x < TUNNEL.x1 + 1) {
@@ -178,7 +189,9 @@ function rawHeight(x, z) {
 // 고갯길 동쪽 석축 틈(z 7.6~10.4)으로 들어가 산허리를 남북으로 지그재그 오르는 돌계단 길 → 꼭대기 전망대(팔각정)
 // 계단 한 칸: 0.25m 앞으로 갈 때 최대 0.14m 오름 (캐릭터가 걸어 오를 수 있는 높이). 길 자리 땅은 계단 아래로 파내요
 export const OBS = { x: 28.5, z: 30, r: 5.5 } // 정상 전망대 (실제 가장 높은 곳)
-const TRAIL_PTS = [[10.8, 9], [13.4, 9], [17.5, 46], [22, 14], [26.5, 44], [OBS.x, OBS.z]]
+// 11/30: 마지막 오르막은 두 번째 층계참에서 곧장 전망대로 (전망대 둘레를 지나던 구간이 난간에 막히던 문제)
+// 꺾이는 곳마다 짧은 층계참(옆으로 2.5m)을 둬서 위·아래 계단이 겹치지 않아요 (겹치면 위 계단 디딤판이 아래 길을 막아요)
+const TRAIL_PTS = [[10.8, 12], [13.4, 12], [17.5, 46], [20, 46], [22, 14], [24.5, 14], [OBS.x, OBS.z]] // 마지막은 남서쪽에서 곧장 전망대로
 const TRAIL_STEP = 0.25
 const TRAIL_RISE = 0.14
 const TRAIL = (() => {
@@ -206,10 +219,35 @@ const TRAIL = (() => {
     p.y = Math.max(0.08, prev)
     p.ground = raw[i]
   })
-  return { pts, top: pts.at(-1).y }
+  // [11/30] 전망대 마루 높이 = 계단이 전망대 가장자리에 닿는 높이. 그 안쪽은 평평하게 → 마지막 계단에서 그대로 마루로 걸어 들어가요
+  // (전에는 계단이 가운데에서야 마루 높이가 돼서, 가장자리에서 마루가 2~3m 위에 벽처럼 있었어요)
+  const i0 = pts.findIndex((p) => Math.hypot(p.x - OBS.x, p.z - OBS.z) < OBS.r + 0.4)
+  const top = i0 >= 0 ? pts[i0].y : pts.at(-1).y
+  if (i0 >= 0) for (let i = i0; i < pts.length; i += 1) pts[i].y = top
+  return { pts, top }
 })()
 /** 정상 전망대 바닥 높이 (아이템 기준) — 안내판 이동 자리 계산에 써요 */
 export const BUGAK_TOP = { x: OBS.x, z: OBS.z, y: TRAIL.top }
+// [3. 개발 > 프론트엔드] 정상 정자 (11/29 사진 참고): 육각 한옥 정자 · 붉은 기둥 · 나무 난간 · 기와 지붕
+// 마루는 전망대 바닥보다 0.42m 높고, 등산로 쪽 계단 3칸으로 올라가요. 안에 들어가면 1인칭,
+// 난간 앞 5곳에서 E → 서서 풍경 보기 (palaceGuide.js가 자리를 등록해요)
+const PAV_R = 3.0 // 기둥 반지름
+const PAV_FLOOR = 0.42
+const PAV_ENTRY = (() => {
+  const last = TRAIL_PTS.at(-2)
+  return Math.atan2(last[1] - OBS.z, last[0] - OBS.x) // 등산로가 들어오는 방향 (x→z 평면 각)
+})()
+// 기둥 6개 각도: 들어오는 쪽이 기둥 사이(가운데)가 되게
+// 계단 3칸: 기단 면(육각형 변 가운데)에 딱 붙여 난간이 빈 칸으로 바로 올라가요 (k 2 = 가장 높은 칸)
+const PAV_STEP_D = (k) => (PAV_R + 0.45) * Math.cos(Math.PI / 6) + 0.18 + (2 - k) * 0.36
+const PAV_ANGLES = Array.from({ length: 6 }, (_, i) => PAV_ENTRY + Math.PI / 6 + (i / 6) * Math.PI * 2)
+export const BUGAK_PAVILION = {
+  x: OBS.x, z: OBS.z, floorY: TRAIL.top + PAV_FLOOR, r: PAV_R,
+  // 서서 보는 자리: 들어오는 쪽을 뺀 5칸, 난간 바로 안쪽에서 바깥을 바라봐요 [x, z, yaw]
+  views: Array.from({ length: 6 }, (_, i) => PAV_ENTRY + (i / 6) * Math.PI * 2)
+    .filter((a) => Math.abs(Math.atan2(Math.sin(a - PAV_ENTRY), Math.cos(a - PAV_ENTRY))) > 0.6)
+    .map((a) => [OBS.x + Math.cos(a) * (PAV_R - 0.75), OBS.z + Math.sin(a) * (PAV_R - 0.75), Math.atan2(Math.cos(a), Math.sin(a))]),
+}
 // 가장 가까운 등산로 칸 (거친 탐색 → 주변 정밀)
 function nearestTrail(x, z) {
   const P = TRAIL.pts
@@ -231,18 +269,42 @@ function nearestTrail(x, z) {
   }
   return { d: Math.sqrt(bd), y: P[bi].y }
 }
+// 반지름 r 안에 있는 등산로 칸 중 가장 낮은 계단 높이 (없으면 null)
+function lowestTrailNear(x, z, r) {
+  let low = null
+  const r2 = r * r
+  for (const p of TRAIL.pts) {
+    const dx = p.x - x
+    if (dx > r || dx < -r) continue
+    const dz = p.z - z
+    if (dz > r || dz < -r || dx * dx + dz * dz > r2) continue
+    if (low === null || p.y < low) low = p.y
+  }
+  return low
+}
 // 보이는 땅·충돌 땅: 원래 산 + 정상 평평하게 + 등산로 자리 파내기
 function passHeight(x, z) {
   let h = rawHeight(x, z)
   if (h <= 0) return h
   const dO = Math.hypot(x - OBS.x, z - OBS.z)
-  if (dO < OBS.r + 4) h = Math.min(h, TRAIL.top - 0.06 + smooth(OBS.r, OBS.r + 4, dO) * 30)
-  if (x > 8 && x < 33 && z > 4 && z < 50) {
+  // [11/30] 전망대가 산꼭대기가 되게: 둘레 땅은 전망대에서 멀어질수록 낮아져요 (움푹 팬 곳에 있으면 풍경이 안 보여요)
+  if (dO < 40) h = Math.min(h, TRAIL.top - 0.06 - Math.max(0, dO - OBS.r - 0.5) * 0.42)
+  if (x > 5 && x < 36 && z > 2 && z < 52) {
     const near = nearestTrail(x, z)
-    if (near.d < 3.5) h = Math.min(h, near.y - 0.1 + Math.max(0, near.d - 1.15) * 1.5)
+    // [11/30] 계단 옆 땅을 계단 높이로 맞춰요 (낮으면 채우고 높으면 깎아요) → 도랑 벽·허공에 뜬 계단이 없어요
+    // 땅 격자(1.5m)가 계단보다 솟아 벽처럼 막지 않게, 계단 양옆 2.4m까지는 계단 높이 그대로 (그 밖에서 서서히 원래 땅)
+    if (near.d < 6.5) {
+      const w = 1 - smooth(2.4, 6.5, near.d)
+      h += (near.y - 0.12 - h) * w
+    }
+    // 계단 2.6m 안에서는 땅이 어느 계단보다도 높지 않게 (가까이 나란히 달리는 다른 구간이 더 높아도 벽이 생기지 않게)
+    const low = lowestTrailNear(x, z, 2.6)
+    if (low !== null) h = Math.min(h, low - 0.12)
   }
   return Math.max(0, h)
 }
+// 서쪽 봉우리 안쪽 정도 (0 바깥 ~ 1 꼭대기)
+const westRock = (x, z) => Math.max(0, 1 - Math.hypot((x + 22) / 22, (z - 29) / 23))
 function passRock(x, z, h) {
   let rock = 0
   for (const [cx, cz, rx, rz, , , r] of PASS_PEAKS) {
@@ -291,8 +353,14 @@ function makePassMesh() {
       const c = FOREST[Math.floor(tint * 3.99)].clone()
       c.lerp(new THREE.Color('#2f5631'), smooth(14, 40, h) * 0.35) // 높은 곳 짙은 솔숲
       c.lerp(FOOT, (1 - smooth(1, 6, h)) * 0.6)
+      // 가을 (사진): 중턱 숲은 주황·빨강·노랑 단풍 빛, 높은 곳은 겨울 눈이 살짝
+      const fall = Math.sin(x * 0.17 + z * 0.23) * 0.5 + 0.5
+      c.lerp(AUTUMN[Math.floor(fall * 3.99)], smooth(4, 14, h) * (1 - smooth(26, 34, h)) * 0.55)
+      const snowN = Math.sin(x * 0.8 + z * 0.6) * 0.3 + Math.cos(x * 0.31 - z * 0.47) * 0.3
+      c.lerp(SNOW, Math.min(1, smooth(27, 38, h + snowN * 6) * 0.85))
       const rock = Math.max(passRock(x, z, h), smooth(1.7, 2.6, slope) * smooth(10, 20, h) * 0.45)
       c.lerp(rock > 0.5 ? GRANITE : new THREE.Color('#b9b2a0'), Math.min(1, rock))
+      c.lerp(GRANITE, smooth(0.15, 0.4, westRock(x, z)) * smooth(5, 12, h))
       if (h > 0 && h < 3.6 && Math.max(PASS.x0 - x, x - PASS.x1) < 2.2) c.set('#b8b1a2') // 고갯길 석축 윗선
       colors.push(c.r, c.g, c.b)
       if (i && j) {
@@ -310,20 +378,22 @@ const PASS_WALLS = (() => {
   const list = []
   const L = BUGAK_DEPTH - 6
   list.push([PASS.x0 - 0.45, 1.75, 3 + L / 2, 0.9, 3.5, L]) // 고갯길 서쪽 석축
-  // 동쪽 석축은 등산로 들머리(z 7.6~10.4)만 비워요
-  list.push([PASS.x1 + 0.45, 1.75, (3 + 7.6) / 2, 0.9, 3.5, 7.6 - 3])
-  list.push([PASS.x1 + 0.45, 1.75, (10.4 + 3 + L) / 2, 0.9, 3.5, 3 + L - 10.4])
+  // 동쪽 석축은 등산로 들머리(z 10.6~13.4)만 비워요
+  list.push([PASS.x1 + 0.45, 1.75, (3 + 10.6) / 2, 0.9, 3.5, 10.6 - 3])
+  list.push([PASS.x1 + 0.45, 1.75, (13.4 + 3 + L) / 2, 0.9, 3.5, 3 + L - 13.4])
   for (const [a, b] of [[-46, PASS.x0 - 0.9], [PASS.x1 + 0.9, 44]]) list.push([(a + b) / 2, 1.3, 0.45, b - a, 2.6, 0.9]) // 궁궐 쪽 석축
   // 숙정문 석축 (HjSukjeongmun.jsx): 무지개문 3개만 비우고 기둥 돌 + 문 위 돌, 그 위 문루 바닥까지
   const mid = (PASS.x0 + PASS.x1) / 2
   // 막힌 옆문(blind)은 통째로 돌이에요 → 드나드는 가운데 문만 비워요
   const edges = [-GATE.w / 2, ...GATE.arches.filter((a) => !a.blind).flatMap((a) => [a.x - a.hw, a.x + a.hw]), GATE.w / 2]
-  for (let i = 0; i < edges.length; i += 2) list.push([mid + (edges[i] + edges[i + 1]) / 2, GATE.h / 2, GATE_Z, edges[i + 1] - edges[i], GATE.h, GATE.d])
-  for (const a of GATE.arches.filter((g) => !g.blind)) {
-    const y0 = a.spring + a.hw * 0.8
-    list.push([mid + a.x, (y0 + GATE.h) / 2, GATE_Z, a.hw * 2, GATE.h - y0, GATE.d])
+  for (const gz of [GATE_Z]) { // 11/30: 문이 두 개 겹쳐 보여 후문은 없앴어요 (숙정문만)
+    for (let i = 0; i < edges.length; i += 2) list.push([mid + (edges[i] + edges[i + 1]) / 2, GATE.h / 2, gz, edges[i + 1] - edges[i], GATE.h, GATE.d])
+    for (const a of GATE.arches.filter((g) => !g.blind)) {
+      const y0 = a.spring + a.hw * 0.8
+      list.push([mid + a.x, (y0 + GATE.h) / 2, gz, a.hw * 2, GATE.h - y0, GATE.d])
+    }
+    list.push([mid, (GATE.h + GATE_TOP) / 2, gz, GATE.w - 0.4, GATE_TOP - GATE.h, GATE.d - 0.4])
   }
-  list.push([mid, (GATE.h + GATE_TOP) / 2, GATE_Z, GATE.w - 0.4, GATE_TOP - GATE.h, GATE.d - 0.4])
   return list
 })()
 
@@ -361,6 +431,18 @@ export function HjBugaksanCollider({ item }) {
       })}
       {/* 전망대 나무 마루 바닥 (땅이 마루보다 낮은 가장자리에서도 서 있게) */}
       <CylinderCollider args={[0.1, OBS.r + 0.2]} position={[OBS.x, TRAIL.top - 0.08, OBS.z]} />
+      {/* 정자: 마루 · 계단 3칸 · 기둥 · 난간 (들어오는 칸만 비움) */}
+      <CylinderCollider args={[PAV_FLOOR / 2 + 0.05, PAV_R + 0.35]} position={[OBS.x, TRAIL.top + PAV_FLOOR / 2 - 0.05, OBS.z]} />
+      {[0, 1, 2].map((k) => {
+        const d = PAV_STEP_D(k)
+        return <CuboidCollider key={`ps${k}`} args={[1.1, ((k + 1) * 0.14) / 2, 0.19]} position={[OBS.x + Math.cos(PAV_ENTRY) * d, TRAIL.top + ((k + 1) * 0.14) / 2, OBS.z + Math.sin(PAV_ENTRY) * d]} rotation={[0, -PAV_ENTRY + Math.PI / 2, 0]} />
+      })}
+      {PAV_ANGLES.map((a, i) => (
+        <CylinderCollider key={`pp${i}`} args={[1.4, 0.16]} position={[OBS.x + Math.cos(a) * PAV_R, TRAIL.top + PAV_FLOOR + 1.4, OBS.z + Math.sin(a) * PAV_R]} />
+      ))}
+      {PAV_RAILS.map(([x, z, len, yaw], i) => (
+        <CuboidCollider key={`pr${i}`} args={[len / 2, 0.5, 0.06]} position={[x, TRAIL.top + PAV_FLOOR + 0.5, z]} rotation={[0, yaw, 0]} />
+      ))}
       {/* 전망대 난간 (등산로가 들어오는 칸만 비움) */}
       {OBS_RAILS.map(([x, z, len, yaw], i) => (
         <CuboidCollider key={`r${i}`} args={[len / 2, 0.6, 0.08]} position={[x, TRAIL.top + 0.6, z]} rotation={[0, yaw, 0]} />
@@ -387,6 +469,160 @@ function TrailSign({ position, rotation = 0, text }) {
       <mesh position={[0, 0.05, 0.06]}>
         <planeGeometry args={[2.2, 0.55]} />
         <meshBasicMaterial map={getSignTexture(text, '#5a3e2b', '#f6e7c4', 4)} side={THREE.DoubleSide} />
+      </mesh>
+    </group>
+  )
+}
+// 정자 난간 조각 (기둥 사이 6칸 중 들어오는 칸 빼고 5칸) [x, z, 길이, yaw]
+const PAV_RAILS = (() => {
+  const out = []
+  for (let i = 0; i < 6; i += 1) {
+    const a0 = PAV_ANGLES[i]
+    const a1 = PAV_ANGLES[(i + 1) % 6]
+    const am = a0 + Math.PI / 6
+    if (Math.abs(Math.atan2(Math.sin(am - PAV_ENTRY), Math.cos(am - PAV_ENTRY))) < 0.3) continue
+    const x0 = OBS.x + Math.cos(a0) * PAV_R
+    const z0 = OBS.z + Math.sin(a0) * PAV_R
+    const x1 = OBS.x + Math.cos(a1) * PAV_R
+    const z1 = OBS.z + Math.sin(a1) * PAV_R
+    out.push([(x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0), -Math.atan2(z1 - z0, x1 - x0)])
+  }
+  return out
+})()
+const PAV_RED = mat('#8f2f24', { roughness: 0.7 })
+const PAV_TILE = mat('#4a4f56', { roughness: 0.8, flat: true })
+const PAV_DAN = mat('#2f6b58', { roughness: 0.7 }) // 단청 (초록 도리)
+const PAV_WOOD = mat('#8a6440', { roughness: 0.85 })
+const PAV_DARK = mat('#3a3f45')
+const HEX = new THREE.CylinderGeometry(1, 1, 1, 6)
+const HEX_CONE = new THREE.ConeGeometry(1, 1, 6, 1, true)
+const HEX_TUBE = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true) // 속이 빈 육각 도리 (천장이 보이게)
+// 천장 반자: 초록 바탕 + 붉은·파란 육각 띠 + 가운데 연꽃 (안에서 올려다보면 보여요)
+const PAV_CEIL = (() => {
+  if (typeof document === 'undefined') return mat('#3f7a64')
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const ctx = c.getContext('2d')
+  ctx.fillStyle = '#3f7a64'
+  ctx.fillRect(0, 0, 256, 256)
+  const ring = (r, col, w) => {
+    ctx.strokeStyle = col
+    ctx.lineWidth = w
+    ctx.beginPath()
+    for (let i = 0; i <= 6; i += 1) {
+      const a = (i / 6) * Math.PI * 2
+      ctx[i ? 'lineTo' : 'moveTo'](128 + Math.cos(a) * r, 128 + Math.sin(a) * r)
+    }
+    ctx.stroke()
+  }
+  ring(118, '#b8322a', 10)
+  ring(100, '#2f5f9f', 6)
+  ring(70, '#f2d48a', 4)
+  ring(46, '#b8322a', 8)
+  ctx.fillStyle = '#e8b0b8'
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2
+    ctx.beginPath()
+    ctx.ellipse(128 + Math.cos(a) * 18, 128 + Math.sin(a) * 18, 16, 7, a, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return new THREE.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.25, roughness: 0.8, side: THREE.DoubleSide })
+})()
+function Pavilion() {
+  const y = TRAIL.top + PAV_FLOOR
+  // 육각형 모서리를 기둥 자리에 맞춰요 (원기둥 꼭짓점은 +z에서 시작, 각도는 x→z 평면 기준)
+  const rot = Math.PI / 2 - PAV_ANGLES[0]
+  const rails = useMemo(() => {
+    const list = []
+    for (const [x, z, len, yaw] of PAV_RAILS) {
+      list.push({ p: [x, y + 0.85, z], s: [len, 0.08, 0.1], r: [0, yaw, 0] })
+      list.push({ p: [x, y + 0.2, z], s: [len, 0.06, 0.08], r: [0, yaw, 0] })
+      const n = 7
+      for (let k = 1; k < n; k += 1) {
+        const t = k / n - 0.5
+        list.push({ p: [x + Math.cos(-yaw) * len * t, y + 0.52, z + Math.sin(-yaw) * len * t], s: [0.04, 0.62, 0.04] })
+      }
+    }
+    return list
+  }, [y])
+  const sign = [OBS.x + Math.cos(PAV_ENTRY + 0.55) * (PAV_R + 1.5), TRAIL.top + 1.3, OBS.z + Math.sin(PAV_ENTRY + 0.55) * (PAV_R + 1.5)]
+  // [11/30] 정자 안 디테일: 서까래(붉은 살 12개)·안쪽 도리 고리 · 난간 안쪽 나무 의자 · 매달린 등 3개 · 현판
+  const inside = useMemo(() => {
+    const rafters = []
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i / 12) * Math.PI * 2
+      const r = (PAV_R + 0.6) / 2
+      rafters.push({ p: [OBS.x + Math.cos(a) * r, y + 2.95, OBS.z + Math.sin(a) * r], s: [PAV_R + 0.4, 0.08, 0.1], r: [0, -a, 0] })
+    }
+    const benches = []
+    for (const [x, z, len, yaw] of PAV_RAILS) {
+      const nx = OBS.x - x
+      const nz = OBS.z - z
+      const L = Math.hypot(nx, nz) || 1
+      const bx = x + (nx / L) * 0.4
+      const bz = z + (nz / L) * 0.4
+      benches.push({ p: [bx, y + 0.44, bz], s: [len * 0.78, 0.07, 0.4], r: [0, yaw, 0] })
+      for (const t of [-0.32, 0.32]) benches.push({ p: [bx + Math.cos(-yaw) * len * t, y + 0.21, bz + Math.sin(-yaw) * len * t], s: [0.08, 0.42, 0.34], r: [0, yaw, 0] })
+    }
+    const lanterns = [0, 2, 4].map((k) => {
+      const a = PAV_ANGLES[k] + Math.PI / 6
+      return [OBS.x + Math.cos(a) * 1.6, OBS.z + Math.sin(a) * 1.6]
+    })
+    return { rafters, benches, lanterns }
+  }, [y])
+  const plaque = [OBS.x + Math.cos(PAV_ENTRY) * (PAV_R + 0.2), y + 2.62, OBS.z + Math.sin(PAV_ENTRY) * (PAV_R + 0.2)]
+  return (
+    <group>
+      {/* 돌 기단 + 나무 마루 */}
+      <mesh geometry={HEX} material={ashlarMat(6, PAV_FLOOR)} position={[OBS.x, TRAIL.top + PAV_FLOOR / 2 - 0.14, OBS.z]} rotation-y={rot} scale={[PAV_R + 0.45, PAV_FLOOR + 0.2, PAV_R + 0.45]} />
+      <mesh geometry={HEX} material={PAV_WOOD} position={[OBS.x, y + 0.01, OBS.z]} rotation-y={rot} scale={[PAV_R + 0.3, 0.06, PAV_R + 0.3]} />
+      {/* 들어가는 돌계단 3칸 */}
+      {[0, 1, 2].map((k) => {
+        const d = PAV_STEP_D(k)
+        return <mesh key={k} geometry={GEO.box} material={ashlarMat(2, 0.3)} position={[OBS.x + Math.cos(PAV_ENTRY) * d, TRAIL.top + ((k + 1) * 0.14) / 2, OBS.z + Math.sin(PAV_ENTRY) * d]} rotation-y={-PAV_ENTRY + Math.PI / 2} scale={[2.2, (k + 1) * 0.14, 0.38]} />
+      })}
+      {/* 붉은 기둥 6개 + 주춧돌 */}
+      {PAV_ANGLES.map((a, i) => (
+        <group key={i} position={[OBS.x + Math.cos(a) * PAV_R, y, OBS.z + Math.sin(a) * PAV_R]}>
+          <mesh geometry={GEO.cyl8} material={PAV_RED} position={[0, 1.4, 0]} scale={[0.15, 2.8, 0.15]} />
+          <mesh geometry={GEO.box} material={ashlarMat(1, 0.2)} position={[0, 0.05, 0]} scale={[0.42, 0.14, 0.42]} />
+        </group>
+      ))}
+      <Instances geometry={GEO.box} material={PAV_RED} items={rails} />
+      {/* 도리(단청) + 처마 판 + 기와 지붕 두 겹 + 처마 끝 들림 + 절병통 */}
+      <mesh geometry={HEX_TUBE} material={PAV_DAN} position={[OBS.x, y + 2.9, OBS.z]} rotation-y={rot} scale={[PAV_R + 0.15, 0.32, PAV_R + 0.15]} />
+      <mesh geometry={HEX} material={PAV_RED} position={[OBS.x, y + 3.12, OBS.z]} rotation-y={rot} scale={[PAV_R + 0.9, 0.12, PAV_R + 0.9]} />
+      <mesh geometry={HEX_CONE} material={PAV_TILE} position={[OBS.x, y + 3.35, OBS.z]} rotation-y={rot} scale={[PAV_R + 1.55, 0.5, PAV_R + 1.55]} />
+      <mesh geometry={HEX_CONE} material={PAV_TILE} position={[OBS.x, y + 3.95, OBS.z]} rotation-y={rot} scale={[PAV_R + 1.35, 1.7, PAV_R + 1.35]} />
+      {PAV_ANGLES.map((a, i) => (
+        <mesh key={i} geometry={GEO.cone} material={PAV_TILE} position={[OBS.x + Math.cos(a) * (PAV_R + 1.35), y + 3.25, OBS.z + Math.sin(a) * (PAV_R + 1.35)]} rotation={[Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9]} scale={[0.14, 0.7, 0.14]} />
+      ))}
+      <mesh geometry={GEO.cyl8} material={PAV_TILE} position={[OBS.x, y + 4.85, OBS.z]} scale={[0.22, 0.3, 0.22]} />
+      <mesh geometry={GEO.sphere} material={PAV_DARK} position={[OBS.x, y + 5.1, OBS.z]} scale={[0.2, 0.26, 0.2]} />
+      <mesh geometry={GEO.cone} material={PAV_DARK} position={[OBS.x, y + 5.45, OBS.z]} scale={[0.07, 0.4, 0.07]} />
+      <TrailSign position={sign} rotation={-PAV_ENTRY + Math.PI / 2} text="북악정 · 올라가서 E → 서서 풍경 보기" />
+      {/* 천장: 초록 반자 + 붉은 서까래 + 가운데 연꽃 장식 */}
+      <mesh geometry={HEX} material={PAV_CEIL} position={[OBS.x, y + 3.02, OBS.z]} rotation-y={rot} scale={[PAV_R + 0.12, 0.05, PAV_R + 0.12]} />
+      <Instances geometry={GEO.box} material={PAV_RED} items={inside.rafters} />
+      <mesh geometry={GEO.cyl8} material={PAV_RED} position={[OBS.x, y + 2.93, OBS.z]} scale={[0.55, 0.1, 0.55]} />
+      <mesh geometry={GEO.sphere} material={mat('#e8c060')} position={[OBS.x, y + 2.86, OBS.z]} scale={[0.3, 0.12, 0.3]} />
+      {/* 난간 안쪽 나무 의자 */}
+      <Instances geometry={GEO.box} material={PAV_WOOD} items={inside.benches} />
+      {/* 매달린 청사초롱 3개 (밤엔 은은하게) */}
+      {inside.lanterns.map(([lx, lz], i) => (
+        <group key={i} position={[lx, y + 2.35, lz]}>
+          <mesh geometry={GEO.cyl8} material={PAV_DARK} position={[0, 0.6, 0]} scale={[0.015, 0.7, 0.015]} />
+          <mesh geometry={GEO.cyl8} material={LANTERN_GLOW} scale={[0.2, 0.42, 0.2]} />
+          <mesh geometry={GEO.cyl8} material={mat('#2f4f9f')} position={[0, 0.17, 0]} scale={[0.21, 0.1, 0.21]} />
+          <mesh geometry={GEO.cyl8} material={mat('#c0392b')} position={[0, -0.17, 0]} scale={[0.21, 0.1, 0.21]} />
+        </group>
+      ))}
+      {/* 현판 (들어오는 쪽 도리 위) */}
+      <mesh position={plaque} rotation-y={Math.PI / 2 - PAV_ENTRY}>
+        <planeGeometry args={[1.5, 0.48]} />
+        <meshBasicMaterial map={getSignTexture('北岳亭 · 북악정', '#3a2a20', '#f2d48a', 3)} side={THREE.DoubleSide} />
       </mesh>
     </group>
   )
@@ -439,6 +675,8 @@ export function HjBugaksan() {
     const stones = []
     const crenels = []
     const lanterns = []
+    const snowCaps = []
+    const fallen = []
     // 숲: 소나무(층층 원뿔) 6 : 활엽수(둥근 잎) 4, 바위·고갯길·성곽 줄은 비움
     for (let k = 0; k < 5200 && pines.length + leafy.length < 1500; k += 1) {
       const x = -57 + r() * 96
@@ -449,6 +687,7 @@ export function HjBugaksan() {
       if (x > 6 && x < 35 && z > 2 && z < 52 && nearestTrail(x, z).d < 2.6) continue // 등산로
       if (Math.hypot(x - OBS.x, z - OBS.z) < OBS.r + 2) continue // 정상 전망대
       if (Math.abs(x - (PASS.x0 + PASS.x1) / 2) < GATE.w / 2 + 1.5 && Math.abs(z - GATE_Z) < GATE.d / 2 + 2) continue // 숙정문 석축 자리
+      if (westRock(x, z) > 0.2) continue // 서쪽 봉우리는 바위만
       const crest = crestAt(Math.round(x))
       if (Math.abs(z - crest.z) < 2.2) continue
       const s = 0.7 + r() * 0.9 + (1 - smooth(4, 30, h)) * 0.5
@@ -457,9 +696,12 @@ export function HjBugaksan() {
         const col = r() > 0.5 ? '#2f5a36' : '#3b6a3e'
         pines.push({ p: [x, h + s * 2.0, z], s: [1.15 * s, 1.5 * s, 1.15 * s], c: col })
         pines.push({ p: [x, h + s * 2.9, z], s: [0.8 * s, 1.2 * s, 0.8 * s], c: col })
+        if (h > 26 + r() * 6) snowCaps.push({ p: [x, h + s * 3.25, z], s: [0.55 * s, 0.55 * s, 0.55 * s], c: '#f4f7f8' }) // 겨울: 눈 쌓인 솔잎
       } else {
         trunks.push({ p: [x, h + s * 0.6, z], s: [0.14 * s, 1.2 * s, 0.14 * s] })
-        leafy.push({ p: [x, h + s * 1.7, z], s: [1.3 * s, 1.05 * s, 1.3 * s], c: FOREST[Math.floor(r() * 4)].getStyle() })
+        // 가을 단풍: 빨강·주황·노랑 (가끔 초록) — 높은 곳은 잎 진 갈색
+        const fallCol = h > 30 ? '#8a6a4a' : r() < 0.18 ? FOREST[Math.floor(r() * 4)].getStyle() : FALL_LEAVES[Math.floor(r() * FALL_LEAVES.length)]
+        leafy.push({ p: [x, h + s * 1.7, z], s: [1.3 * s, 1.05 * s, 1.3 * s], c: fallCol })
       }
     }
     // 너럭바위: 바위 많은 비탈에 비스듬히 누운 흰 화강암 판 (사진의 흰 바위 자국)
@@ -468,6 +710,7 @@ export function HjBugaksan() {
       const z = 4 + r() * (BUGAK_DEPTH - 8)
       const h = passHeight(x, z)
       if (h < 8 || passRock(x, z, h) < 0.45) continue
+      if (westRock(x, z) > 0.1) continue
       if (Math.max(PASS.x0 - x, x - PASS.x1) < 7) continue // 고갯길 위로 튀어나오지 않게
       if (x > 6 && x < 35 && nearestTrail(x, z).d < 3) continue
       if (Math.hypot(x - OBS.x, z - OBS.z) < OBS.r + 3) continue
@@ -476,27 +719,42 @@ export function HjBugaksan() {
       const s = 1.2 + r() * 1.8
       slabs.push({ p: [x, h + 0.1, z], s: [s * 1.6, s * 0.35, s * 1.2], r: [Math.atan(gz) * 0.9, r() * 0.6, -Math.atan(gx) * 0.9], c: r() > 0.4 ? '#ddd7c8' : '#c8c1b1' })
     }
+    // [11/30] 서쪽 봉우리 높은 화강암 바위 (북악산 바위처럼 우뚝)
+    const tall = []
+    for (let k = 0; k < 3000 && tall.length < 70; k += 1) {
+      const x = -44 + r() * 44
+      const z = 8 + r() * 42
+      const w = westRock(x, z)
+      if (w < 0.15) continue
+      const h = passHeight(x, z)
+      if (h < 4) continue
+      if (x > TUNNEL.x0 - 3 && x < TUNNEL.x1 + 3 && z > TUNNEL.z0 - 6) continue // 기찻길 터널 입구
+      const s = 1.2 + r() * 1.6 + w * 1.5
+      tall.push({ p: [x, h + s * 0.9, z], s: [s * (0.8 + r() * 0.5), s * (1.6 + r() * 1.8 + w * 1.5), s * (0.8 + r() * 0.5)], r: [(r() - 0.5) * 0.3, r() * 3, (r() - 0.5) * 0.3], c: r() > 0.5 ? '#d8d2c4' : '#c6bfae' })
+    }
     // 한양도성 성곽: 산등성이를 따라 (고갯길 양쪽은 숙정문까지 내려와 이어져요)
     const wallPts = []
     for (let x = -50; x <= 38; x += 2) {
       if (x > PASS.x0 - 8 && x < PASS.x1 + 8) continue // 숙정문 석축(가로 22m)이 이어 줘요
+      if (x < PASS.x0 - 8) continue // [11/30] 서쪽 봉우리는 바위만 (성곽 없음)
       const c = crestAt(x)
       // 숙정문 가까이에서는 문 높이·자리로 내려와 붙어요
       const near = 1 - smooth(5, 16, Math.min(Math.abs(x - (PASS.x0 - 8)), Math.abs(x - (PASS.x1 + 8))))
       const z = THREE.MathUtils.lerp(c.z, GATE_Z, near)
       const h = Math.max(passHeight(x, z), THREE.MathUtils.lerp(c.h, GATE.h, near))
       // 등산로가 성곽을 넘는 자리(암문)·정상 전망대 자리는 성벽을 비워요
-      const gapHere = (x > 6 && x < 35 && nearestTrail(x, z).d < 2.4) || Math.hypot(x - OBS.x, z - OBS.z) < OBS.r + 1.5
+      const gapHere = (x > 4 && x < 37 && nearestTrail(x, z).d < 4.5) || Math.hypot(x - OBS.x, z - OBS.z) < OBS.r + 7 // 정상 둘레 가파른 곳은 성벽이 기둥처럼 솟아 보여서 비워요
       wallPts.push([x, h, z, gapHere])
     }
     for (let i = 1; i < wallPts.length; i += 1) {
       const [x0, h0, z0, g0] = wallPts[i - 1]
       const [x1, h1, z1, g1] = wallPts[i]
       if (x1 - x0 > 3) continue // 고갯길 건너뛰기
+      if (Math.abs(z1 - z0) > 3) continue // 산등성이 줄이 크게 튀는 곳 (남북으로 긴 벽이 생겨 길을 막아요)
       if (g0 || g1) continue // 암문 (등산로)·전망대
       const len = Math.hypot(x1 - x0, z1 - z0) + 0.2
       const yaw = -Math.atan2(z1 - z0, x1 - x0)
-      const base = Math.min(h0, h1) - 0.6
+      const base = Math.min(h0, h1, passHeight(x0, z0), passHeight(x1, z1)) - 0.6 // 땅까지 내려와요 (숙정문 둘레를 낮춰도 떠 보이지 않게)
       const top = Math.max(h0, h1) + 2.0
       stones.push({ p: [(x0 + x1) / 2, (base + top) / 2, (z0 + z1) / 2], s: [len, top - base, 1.3], r: [0, yaw, 0], c: i % 3 ? '#cbc3b2' : '#bdb5a3' })
       // 여장(톱니 모양 성가퀴): 성벽 위 작은 담 + 총구 틈
@@ -517,15 +775,26 @@ export function HjBugaksan() {
     const posts = []
     TRAIL.pts.forEach((p, i) => {
       const bottom = Math.min(p.ground, p.y) - 0.35
-      steps.push({ p: [p.x, (p.y + bottom) / 2, p.z], s: [1.8, p.y - bottom, TRAIL_STEP + 0.03], r: [0, p.yaw, 0], c: i % 2 ? '#bdb5a3' : '#b2aa98' })
+      if (Math.hypot(p.x - OBS.x, p.z - OBS.z) < OBS.r + 0.1) return // 정상 마루 아래는 계단을 그리지 않아요 (마루와 겹쳐 얼룩지지 않게)
+      steps.push({ p: [p.x, (p.y + bottom) / 2, p.z], s: [1.8, p.y - bottom, TRAIL_STEP + 0.03], r: [0, p.yaw, 0], c: i % 2 ? '#6e6258' : '#625750' }) // 회갈색 나무 디딤판 (사진)
       const rx = Math.cos(p.yaw)
       const rz = -Math.sin(p.yaw)
+      // 전망대 마루 위(정상)에서는 난간·말뚝을 세우지 않아요 (정자 마루를 뚫고 나오지 않게)
+      if (Math.hypot(p.x - OBS.x, p.z - OBS.z) < OBS.r + 0.4) return
       for (const side of [-1, 1]) {
-        curbs.push({ p: [p.x + rx * side * 0.98, p.y + 0.1, p.z + rz * side * 0.98], s: [0.18, 0.22, TRAIL_STEP + 0.03], r: [0, p.yaw, 0], c: '#8f877a' })
-        if (i % 8 === 0) posts.push({ p: [p.x + rx * side * 1.02, p.y + 0.5, p.z + rz * side * 1.02], s: [0.07, 1.0, 0.07], c: '#6b4a2e' })
+        // 짙은 나무 난간: 기둥(1m마다) + 위·가운데 가로대 (계단 높이를 따라 이어져요)
+        curbs.push({ p: [p.x + rx * side * 1.0, p.y + 0.98, p.z + rz * side * 1.0], s: [0.1, 0.09, TRAIL_STEP + 0.04], r: [0, p.yaw, 0], c: '#3a3430' })
+        curbs.push({ p: [p.x + rx * side * 1.0, p.y + 0.55, p.z + rz * side * 1.0], s: [0.06, 0.07, TRAIL_STEP + 0.04], r: [0, p.yaw, 0], c: '#3a3430' })
+        if (i % 4 === 0) posts.push({ p: [p.x + rx * side * 1.0, p.y + 0.5, p.z + rz * side * 1.0], s: [0.13, 1.06, 0.13], c: '#2f2a27' })
+        // 낙엽 (계단 옆 비탈)
+        if (i % 2 === 0) {
+          const lx = p.x + rx * side * (1.15 + r() * 0.9)
+          const lz = p.z + rz * side * (1.15 + r() * 0.9)
+          fallen.push({ p: [lx, Math.max(p.y - 0.2, passHeight(lx, lz)) + 0.03, lz], s: [0.12, 0.012, 0.09], r: [0, r() * 3, 0], c: FALL_LEAVES[Math.floor(r() * FALL_LEAVES.length)] })
+        }
       }
     })
-    return { geometry, trunks, pines, leafy, slabs, stones, crenels, lanterns, steps, curbs, posts }
+    return { geometry, trunks, pines, leafy, slabs, stones, crenels, lanterns, steps, curbs, posts, snowCaps, fallen, tall }
   }, [])
   useEffect(() => () => model.geometry.dispose(), [model])
   const glows = useMemo(() => model.lanterns.filter((_, i) => i % 3 === 1), [model])
@@ -538,8 +807,11 @@ export function HjBugaksan() {
       </mesh>
       <Instances geometry={LOW_TRUNK} material={BARK} items={model.trunks} />
       <Instances geometry={LOW_CONE} material={NEEDLE} items={model.pines} />
+      <Instances geometry={LOW_LEAF} material={LEAVES} items={model.snowCaps} />
+      <Instances geometry={GEO.box} material={STONE_P} items={model.fallen} />
       <Instances geometry={LOW_LEAF} material={LEAVES} items={model.leafy} />
       <Instances geometry={GEO.rock} material={ROCK} items={model.slabs} />
+      <Instances geometry={GEO.rock} material={ROCK} items={model.tall} />
       <Instances geometry={GEO.box} material={STONE_P} items={model.stones} />
       <Instances geometry={GEO.box} material={STONE_P} items={model.crenels} />
       <Instances geometry={GEO.box} material={STONE_P} items={model.lanterns} />
@@ -559,19 +831,10 @@ export function HjBugaksan() {
       <Instances geometry={GEO.box} material={STONE_P} items={model.steps} />
       <Instances geometry={GEO.box} material={STONE_P} items={model.curbs} />
       <Instances geometry={GEO.box} material={STONE_P} items={model.posts} />
-      <TrailSign position={[PASS.x1 - 0.4, 1.35, 7.2]} rotation={-Math.PI / 2} text="⛰ 북악산 등산로 → 정상 전망대" />
+      <TrailSign position={[PASS.x1 - 0.4, 1.35, 10.2]} rotation={-Math.PI / 2} text="⛰ 북악산 등산로 → 정상 전망대" />
       {/* 정상 전망대: 팔각 나무 마루 + 난간 + 망원경 + 안내판, 가운데 팔각정 */}
       <ObservationDeck />
-      <group position={[OBS.x, TRAIL.top - 0.75, OBS.z]}>
-        <mesh geometry={GEO.cyl8} material={ashlarMat(6, 0.8)} position={[0, 0.4, 0]} scale={[3.0, 0.8, 3.0]} />
-        {Array.from({ length: 8 }, (_, i) => {
-          const a = (i / 8) * Math.PI * 2 + Math.PI / 8
-          return <mesh key={i} geometry={GEO.cyl8} material={mat('#8f2f24')} position={[Math.cos(a) * 2.6, 2.0, Math.sin(a) * 2.6]} scale={[0.16, 2.4, 0.16]} />
-        })}
-        <mesh geometry={GEO.cyl8} material={mat('#2f6b58')} position={[0, 3.3, 0]} scale={[3.1, 0.35, 3.1]} />
-        <mesh geometry={GEO.cone} material={mat('#3f444a', { flat: true })} position={[0, 4.4, 0]} scale={[3.9, 1.9, 3.9]} />
-        <mesh geometry={GEO.sphere} material={mat('#c9a24a')} position={[0, 5.45, 0]} scale={[0.25, 0.3, 0.25]} />
-      </group>
+      <Pavilion />
     </group>
   )
 }

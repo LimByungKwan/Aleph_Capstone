@@ -271,3 +271,305 @@
 
 /* 운전 중에는 조작판에 E(내리기)가 있으니 아래 E 안내 문구는 숨겨요 (겹치지 않게) */
 body:has(.car-hud) .ui-scene-hint { display: none; }
+
+/* [3. 개발 > 프론트엔드] 두루마리 퀴즈 (ScrollQuiz.jsx): 양쪽 나무 축 사이로 양피지가 펼쳐져요 */
+.scroll-quiz {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: stretch;
+  width: min(660px, calc(100vw - 32px));
+  max-height: calc(100vh - 140px);
+  filter: drop-shadow(0 14px 22px rgba(40, 24, 10, 0.45));
+  z-index: 40;
+}
+.scroll-quiz__rod {
+  position: relative;
+  flex: 0 0 26px;
+  margin: 10px 0;
+  border-radius: 13px;
+  background: linear-gradient(90deg, #4a2c19 0%, #9b6a3f 38%, #c08a55 50%, #7a4d2b 75%, #4a2c19 100%);
+  box-shadow: inset 0 0 0 1px rgba(30, 16, 6, 0.4);
+}
+.scroll-quiz__rod::before,
+.scroll-quiz__rod::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 34px;
+  height: 18px;
+  transform: translateX(-50%);
+  border-radius: 6px;
+  background: linear-gradient(90deg, #2f1c10, #6b4428 50%, #2f1c10);
+}
+.scroll-quiz__rod::before { top: -14px; }
+.scroll-quiz__rod::after { bottom: -14px; }
+.scroll-quiz__paper {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden auto;
+  margin: 0 -4px;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(255, 250, 235, 0.75) 0%, rgba(255, 250, 235, 0) 60%),
+    radial-gradient(ellipse at 20% 80%, rgba(160, 110, 50, 0.18) 0%, rgba(160, 110, 50, 0) 40%),
+    linear-gradient(90deg, #c9a46a 0%, #ecd8ae 8%, #f3e4c2 50%, #ecd8ae 92%, #c9a46a 100%);
+  animation: scroll-unroll 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform-origin: center;
+}
+.scroll-quiz__inner {
+  padding: 26px 34px 22px;
+  color: #3b2614;
+  font-family: 'Nanum Myeongjo', 'Batang', serif;
+  text-align: center;
+}
+.scroll-quiz__tag {
+  margin: 0 0 4px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: #8a5a2b;
+}
+.scroll-quiz__title {
+  margin: 0 0 10px;
+  font-size: 26px;
+  color: #5a1d14;
+}
+.scroll-quiz__q {
+  margin: 0 0 16px;
+  font-size: 17px;
+  line-height: 1.6;
+}
+.scroll-quiz__choices {
+  display: grid;
+  gap: 8px;
+}
+.scroll-quiz__choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid rgba(90, 50, 20, 0.35);
+  border-radius: 8px;
+  background: rgba(255, 248, 230, 0.7);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.scroll-quiz__choice:hover:not(:disabled) { background: rgba(255, 252, 240, 0.95); border-color: #8a5a2b; }
+.scroll-quiz__choice:focus-visible { outline: 2px solid #8a2a1c; outline-offset: 2px; }
+.scroll-quiz__choice:disabled { cursor: default; }
+.scroll-quiz__choice.is-right { background: #e3efd2; border-color: #4d7a35; }
+.scroll-quiz__choice.is-wrong { background: #f4d6cf; border-color: #a33a2a; }
+.scroll-quiz__num {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #8a2a1c;
+  color: #fbeed6;
+  font-size: 13px;
+  font-weight: 700;
+}
+.scroll-quiz__result {
+  min-height: 3em;
+  margin: 14px 0 10px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.scroll-quiz__close {
+  padding: 8px 18px;
+  border: none;
+  border-radius: 999px;
+  background: #5a1d14;
+  color: #fbeed6;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.scroll-quiz__close:focus-visible { outline: 2px solid #5a1d14; outline-offset: 2px; }
+@keyframes scroll-unroll {
+  from { transform: scaleX(0.04); opacity: 0.7; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-quiz__paper { animation: none; }
+}
+@media (max-width: 520px) {
+  .scroll-quiz__inner { padding: 20px 18px 16px; }
+  .scroll-quiz__title { font-size: 22px; }
+  .scroll-quiz__q { font-size: 15px; }
+}
+.scroll-quiz__paper { scrollbar-width: thin; scrollbar-color: #b08a55 transparent; }
+/* 낮은 화면(노트북 창 등): 여백·글씨를 줄여 스크롤 없이 닫기 버튼까지 보이게 */
+@media (max-height: 760px) {
+  .scroll-quiz { max-height: calc(100vh - 96px); }
+  .scroll-quiz__inner { padding: 16px 28px 14px; }
+  .scroll-quiz__title { font-size: 22px; margin-bottom: 6px; }
+  .scroll-quiz__q { font-size: 15px; margin-bottom: 10px; line-height: 1.5; }
+  .scroll-quiz__choices { gap: 6px; }
+  .scroll-quiz__choice { padding: 7px 12px; font-size: 15px; }
+  .scroll-quiz__result { min-height: 2.4em; margin: 10px 0 8px; font-size: 14px; }
+}
+
+/* [3. 개발 > 프론트엔드] 영화·드라마 구역 미리보기 (IntroTour.jsx) — 기업 브랜드 필름 「The Specialist」 형식
+   화면 가득 3D 장면 + 큰 숫자 · 오른쪽 아래 이름표 · 가운데 아래 자막 · 흰 마무리 화면.
+   애니메이션은 transform만 써요(멈춰도 글자가 안 사라지게) · 어둡게 하기는 JS 시계로 */
+.hj-film {
+  --film-green: #3dbb5b;
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  pointer-events: none;
+  overflow: hidden;
+  color: #fff;
+  font-family: 'Pretendard', 'Noto Sans KR', system-ui, sans-serif;
+}
+.hj-film__dim { position: absolute; inset: 0; background: #000; opacity: 1; will-change: opacity; }
+/* 첫 장면 하늘의 큰 제목 (영상의 "INFRASTRUCTURE"처럼) */
+.hj-film__sky {
+  position: absolute;
+  left: 50%;
+  top: 14%;
+  margin: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: clamp(40px, 10vw, 128px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: transparent;
+  background: linear-gradient(180deg, #ffffff 0%, #9aa8b6 50%, #3b4753 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55)) drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45));
+  animation: hj-film-sky 5s ease-out both;
+}
+/* 장면마다 큰 숫자 (영상의 "164.5ha" "25.7Km"처럼) */
+.hj-film__stat {
+  position: absolute;
+  left: 5%;
+  bottom: 20%;
+  display: grid;
+  line-height: 1;
+  animation: hj-film-rise 1.2s 0.4s ease-out both;
+}
+.hj-film__stat strong {
+  font-size: clamp(48px, 11vw, 140px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: rgba(255, 255, 255, 0.82);
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+}
+.hj-film__stat span { margin-top: 6px; font-size: clamp(12px, 1.5vw, 15px); opacity: 0.85; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); }
+/* 오른쪽 아래 장소 이름표 */
+.hj-film__caption {
+  position: absolute;
+  right: 4%;
+  bottom: 11%;
+  display: grid;
+  gap: 2px;
+  text-align: right;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+  animation: hj-film-rise 0.9s 0.5s ease-out both;
+}
+.hj-film__caption strong { font-size: clamp(13px, 1.6vw, 16px); }
+.hj-film__caption span { font-size: clamp(11px, 1.3vw, 13px); opacity: 0.85; }
+/* 가운데 아래 자막 */
+.hj-film__line {
+  position: absolute;
+  left: 50%;
+  bottom: 5.5%;
+  width: min(760px, calc(100vw - 32px));
+  margin: 0;
+  transform: translateX(-50%);
+  text-align: center;
+  font-size: clamp(14px, 2vw, 19px);
+  line-height: 1.5;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+}
+.hj-film__title {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #000;
+}
+.hj-film__title p {
+  margin: 0;
+  padding: 0 16px;
+  text-align: center;
+  font-size: clamp(20px, 3.4vw, 36px);
+  font-weight: 500;
+  animation: hj-film-title 1.4s ease-out both;
+}
+.hj-film__title b { color: var(--film-green); font-weight: 700; }
+/* 마무리: 흰 화면 + 초록 제목 (영상의 "THE SPECIALIST"처럼) */
+.hj-film__title--end { background: #fff; color: #1f2a24; }
+.hj-film__title--end p { display: grid; gap: 10px; }
+.hj-film__title--end b { font-size: clamp(26px, 4.4vw, 46px); letter-spacing: 0.06em; }
+.hj-film__title--end small { font-size: clamp(13px, 1.6vw, 16px); color: #55615a; }
+.hj-film__logo {
+  position: absolute;
+  right: 4%;
+  bottom: 4%;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.85;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+.hj-film__logo b { color: #4fd36d; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
+.hj-film__title--end ~ .hj-film__logo { color: #1f2a24; text-shadow: none; }
+.hj-film__title--end ~ .hj-film__logo b { color: var(--film-green); text-shadow: none; }
+.hj-film__skip {
+  position: absolute;
+  right: 20px;
+  top: 16px;
+  pointer-events: auto;
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.hj-film__skip:hover { background: rgba(0, 0, 0, 0.7); }
+.hj-film__skip:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.hj-film__skip kbd {
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 12px;
+}
+@keyframes hj-film-sky { from { transform: translateX(-50%) scale(0.92); } to { transform: translateX(-50%) scale(1.04); } }
+@keyframes hj-film-rise { from { transform: translateY(14px); } to { transform: translateY(0); } }
+@keyframes hj-film-title { from { letter-spacing: 0.18em; } to { letter-spacing: 0.02em; } }
+@media (prefers-reduced-motion: reduce) {
+  .hj-film__sky, .hj-film__stat, .hj-film__caption, .hj-film__title p { animation: none; }
+}
+.rk-replay {
+  margin-left: auto;
+  margin-right: 6px;
+  padding: 4px 10px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.rk-replay:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+/* 미리보기 동안: 캔버스와 미리보기 화면만 남기고 나머지 UI는 숨김 */
+body.hj-intro-on #root > div > :not(:first-child):not(.ui-root),
+body.hj-intro-on [data-hj-labels] > :not(canvas):not(:has(canvas)),
+body.hj-intro-on .ui-root > :not(.hj-film) {
+  visibility: hidden !important;
+}

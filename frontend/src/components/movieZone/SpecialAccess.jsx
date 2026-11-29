@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { requestLocationDocent } from '../../api/course.js'
 import { useUiStore } from './uiStore.js'
-import { ERA_BADGES, MECHANIC_LABELS, SEOUL_ROUTE, SPECIAL_LOCATIONS, getSpecialLocation } from './specialLocations.js'
-import { ACCESS_TOAST, TIME_BADGE_COUNT, TIME_COUPON_TITLE, TIME_STAMP_COUNT, selectTimePass, timePassCount, timeRestoredCount, useSpecialAccess, useTimePass } from './specialAccessStore.js'
+import { ERA_BADGES, MECHANIC_LABELS, SPECIAL_LOCATIONS, getSpecialLocation } from './specialLocations.js'
+import { ACCESS_TOAST, TIME_STAMP_COUNT, selectTimePass, timeRestoredCount, useSpecialAccess, useTimePass } from './specialAccessStore.js'
 import RestorationActivity from './RestorationActivity.jsx'
 
 const PERSONAS = [
@@ -59,7 +59,7 @@ function AccessDialog({ badge, title, children, onClose, showEntry = false, stat
   )
 }
 
-function Docent({ location, restored, collected, count, onRestore, onCollect, onClose }) {
+function Docent({ location, restored, onRestore, onClose }) {
   const [persona, setPersona] = useState('drama')
   const { guide } = PERSONAS.find(({ id }) => id === persona)
   const lang = persona === 'en' ? 'en' : 'ko'
@@ -135,45 +135,10 @@ function Docent({ location, restored, collected, count, onRestore, onCollect, on
         </div>
         <div className="special-actions">
           <NewTab className="ui-btn" href={location.kakaoMapUrl}>🗺️ 실제 촬영지 카카오맵 열기</NewTab>
-          {collected ? (
-            <>
-              <span className="special-stamp-saved" role="status">✓ 스탬프북에 저장 · {count} / {TIME_STAMP_COUNT}</span>
-              {count === TIME_BADGE_COUNT && <span className="restoration-badge" data-restored="true">🏅 시대 탐정 배지</span>}
-              <button type="button" className="ui-btn ui-btn--primary" onClick={onClose}>공간 둘러보기</button>
-            </>
-          ) : (
-            <button type="button" className="ui-btn ui-btn--primary" disabled={!restored} onClick={onCollect}>🔖 시간 탐정 스탬프 획득</button>
-          )}
+          {/* 시간 탐정 스탬프·완주 쿠폰은 없앴어요 (11/27) — 복원하면 그대로 둘러보기 */}
+          {restored && <span className="special-stamp-saved" role="status">✓ 복원 완료</span>}
+          <button type="button" className="ui-btn ui-btn--primary" onClick={onClose}>공간 둘러보기</button>
         </div>
-      </footer>
-    </AccessDialog>
-  )
-}
-
-function Reward({ issued, onIssue, onClose }) {
-  return (
-    <AccessDialog title="시간 탐정 역사 복원 마스터 코스 완주" badge={`시간 탐정 스탬프 ${TIME_STAMP_COUNT} / ${TIME_STAMP_COUNT} 완료`} onClose={onClose}>
-      <div className="special-dialog__body">
-        <section>
-          <h3>서울에서 이어 걷는 두 시대</h3>
-          <ol className="special-route">
-            <li><strong>광화문 월대 → 경복궁</strong>에서 육조거리 축, 근정전, 경회루와 건청궁을 둘러보세요. 전각 내부는 특별관람 일정을 확인하세요.</li>
-            <li><strong>흥례문 → 정동길</strong>에서 복원된 궁궐의 축과 근대 거리 풍경을 비교해 보세요.</li>
-            <li><strong>문화역서울284</strong>에서 붉은 벽돌 역사와 공개 중인 전시 공간을 찾아보세요.</li>
-            <li><strong>서대문형무소역사관</strong>에서 격벽장 야외 전시와 수감자의 기록을 살펴보세요.</li>
-          </ol>
-          <p>별도 촬영 세트 방문은 합천영상테마파크나 논산 선샤인랜드 일정을 확인하세요.</p>
-        </section>
-        <section className="special-narration">
-          <h3>{TIME_COUPON_TITLE}</h3>
-          <p>완주 기념으로 쿠폰함에 보관할 수 있는 가상 티켓입니다.</p>
-        </section>
-      </div>
-      <footer className="special-dialog__foot">
-        <NewTab className="ui-btn" href={SEOUL_ROUTE}>🗺️ 경복궁 → 문화역서울284 도보 길찾기</NewTab>
-        <button type="button" className="ui-btn ui-btn--primary" onClick={onIssue} disabled={issued}>
-          {issued ? '✓ 가상 체험 쿠폰 발급 완료' : '제휴 한복·개화기 의상 대여점 30% 가상 체험 쿠폰 발급'}
-        </button>
       </footer>
     </AccessDialog>
   )
@@ -181,7 +146,6 @@ function Reward({ issued, onIssue, onClose }) {
 
 export default function SpecialAccess({ enabled }) {
   const userId = useUiStore((state) => state.userId)
-  const toast = useUiStore((state) => state.toast)
   const pass = useTimePass((state) => selectTimePass(state,userId))
   const era = useSpecialAccess((state) => state.era)
   const nearby = useSpecialAccess((state) => state.nearby)
@@ -189,24 +153,12 @@ export default function SpecialAccess({ enabled }) {
   const close = useSpecialAccess((state) => state.close)
   const warp = useSpecialAccess((state) => state.warp)
   const openDocent = useSpecialAccess((state) => state.openDocent)
-  const openReward = useSpecialAccess((state) => state.openReward)
-  const count = timePassCount(pass)
   const restoredCount = timeRestoredCount(pass)
   const [expanded, setExpanded] = useState(() => !window.matchMedia('(max-width: 700px)').matches)
 
   if (!era || !enabled) return null
 
   const location = getSpecialLocation(panel)
-  const collect = () => {
-    const next = useTimePass.getState().collect(userId,location.id)
-    if (!next) return
-    if (next === TIME_BADGE_COUNT) toast('🏅 시대 탐정 배지를 받았어요!', 'ok')
-    if (next === TIME_STAMP_COUNT) openReward()
-  }
-  const issue = () => {
-    if (useTimePass.getState().issueCoupon(userId)) toast('쿠폰함에 가상 체험 쿠폰을 넣었어요.','ok')
-  }
-
   return (
     <>
       <p className="special-era" data-era={era}>
@@ -216,26 +168,23 @@ export default function SpecialAccess({ enabled }) {
         <button className="special-tracker__toggle" type="button" aria-expanded={expanded} aria-controls="special-stops"
           onClick={() => setExpanded(!expanded)}>시간 탐정 역사 복원: {restoredCount} / {TIME_STAMP_COUNT} 완료 <span aria-hidden="true">{expanded ? '−' : '+'}</span></button>
         {expanded && <div id="special-stops">
-          <div className="restoration-line"><span>스탬프 {count} / {TIME_STAMP_COUNT}</span>{count >= TIME_BADGE_COUNT && <span>🏅 시대 탐정</span>}</div>
           {[['joseon','조선 · 경복궁'],['colonial','일제강점기 · 경성']].map(([period,label]) => (
             <section className="special-stop-group" key={period}>
               <h3>{label}</h3>
               <ul>{SPECIAL_LOCATIONS.filter((stop) => stop.era === period).map(({ id, short, mechanicType }) => (
                 <li key={id}>
-                  <span><span aria-label={pass.stamps[id] ? '획득 완료' : pass.restored[id] ? '복원 완료' : '미복원'}>
-                    {pass.stamps[id] ? '✓' : pass.restored[id] ? '◐' : '○'}</span> {short}<small>{MECHANIC_LABELS[mechanicType]}</small></span>
+                  <span><span aria-label={pass.restored[id] ? '복원 완료' : '미복원'}>
+                    {pass.restored[id] ? '✓' : '○'}</span> {short}<small>{MECHANIC_LABELS[mechanicType]}</small></span>
                   <button type="button" onClick={() => id === nearby ? openDocent(id) : warp(id)}
                     aria-label={short + (id === nearby ? ' 해설 다시 보기' : ' 바로 이동')}>{id === nearby ? '해설' : '워프'}</button>
                 </li>
               ))}</ul>
             </section>
           ))}
-          {count === TIME_STAMP_COUNT && <button type="button" className="ui-btn" onClick={openReward}>완주 보상 보기</button>}
         </div>}
       </aside>
-      {panel === 'reward' && count === TIME_STAMP_COUNT && <Reward issued={Boolean(pass.couponIssuedAt)} onIssue={issue} onClose={close} />}
       {location && <Docent key={location.id} location={location} restored={Boolean(pass.restored[location.id])}
-        collected={Boolean(pass.stamps[location.id])} count={count} onCollect={collect} onClose={close}
+        onClose={close}
         onRestore={() => useTimePass.getState().restore(userId,location.id)} />}
     </>
   )

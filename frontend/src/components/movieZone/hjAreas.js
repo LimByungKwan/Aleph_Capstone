@@ -1,5 +1,6 @@
 import { layout } from '../../game/data/mapData.js'
 import { GUIDE_BOARD, PALACE_ORIGIN_Z } from '../../game/Map/styles/hj/gyeongbokLayout.js'
+import { create } from 'zustand'
 import { useZoneEntryStore } from './zoneEntryStore.js'
 
 // [3. 개발 > 프론트엔드] 영화·드라마 구역 안의 작은 구역 (혜진)
@@ -47,10 +48,10 @@ export const HJ_AREAS = [
     emoji: '🎡',
     name: '해월 드림파크',
     eyebrow: 'Dream Park · 놀이공원',
-    tagline: '관람차·회전목마·회전그네, 열기구와 사파리 지프를 E로 타 보세요',
+    tagline: '관람차·회전목마·회전그네·하늘 그네 타워와 열기구, 음악 분수·가로수길·데크 카페가 있는 해월 공원 · 정문(중앙 광장 쪽)·남쪽(데이트 코스) 두 입구',
     // 경복궁 동쪽 빈 땅 (월드 x 42~130, z 42~250 = 구역 기준 z -103~105)
     box: [42, 130, -103, 105],
-    arrive: () => zoneToWorld(57, -91.5),
+    arrive: () => zoneToWorld(49, -94.5), // 정문 안쪽 (11/30 정문을 남서 모서리로 옮김)
   },
   {
     id: 'seoul',
@@ -83,12 +84,16 @@ let lastPos = null
 const shownAt = {} // 구역별 마지막으로 카드를 띄운 시각 (경계에서 서성일 때 계속 안 뜨게)
 const AREA_COOLDOWN_MS = 30000
 
+// 지금 있는 구역 (화면 위 건물 바로가기 줄이 써요)
+export const useCurrentHjArea = create(() => ({ id: null }))
+
 export function trackHjArea(position) {
   lastPos = position
   const area = areaAt(position.x, position.z)
   const id = area?.id ?? null
   if (id === current) return
   current = id
+  useCurrentHjArea.setState({ id })
   if (!area) return
   const now = Date.now()
   if (now - (shownAt[id] ?? 0) < AREA_COOLDOWN_MS) return

@@ -913,5 +913,5 @@
     {"id": "gs_tree_65", "style": "hjTree", "collider": false, "position": [-34.5, 140], "size": [3.2, 7.6, 3.2], "rotationDeg": 0, "kind": "linden"},
     {"id": "gs_tree_66", "style": "hjTree", "collider": false, "position": [34.5, 140], "size": [3.2, 7.6, 3.2], "rotationDeg": 0, "kind": "linden"}
   ],
-  "mapPlaceIds": ["spot_hj_geunjeongjeon", "spot_hj_gyeonghoeru", "spot_hj_hyangwonjeong"]
+  "mapPlaceIds": ["spot_hj_geunjeongjeon", "spot_hj_gyeonghoeru", "spot_hj_gyotaejeon", "spot_hj_donggung", "spot_gs_gov", "spot_gs_theater", "spot_gs_department", "spot_gs_tram"]
 }

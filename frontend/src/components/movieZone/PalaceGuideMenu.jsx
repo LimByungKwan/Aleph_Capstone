@@ -1,8 +1,9 @@
 import { PalaceQuiz, readQuizProgress } from './PalaceQuiz.jsx'
-import { palaceQuestions } from './palaceQuestions.js'
 import { useEffect, useState } from 'react'
 import { requestPalaceWarp } from './palaceSeating.js'
 import { GUIDE_AREAS, usePalaceGuide } from './palaceGuide.js'
+import { SCROLLS, useScrollQuiz } from './scrollQuiz.js'
+import { useIntroTour } from './introTour.js'
 import './rickshaw.css'
 
 // [3. 개발 > 프론트엔드] 관람 안내판 목록 (혜진 영화·드라마 구역)
@@ -15,6 +16,7 @@ export default function PalaceGuideMenu() {
   const hide = usePalaceGuide((s) => s.hide)
   const quizId = usePalaceGuide(s => s.quizId)
   const [solved, setSolved] = useState(readQuizProgress)
+  const scrollSolved = useScrollQuiz((s) => s.solved)
   const area = GUIDE_AREAS.find((a) => a.id === tab) ?? GUIDE_AREAS[0]
   const stops = area.stops
 
@@ -62,6 +64,10 @@ export default function PalaceGuideMenu() {
           <span className="rk-who">안내판</span>
           어디로 가 볼까요?
         </p>
+        {/* 처음 입장 때 본 미리보기(시연 영상)를 다시 보기 */}
+        <button type="button" className="rk-replay" onClick={() => (hide(), useIntroTour.getState().start())}>
+          🎬 미리보기
+        </button>
         <button type="button" className="rk-close" onClick={hide} aria-label="안내판 닫기">
           ✕
         </button>
@@ -84,7 +90,7 @@ export default function PalaceGuideMenu() {
         ))}
       </div>
       <p className="rk-sub">고르면 그 앞으로 바로 이동해요 · 숫자키 1~9 · ←/→ 구역 바꾸기 · Esc 닫기</p>
-      {tab === 'palace' && <p className="rk-sub">역사 퀴즈 {solved.length}/4 · 현장 퀴즈 장소를 고른 뒤 E를 눌러 도전하세요.</p>}
+      {tab === 'palace' && <p className="rk-sub">📜 두루마리 퀴즈 {scrollSolved.length}/{SCROLLS.length} · 전각 앞에 떠 있는 두루마리를 클릭하거나 E를 눌러 풀어요.</p>}
       <div className="rk-choices" role="tabpanel">
         {stops.map((stop, i) => (
           <button
@@ -98,7 +104,7 @@ export default function PalaceGuideMenu() {
           >
             {i < 9 ? <kbd>{i + 1}</kbd> : <kbd>·</kbd>}
             <span className="rk-guide-name">
-              {stop.name}{palaceQuestions[stop.id] && (solved.includes(stop.id) ? ' · 퀴즈 완료' : ' · 현장 퀴즈')}
+              {stop.name}{SCROLLS.some((q) => q.id === stop.id) && (scrollSolved.includes(stop.id) ? ' · 📜 완료' : ' · 📜 퀴즈')}
               <small>{stop.note}</small>
             </span>
           </button>

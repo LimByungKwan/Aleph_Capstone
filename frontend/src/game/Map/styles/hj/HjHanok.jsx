@@ -816,31 +816,65 @@ export function HexRoof({ R, rise, inner = 0, y = 0, finial = false }) {
   )
 }
 
-// ── 버드나무 (경회루 연못가): 늘어진 가지 ──
-const WILLOW_LEAF = mat('#9cbc63', { roughness: 0.9 })
-const WILLOW_TRUNK = mat('#6e5a45', { roughness: 0.95 })
+// ── 버드나무 (경회루 연못가) — 11/30 사진처럼 자세하게: 굵게 기운 줄기 · 활처럼 휜 큰 가지 · 연두 잎 덩이 ·
+//    땅 가까이까지 길게 늘어진 연두·노랑 실가지 수백 가닥 ──
+const WILLOW_LEAF = mat('#ffffff', { roughness: 0.9 })
+const WILLOW_TRUNK = mat('#4f4033', { roughness: 0.95 })
+const WILLOW_GREENS = ['#a8c84a', '#c2d65a', '#8fb043', '#d4df72', '#b5cf55', '#9dbd48']
 export function Willows({ spots }) {
   const { trunks, strands, crowns } = useMemo(() => {
     const t = []
-    const s = []
+    const st = []
     const c = []
-    spots.forEach(([x, z, k = 1], n) => {
-      t.push({ p: [x, 1.4 * k, z], s: [0.18 * k, 2.8 * k, 0.18 * k], r: [0, 0, ((n % 3) - 1) * 0.08] })
-      c.push({ p: [x, 3.1 * k, z], s: [1.5 * k, 0.7 * k, 1.5 * k] })
-      for (let i = 0; i < 26; i += 1) {
-        const a = i * 2.4 + n
-        const r = (0.5 + ((i * 7) % 10) / 12) * k
-        const len = (1.3 + ((i * 3) % 5) * 0.25) * k
-        s.push({ p: [x + Math.cos(a) * r, 3.0 * k - len / 2, z + Math.sin(a) * r], s: [0.05, len, 0.18], r: [0, a, 0] })
+    spots.forEach(([x, z, k0 = 1], n) => {
+      const k = k0 * 1.45 // 사진처럼 크게 (경회루와 어울리게)
+      let seed = 97 + n * 31
+      const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+      const lean = ((n % 3) - 1) * 0.12
+      // 줄기 (굵고 살짝 기울어짐) + 뿌리 쪽 굵은 밑동
+      t.push({ p: [x, 1.3 * k, z], s: [0.3 * k, 2.6 * k, 0.3 * k], r: [0, 0, lean] })
+      t.push({ p: [x, 0.25 * k, z], s: [0.42 * k, 0.5 * k, 0.42 * k] })
+      const topX = x - Math.sin(lean) * 2.6 * k
+      const topY = 2.55 * k
+      // 큰 가지 5개: 위로 솟았다가 바깥으로 활처럼 휘어 내려와요
+      for (let b = 0; b < 5; b += 1) {
+        const a = (b / 5) * Math.PI * 2 + r() * 0.6
+        const mid = [topX + Math.cos(a) * 1.3 * k, topY + 1.5 * k, z + Math.sin(a) * 1.3 * k]
+        const end = [topX + Math.cos(a) * 2.5 * k, topY + 1.0 * k, z + Math.sin(a) * 2.5 * k]
+        for (const [p0, p1, rad] of [[[topX, topY, z], mid, 0.13], [mid, end, 0.08]]) {
+          const dx = p1[0] - p0[0]
+          const dy = p1[1] - p0[1]
+          const dz = p1[2] - p0[2]
+          const len = Math.hypot(dx, dy, dz)
+          // y축 막대를 (dx,dy,dz) 방향으로: x축 회전(앞뒤 기울기) + z축 회전 근사 대신, 방향 각으로 Euler 계산
+          const yaw = Math.atan2(dx, dz)
+          const pitch = Math.acos(Math.max(-1, Math.min(1, dy / len)))
+          t.push({ p: [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2], s: [rad * k, len, rad * k], r: [pitch, yaw, 0, 'YXZ'] })
+        }
+      }
+      // 잎 덩이 (꼭대기 둥근 지붕처럼, 연두)
+      for (let q = 0; q < 7; q += 1) {
+        const a = (q / 7) * Math.PI * 2
+        const rr = q === 0 ? 0 : 1.1 * k
+        c.push({ p: [topX + Math.cos(a) * rr, (q === 0 ? 4.35 : 3.95) * k, z + Math.sin(a) * rr], s: [1.05 * k, 0.55 * k, 1.05 * k], c: WILLOW_GREENS[(q + n) % WILLOW_GREENS.length] })
+      }
+      // 늘어진 실가지: 지붕 모양 윗면에서 땅 가까이까지 (바깥일수록 길게)
+      for (let i = 0; i < 260; i += 1) {
+        const a = r() * Math.PI * 2
+        const rad = (0.5 + Math.sqrt(r()) * 2.4) * k
+        const top = (5.05 - 0.3 * (rad / k) ** 2) * k // 잎 덩이를 덮는 둥근 지붕 모양
+        const bottom = (0.25 + r() * 0.9 + (1 - rad / (2.9 * k)) * 1.2) * k
+        const len = Math.max(0.6 * k, top - bottom)
+        st.push({ p: [topX + Math.cos(a) * rad, top - len / 2, z + Math.sin(a) * rad], s: [0.035 * k, len, 0.11 * k], r: [0, r() * Math.PI, (r() - 0.5) * 0.06], c: WILLOW_GREENS[Math.floor(r() * WILLOW_GREENS.length)] })
       }
     })
-    return { trunks: t, strands: s, crowns: c }
+    return { trunks: t, strands: st, crowns: c }
   }, [spots])
   return (
     <>
       <Instances geometry={GEO.cyl8} material={WILLOW_TRUNK} items={trunks} />
       <Instances geometry={GEO.box} material={WILLOW_LEAF} items={strands} />
-      <Instances geometry={GEO.sphere} material={WILLOW_LEAF} items={crowns} />
+      <Instances geometry={GEO.ico} material={WILLOW_LEAF} items={crowns} />
     </>
   )
 }

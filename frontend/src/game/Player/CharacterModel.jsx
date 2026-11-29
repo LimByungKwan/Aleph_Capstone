@@ -8,6 +8,7 @@ import { PLAYER_RUN_SPEED, PLAYER_SPEED_BOOST, PLAYER_WALK_SPEED } from '../conf
 import { isWavingInPhoto } from '../Map/styles/bk_photoRoom.js'
 import { usePlayerCharacter } from './characterStore.js'
 import { createWavePose } from './wavePose.js'
+import { applyHorsePose, tiltedSeatPose } from '../../components/movieZone/ridePose.js' // [혜진] 회전목마 말 위에서는 다리를 말 양옆으로
 
 function Placeholder() {
   return <mesh castShadow>
@@ -102,12 +103,17 @@ function AnimatedCharacter({ character, playerRef, palaceSeat }) {
     let target = inAir
       ? { Idle: 0, Walk: 0, Run: 0, Jump: 1, Sit: 0 }
       : { Idle: 1 - walk, Walk: walk * (1 - run), Run: walk * run, Jump: 0, Sit: 0 }
+    // [혜진] 열기구처럼 서서 타는 자리(pose 'stand')는 발이 바닥에 닿게, 앉지 않고 서 있는 자세로
+    const standing = palaceSeat?.pose === 'stand'
+    const hip = standing ? 0 : model.userData.seatHipHeight ?? 0.45
     if (palaceSeat && model.parent) {
       const [x, , z] = palaceSeat.position
-      palacePose.position.set(x, palaceSeat.surfaceY - (model.userData.seatHipHeight ?? 0.45), z)
+      palacePose.position.set(x, palaceSeat.surfaceY - hip, z)
       model.position.copy(model.parent.worldToLocal(palacePose.position))
       model.parent.getWorldQuaternion(palacePose.parentRotation)
       palacePose.rotation.setFromAxisAngle(UP, palaceSeat.yaw)
+      // [혜진] 그네 의자처럼 기울어지는 좌석은 의자 방향·좌판 점에 맞춰 같이 기울여요
+      if (tiltedSeatPose(palaceSeat, hip, palacePose.position, palacePose.rotation)) model.position.copy(model.parent.worldToLocal(palacePose.position))
       model.quaternion.copy(palacePose.parentRotation.invert()).multiply(palacePose.rotation)
       palacePose.applied = true
     } else if (palacePose.applied) {
@@ -115,8 +121,9 @@ function AnimatedCharacter({ character, playerRef, palaceSeat }) {
       model.quaternion.identity()
       palacePose.applied = false
     }
-    const seatProgress = palaceSeat ? 1 : model.userData.seatProgress ?? 0
+    const seatProgress = palaceSeat && !standing ? 1 : standing ? 0 : model.userData.seatProgress ?? 0
     if (seatProgress > 0) target = { Idle: 0, Walk: 0, Run: 0, Jump: 0, Sit: 1 }
+    if (standing) target = { Idle: 1, Walk: 0, Run: 0, Jump: 0, Sit: 0 } // [혜진] 서서 타기
     current.Sit.time = Math.min(seatProgress * current.Sit.getClip().duration, current.Sit.getClip().duration - .00001)
     for (const name of ['Idle', 'Walk', 'Run', 'Jump', 'Sit']) {
       weight.current[name] = MathUtils.damp(weight.current[name], target[name], 12, dt)
@@ -135,6 +142,7 @@ function AnimatedCharacter({ character, playerRef, palaceSeat }) {
     current.Run.time = phase.current * runDuration
     wave?.reset()
     mixer.update(dt)
+    if (palaceSeat?.pose === 'horse') applyHorsePose(model, 1) // [혜진] 말 타는 자세 (다리가 말을 뚫지 않게)
     wave?.updatePhoto(isWavingInPhoto(), clock.elapsedTime, dt)
   })
 

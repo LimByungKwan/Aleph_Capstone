@@ -23,7 +23,7 @@ export default function PalaceSeatPrompt() {
   }, [seated])
   let label = `${nearby?.label}에 앉기`
   if (seated?.vehicle) label = seated.vehicle.stopped ? `${seated.vehicle.label}에서 내리기` : '정차하면 내릴 수 있어요'
-  else if (seated) label = '일어나기'
+  else if (seated) label = seated.pose === 'stand' ? '풍경 그만 보기' : '일어나기'
   else if (nearby?.prompt) label = nearby.prompt
 
   useEffect(() => {

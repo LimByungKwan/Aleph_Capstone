@@ -12,10 +12,12 @@ import { remoteVehicle, sendVehicle } from '../../../../components/movieZone/hjS
 // item.yaw: 처음 바라보는 방향(라디안, 0 = +z). item.color: 차 색.
 // item.size[2]는 20으로 둬요 (큰 소품으로 분류돼 멀리 달려가도 숨겨지지 않게)
 
-const ACCEL = 5.5 // m/s²
-const BRAKE = 9
-const DRAG = 2.2 // 페달을 놓으면 서서히 멈춤
-const MAX_FWD = 12 // m/s (약 43km/h)
+// [3. 개발 > 프론트엔드] 11/29: 최고 속도 약 120km/h (100km/h 넘게 달릴 수 있어요)
+const ACCEL = 8 // m/s² (0→100km/h 약 3.5초)
+const BRAKE = 14
+const DRAG = 2.6 // 페달을 놓으면 서서히 멈춤
+const MAX_FWD = 33.5 // m/s (약 120km/h)
+const STEP_M = 0.35 // 빠를 때 벽을 뚫고 지나가지 않게, 한 번에 이만큼씩 나눠 움직이며 부딪힘을 확인해요
 const MAX_REV = 3.5
 const WHEELBASE = 2.7
 const MAX_STEER = 0.55
@@ -85,20 +87,27 @@ export default function HjDrivableCar({ item }) {
     s.speed = Math.max(-MAX_REV, Math.min(MAX_FWD, s.speed))
     // 핸들 (천천히 돌아가고 놓으면 가운데로)
     const target = (left ? 1 : 0) - (right ? 1 : 0)
-    s.steer += (target * MAX_STEER - s.steer) * Math.min(1, dt * 6)
-    // 다음 자리 (자전거 모델: 앞바퀴 방향으로 회전)
-    const yaw = s.yaw + (s.speed / WHEELBASE) * Math.tan(s.steer) * dt
-    const x = s.x + Math.sin(yaw) * s.speed * dt
-    const z = s.z + Math.cos(yaw) * s.speed * dt
-    const fx = Math.sin(yaw) * AXLE
-    const fz = Math.cos(yaw) * AXLE
+    // 빠를수록 핸들을 덜 꺾어요 (고속에서 휙 돌지 않게)
+    const steerMax = MAX_STEER / (1 + Math.abs(s.speed) / 14)
+    s.steer += (target * steerMax - s.steer) * Math.min(1, dt * 6)
+    // 다음 자리 (자전거 모델: 앞바퀴 방향으로 회전) — 빠를 때는 잘게 나눠 움직여요
     if (Math.abs(s.speed) > 0.001) {
-      if (circleFree(x + fx, z + fz, R, item.id) && circleFree(x - fx, z - fz, R, item.id)) {
-        s.x = x
-        s.z = z
-        s.yaw = yaw
-      } else {
-        s.speed = -s.speed * 0.15 // 쿵! 살짝 튕기며 멈춤
+      const n = Math.max(1, Math.ceil((Math.abs(s.speed) * dt) / STEP_M))
+      const h = dt / n
+      for (let i = 0; i < n; i += 1) {
+        const yaw = s.yaw + (s.speed / WHEELBASE) * Math.tan(s.steer) * h
+        const x = s.x + Math.sin(yaw) * s.speed * h
+        const z = s.z + Math.cos(yaw) * s.speed * h
+        const fx = Math.sin(yaw) * AXLE
+        const fz = Math.cos(yaw) * AXLE
+        if (circleFree(x + fx, z + fz, R, item.id) && circleFree(x - fx, z - fz, R, item.id)) {
+          s.x = x
+          s.z = z
+          s.yaw = yaw
+        } else {
+          s.speed = -s.speed * 0.15 // 쿵! 살짝 튕기며 멈춤
+          break
+        }
       }
     }
     if (ref.current) {
