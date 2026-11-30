@@ -2153,6 +2153,40 @@ export function JmBoilerBasement({ item }) {
         </mesh>
       </group>
       {/* 꽃무늬 이불 더미 + 작은 서랍장 + 달력 */}
+      {/* (11/30 3안) 1층으로 오르는 가파른 나무 계단: 양옆 난간 + 아래 버팀 기둥(화덕 위는 비움) + 1층 들어 올린 뚜껑문 */}
+      {B.stairUp && (() => {
+        const U = B.stairUp
+        const run = U.bx - U.tx
+        const ang = Math.atan2(U.top, run)
+        const len = Math.hypot(run, U.top)
+        const yAt = (x) => (U.top * (U.bx - x)) / run
+        const posts = []
+        for (let x = U.bx - 0.4; x > U.tx && x > fx + 2.0; x -= 2.2) posts.push(x)
+        const [t0x, t0z, t1x, t1z] = U.trap
+        return (
+          <group>
+            {[-1, 1].map((sd) => (
+              <group key={sd}>
+                <Box p={[(U.bx + U.tx) / 2, U.top / 2 + 0.95, U.z + sd * (U.w / 2 + 0.06)]} s={[len, 0.07, 0.07]} r={[0, 0, -ang]} c="#7d6a55" />
+                <Box p={[(U.bx + U.tx) / 2, U.top / 2 + 0.5, U.z + sd * (U.w / 2 + 0.06)]} s={[len, 0.05, 0.05]} r={[0, 0, -ang]} c="#7d6a55" />
+                {posts.map((x) => (
+                  <group key={x}>
+                    <Box p={[x, yAt(x) + 0.5, U.z + sd * (U.w / 2 + 0.06)]} s={[0.07, 1.0, 0.07]} c="#6a5644" />
+                    <Box p={[x, (yAt(x) - 0.2) / 2, U.z + sd * (U.w / 2 - 0.1)]} s={[0.12, Math.max(0.1, yAt(x) - 0.2), 0.12]} c="#3e2a1a" />
+                  </group>
+                ))}
+              </group>
+            ))}
+            {/* 1층 뚜껑문: 남쪽 변에 경첩, 거의 세워 둔 나무 뚜껑 */}
+            <group position={[(t0x + t1x) / 2, U.top + 0.02, t1z - 0.05]} rotation={[1.3, 0, 0]}>
+              <Box p={[0, 0, -(t1z - t0z) / 2]} s={[t1x - t0x - 0.1, 0.06, t1z - t0z - 0.05]} c="#6b4a30" />
+              {[-0.35, 0.35].map((f) => (
+                <Box key={f} p={[0, 0.04, -(t1z - t0z) / 2 + f * (t1z - t0z)]} s={[t1x - t0x - 0.15, 0.03, 0.08]} c="#3e2a1a" />
+              ))}
+            </group>
+          </group>
+        )
+      })()}
       {/* (11/30 마루 1안) 이불·서랍장은 넓힌 마루 위 (futonRot·chestRot) */}
       <group position={[B.futon[0], B.stageExt ? S.h : 0, B.futon[1]]} rotation={[0, ((B.futonRot ?? 0) * Math.PI) / 180, 0]}>
         {[0, 1, 2].map((i) => (
