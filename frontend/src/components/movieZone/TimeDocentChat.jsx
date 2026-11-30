@@ -3,6 +3,7 @@ import { useCurrentHjArea } from './hjAreas.js'
 import { useSpecialAccess } from './specialAccessStore.js'
 import { getSpecialLocation } from './specialLocations.js'
 import { DOCENT_LANGS, DOCENT_TEXT, askTimeDocent, personaFor } from './timeDocent.js'
+import { useDocentTour } from './docentTour.js'
 
 // [3. 개발 > 프론트엔드] AI 시간 해설사 — 메신저처럼 대화하기 (혜진 영화·드라마 구역 · 경복궁 / 경성거리)
 // - 오른쪽 아래 [💬 AI 해설사와 대화하기] 버튼 → 아이보리 카드 채팅창
@@ -27,17 +28,18 @@ export default function TimeDocentChat({ enabled = true }) {
   const areaId = useCurrentHjArea((s) => s.id)
   const nearby = useSpecialAccess((s) => s.nearby)
   const era = useSpecialAccess((s) => s.era)
-  const [open, setOpen] = useState(false)
+  // [11/30] 채팅창은 해설사 등장 해설의 [💬 더 물어보기]로만 열려요 (평소 떠 있는 버튼은 없어요)
+  const open = useDocentTour((s) => s.chatOpen)
+  const setOpen = (on) => (on ? useDocentTour.setState({ chatOpen: true }) : useDocentTour.getState().closeChat())
   const [lang, setLang] = useState('easy')
   const [messages, setMessages] = useState(() => [greetingMsg('easy', null)])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
-  const [unread, setUnread] = useState(false)
   const listRef = useRef(null)
   const inputRef = useRef(null)
   const alive = useRef(true)
   const epoch = useRef(0) // [대화 비우기]를 누르면 늘어요
-  const shown = enabled && SHOWN_AREAS.has(areaId)
+  const shown = enabled && (SHOWN_AREAS.has(areaId) || open)
   const L = DOCENT_TEXT[lang] ?? DOCENT_TEXT.easy
   const persona = personaFor(areaId)
 
@@ -67,7 +69,6 @@ export default function TimeDocentChat({ enabled = true }) {
     // 아직 대화 전이면 인사말도 이 구역 해설사로 바꿔요
     setMessages((list) => (list.length === 1 && list[0].greeting ? [greetingMsg(lang, areaId)] : list))
     push({ role: 'notice', text })
-    setUnread(true)
     // 언어를 바꿀 때는 다시 알리지 않아요 (구역이 바뀔 때만)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [areaId, push])
@@ -77,16 +78,17 @@ export default function TimeDocentChat({ enabled = true }) {
     const spot = nearby && getSpecialLocation(nearby)
     if (!spot) return
     push({ role: 'notice', text: (DOCENT_TEXT[lang] ?? DOCENT_TEXT.easy).nearSpot(spot) })
-    setUnread(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nearby, push])
 
   useEffect(() => {
     if (open) {
-      setUnread(false)
+      // 해설을 듣다가 [더 물어보기]로 열면, 그 장소 이야기를 이어서 물어보게 알려 줘요
+      const stop = useDocentTour.getState().active?.stop
+      if (stop) push({ role: 'notice', text: `🧭 ${stop.name} 이야기를 더 물어보세요. 아래 질문을 누르거나 직접 써 주세요.` })
       inputRef.current?.focus()
     }
-  }, [open])
+  }, [open, push])
 
   // Esc로 접기
   useEffect(() => {
@@ -96,7 +98,7 @@ export default function TimeDocentChat({ enabled = true }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open])
+  }, [open, push])
 
   const switchLang = (id) => {
     if (id === lang) return
@@ -156,14 +158,7 @@ export default function TimeDocentChat({ enabled = true }) {
     if (event.type === 'keydown' && event.key === 'Escape') setOpen(false)
   }
 
-  if (!open) {
-    return (
-      <button type="button" className="hj-docent-fab ui-interactive" onClick={() => setOpen(true)} aria-label={L.open}>
-        {L.open}
-        {unread && <span className="hj-docent-fab__dot" aria-hidden="true" />}
-      </button>
-    )
-  }
+  if (!open) return null
 
   return (
     <section className="hj-docent ui-interactive" aria-label={persona.name[lang] ?? persona.name.easy} onKeyDown={stopKeys} onKeyUp={stopKeys}>

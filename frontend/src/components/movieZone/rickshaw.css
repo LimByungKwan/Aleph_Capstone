@@ -185,10 +185,10 @@
 
 /* 자동차 운전 조작 (CarDriveHint.jsx): 화면 아래 가운데, 큰 키보드 모양 */
 .car-hud {
-  /* 오른쪽 아래(미니맵 위): 가운데 아래 E 안내 문구를 가리지 않게 */
+  /* [11/30] 왼쪽 위, 기본 조작 키(W·A·S·D·E) 안내 바로 아래 — 오른쪽 아래 미니맵과 겹치지 않게 */
   position: absolute;
-  right: 16px;
-  bottom: 100px;
+  left: 16px;
+  top: 196px;
   display: flex;
   align-items: center;
   gap: 18px;
@@ -253,7 +253,7 @@
   transform: translateY(2px);
 }
 @media (max-width: 560px) {
-  .car-hud { gap: 10px; padding: 10px 12px; bottom: 96px; }
+  .car-hud { gap: 10px; padding: 10px 12px; top: 150px; left: 10px; }
   .car-hud__key { min-width: 46px; height: 44px; }
   .car-hud__key small { display: none; }
 }

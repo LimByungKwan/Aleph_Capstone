@@ -19,6 +19,7 @@ import { ZONE_COUPONS } from './zoneCoupons.js'
 import ViewToggle from './ViewToggle.jsx'
 import AreaQuickNav from './AreaQuickNav.jsx'
 import TimeDocentChat from './TimeDocentChat.jsx'
+import { DocentGuideCard } from './DocentGuide.jsx'
 import { CourseHud } from '../course/LumiCourse.jsx'
 import Minimap from '../minimap/Minimap.jsx'
 import MobileControls from '../mobile/MobileControls.jsx'
@@ -64,6 +65,7 @@ export default function UiRoot() {
       {!inCinema && <PalaceGuideMenu />}
       {!inCinema && !modal && <AreaQuickNav />}
       {!inCinema && !modal && <TimeDocentChat />}
+      {!inCinema && !modal && <DocentGuideCard />}
       {!inCinema && <CarDriveHint />}
       {!inCinema && <PalaceSeatPrompt />}
       <PalaceTour enabled={!inCinema && !modal && !specialPanel} />
