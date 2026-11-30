@@ -27,4 +27,6 @@ const server = createApp({ supabase, allowedOrigins, onSessionReplaced }).listen
 // 동시 접속 상한: 기본 30명 (realtime.js DEFAULTS 주석 참고), Render 환경변수 REALTIME_MAX_PEERS로 조절
 const maxPeers = Number(process.env.REALTIME_MAX_PEERS) || undefined
 // 손님 접속은 받지 않음 (11/27: 회원가입·로그인한 사람만 이용)
-realtime = attachRealtime(server, { supabase, allowedOrigins, options: { allowGuests: false, ...(maxPeers ? { maxPeers } : {}) } })
+// [혜진 11/30] 같은 계정 여러 창도 멀티에서 서로 보이게 (시연용). 예전처럼 계정당 1개로 되돌리려면 Render 환경변수 REALTIME_ONE_PER_USER=1
+const onePerUser = process.env.REALTIME_ONE_PER_USER === '1'
+realtime = attachRealtime(server, { supabase, allowedOrigins, options: { allowGuests: false, onePerUser, ...(maxPeers ? { maxPeers } : {}) } })
