@@ -531,17 +531,18 @@
   .hj-docent { right: 8px; left: 8px; width: auto; bottom: 8px; height: min(520px, calc(100dvh - 90px)); }
 }
 
-/* ── [3. 개발 > 프론트엔드] AI 해설사 등장 해설 (혜진) — 머리 위 말풍선 + 화면 아래 조작 카드 ── */
+/* ── [3. 개발 > 프론트엔드] AI 해설사 등장 해설 (혜진) — 머리 위 말풍선 + 화면 아래 큰 자막 카드 ──
+   [11/30] 한눈에 보이게: 진한 테두리·큰 글씨·강한 그림자, 카드에 지금 하는 말을 큰 자막으로 */
 .hj-guide-bubble {
   position: relative;
   width: max-content;
-  max-width: min(300px, 70vw);
-  padding: 8px 12px 10px;
-  border: 1px solid #e2d5b8;
-  border-radius: 14px;
-  background: #fffaf0;
-  color: #3b2f1e;
-  box-shadow: 0 6px 18px rgb(60 40 10 / 25%);
+  max-width: min(360px, 72vw);
+  padding: 10px 16px 12px;
+  border: 3px solid #8a5a1f;
+  border-radius: 18px;
+  background: #ffffff;
+  color: #2a2016;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 38%);
   pointer-events: none;
   transform: translateY(-60%);
   animation: hj-guide-pop 260ms ease-out;
@@ -550,17 +551,26 @@
   content: '';
   position: absolute;
   left: 50%;
-  bottom: -7px;
-  width: 12px;
-  height: 12px;
-  border-right: 1px solid #e2d5b8;
-  border-bottom: 1px solid #e2d5b8;
-  background: #fffaf0;
+  bottom: -10px;
+  width: 16px;
+  height: 16px;
+  border-right: 3px solid #8a5a1f;
+  border-bottom: 3px solid #8a5a1f;
+  background: #ffffff;
   transform: translateX(-50%) rotate(45deg);
 }
 .hj-guide-bubble.is-leaving { opacity: 0; transition: opacity 400ms; }
-.hj-guide-bubble__who { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 700; color: #8a5a1f; }
-.hj-guide-bubble p { margin: 0; font-size: 14px; line-height: 1.5; word-break: keep-all; animation: hj-guide-pop 220ms ease-out; }
+.hj-guide-bubble__who {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #8a5a1f;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+.hj-guide-bubble p { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.5; word-break: keep-all; animation: hj-guide-pop 220ms ease-out; }
 @keyframes hj-guide-pop { from { opacity: 0; transform: translateY(4px); } }
 .hj-guide-card {
   position: fixed;
@@ -568,34 +578,55 @@
   bottom: 64px;
   z-index: 31;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: calc(100vw - 24px);
-  padding: 8px 10px 8px 12px;
-  border: 1px solid #e2d5b8;
-  border-radius: 14px;
+  flex-direction: column;
+  gap: 8px;
+  width: min(640px, calc(100vw - 24px));
+  padding: 10px 12px 14px;
+  border: 3px solid #8a5a1f;
+  border-radius: 18px;
   background: #fffaf0;
-  color: #3b2f1e;
-  box-shadow: 0 8px 22px rgb(60 40 10 / 24%);
+  color: #2a2016;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 40%);
   transform: translateX(-50%);
 }
-.hj-guide-card__icon { font-size: 22px; }
-.hj-guide-card__text { display: flex; flex-direction: column; min-width: 0; max-width: 260px; }
-.hj-guide-card__actions { flex: none; }
-.hj-guide-card__text strong { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hj-guide-card__progress { font-size: 11px; color: #8b7a5c; }
-.hj-guide-card .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.hj-guide-card__actions { display: flex; gap: 6px; }
+.hj-guide-card__head { display: flex; align-items: center; gap: 10px; }
+.hj-guide-card__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #8a5a1f;
+  font-size: 22px;
+}
+.hj-guide-card__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.hj-guide-card__text strong { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hj-guide-card__progress { font-size: 12px; font-weight: 600; color: #8a5a1f; }
+.hj-guide-card__line {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.5;
+  word-break: keep-all;
+  animation: hj-guide-pop 220ms ease-out;
+}
+.hj-guide-card__actions { display: flex; flex: none; gap: 6px; }
 .hj-guide-card__actions button {
-  min-width: 34px;
-  height: 34px;
-  border: 1px solid #e2d5b8;
+  min-width: 36px;
+  height: 36px;
+  border: 1px solid #d8c9a6;
   border-radius: 10px;
-  background: #fffdf8;
+  background: #fff;
   color: #5b4a30;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
 }
-.hj-guide-card__actions button.is-primary { padding: 0 12px; white-space: nowrap; border-color: #8a5a1f; background: #8a5a1f; color: #fff; font-weight: 600; }
+.hj-guide-card__actions button.is-primary { padding: 0 12px; white-space: nowrap; border-color: #8a5a1f; background: #8a5a1f; color: #fff; font-weight: 700; }
 .hj-guide-card__actions button:focus-visible { outline: 2px solid #b8862f; outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .hj-guide-bubble, .hj-guide-bubble p { animation: none; } }
+@media (max-width: 560px) {
+  .hj-guide-card__line { font-size: 16px; }
+  .hj-guide-card__text strong { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { .hj-guide-bubble, .hj-guide-bubble p, .hj-guide-card__line { animation: none; } }

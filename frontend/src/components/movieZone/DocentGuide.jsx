@@ -250,26 +250,29 @@ export function DocentGuideCard() {
   const finished = idx >= lines.length
   return (
     <div className="hj-guide-card ui-interactive" role="region" aria-label={`${persona.name.easy} 해설`}>
-      <span className="hj-guide-card__icon" aria-hidden="true">{persona.icon}</span>
-      <div className="hj-guide-card__text">
-        <strong>{persona.name.easy} · {active.stop.name}</strong>
-        <span className="hj-guide-card__progress">{finished ? '해설 끝' : `${idx + 1} / ${lines.length}`}</span>
-        <span className="sr-only" aria-live="polite">{finished ? '' : lines[idx]}</span>
-      </div>
-      <div className="hj-guide-card__actions">
-        {finished ? (
+      <div className="hj-guide-card__head">
+        <span className="hj-guide-card__icon" aria-hidden="true">{persona.icon}</span>
+        <div className="hj-guide-card__text">
+          <strong>{persona.name.easy} · {active.stop.name}</strong>
+          <span className="hj-guide-card__progress">{finished ? '해설 끝' : `${idx + 1} / ${lines.length}`}</span>
+        </div>
+        <div className="hj-guide-card__actions">
+          {!finished && (
+            <>
+              <button type="button" onClick={() => tour.setMuted(!muted)} aria-label={muted ? '목소리 켜기' : '목소리 끄기'} title={muted ? '목소리 켜기' : '목소리 끄기'}>
+                {muted ? '🔇' : '🔊'}
+              </button>
+              <button type="button" onClick={() => tour.next()} aria-label="다음 해설" title="다음 해설">⏭</button>
+            </>
+          )}
           <button type="button" className="is-primary" onClick={() => tour.openChat()}>💬 더 물어보기</button>
-        ) : (
-          <>
-            <button type="button" onClick={() => tour.setMuted(!muted)} aria-label={muted ? '목소리 켜기' : '목소리 끄기'} title={muted ? '목소리 켜기' : '목소리 끄기'}>
-              {muted ? '🔇' : '🔊'}
-            </button>
-            <button type="button" onClick={() => tour.next()} aria-label="다음 해설" title="다음 해설">⏭</button>
-            <button type="button" className="is-primary" onClick={() => tour.openChat()}>💬 더 물어보기</button>
-          </>
-        )}
-        <button type="button" onClick={() => tour.end()} aria-label="해설 그만 듣기" title="그만 듣기 (Esc)">✕</button>
+          <button type="button" onClick={() => tour.end()} aria-label="해설 그만 듣기" title="그만 듣기 (Esc)">✕</button>
+        </div>
       </div>
+      {/* [11/30] 지금 해설하는 말을 큰 자막으로 (말풍선이 화면 밖이어도 한눈에 보이게) */}
+      <p className="hj-guide-card__line" key={idx} aria-live="polite">
+        {finished ? `${active.stop.name} 이야기는 여기까지예요. 더 궁금하면 [💬 더 물어보기]를 눌러 보세요!` : lines[idx]}
+      </p>
     </div>
   )
 }
