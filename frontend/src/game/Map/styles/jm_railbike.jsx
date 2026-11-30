@@ -678,14 +678,18 @@ function JmRailBike({ item }) {
 }
 
 // ── 다른 사람이 타고 있는 레일바이크 ─────────────────────────
-// 0.3초마다 "지금 hj.veh를 보내고 있는 사람" 목록을 다시 보고, 사람마다 바이크 한 대씩
+// 0.3초마다 "지금 hj.veh를 보내고 있거나, 레일바이크 운전석에 앉아 있다고 알린 사람" 목록을 다시 보고, 사람마다 바이크 한 대씩
+//   운전석에 앉은 채 위치가 끊긴 사람(창을 가려서 그 화면이 멈춤·잠깐 끊김)도 바이크를 남겨 둠: 안 그러면 바이크 없이
+//   앉은 자세만 그려져 땅속으로 0.5m 가라앉아 보였음 (11/30 크롬·엣지 시험)
+const driverSeatOf = (id, seats) => seats[id]?.seat === `${RIDE_PREFIX}${id}/seat`
 function RemoteRailBikes() {
   const [ids, setIds] = useState([])
   useEffect(() => {
     const timer = setInterval(() => {
       const peers = useRealtimeStore.getState().peers
+      const seats = useRemoteSeats.getState().seats
       const next = Object.keys(peers)
-        .filter((id) => remoteVehicle(`${RIDE_PREFIX}${id}`))
+        .filter((id) => remoteVehicle(`${RIDE_PREFIX}${id}`) || driverSeatOf(id, seats))
         .sort()
       setIds((prev) => (prev.join('|') === next.join('|') ? prev : next))
     }, 300)
@@ -727,7 +731,29 @@ function RemoteRailBike({ peerId, variant }) {
     if (!g?.parent) return
     const v = remoteVehicle(vehicle.id)
     if (!v) {
-      g.visible = false
+      // 위치가 안 오는데 아직 운전석에 앉아 있다고 하면: 마지막 자리에 세워 둠.
+      //   한 번도 위치를 못 받았으면(그 사람이 멈춘 뒤 내가 들어옴) 그 사람 몸 위치·앉은 방향으로 바이크 자리를 거꾸로 계산
+      const sit = useRemoteSeats.getState().seats[peerId]
+      const body = useRealtimeStore.getState().peers[peerId]?.state
+      if (!driverSeatOf(peerId, useRemoteSeats.getState().seats) || (!placed.current && !body)) {
+        g.visible = false
+        return
+      }
+      if (!placed.current) {
+        const r = Number.isFinite(sit?.r) ? sit.r : 0
+        const c = Math.cos(r)
+        const s = Math.sin(r)
+        // 좌석의 로컬 (x, z)를 방향 r만큼 돌린 만큼 몸 위치에서 빼면 바이크 가운데
+        remoteTmp.set(body[0] - (SEAT_LOCAL[0] * c + SEAT_LOCAL[2] * s), 0, body[2] - (-SEAT_LOCAL[0] * s + SEAT_LOCAL[2] * c))
+        g.parent.worldToLocal(remoteTmp)
+        g.position.copy(remoteTmp)
+        g.rotation.y = r
+        placed.current = true
+      }
+      g.visible = true
+      g.updateMatrixWorld()
+      writeSeat(vehicle.seats[0], g, SEAT_LOCAL)
+      writeSeat(vehicle.seats[1], g, PASS_LOCAL)
       return
     }
     g.visible = true
