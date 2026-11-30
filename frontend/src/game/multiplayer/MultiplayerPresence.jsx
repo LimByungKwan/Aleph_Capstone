@@ -9,6 +9,7 @@ import { Html } from '@react-three/drei'
 import { labelLayer } from '../labelLayer.js'
 import { ChatBubbleBox, useChatBubble } from './ChatBubble.jsx'
 import { isWavingInPhoto } from '../Map/styles/bk_photoRoom.js'
+import { useResumePosition } from './resumePosition.js'
 
 // [지민] 멀티 접속: 내 위치를 서버로 보내고, 같은 맵의 다른 사람들을 <Physics> 안에 배치
 
@@ -20,6 +21,7 @@ const STALE_MS = 8000
 
 export default function MultiplayerPresence({ playerRef }) {
   const { character } = usePlayerCharacter()
+  useResumePosition(playerRef) // 새로고침·재접속해도 마지막 자리에서 시작
   const [, recheck] = useReducer((n) => n + 1, 0)
   useEffect(() => {
     const timer = setInterval(recheck, 2000) // 아무도 안 움직여도 오래된 캐릭터를 걸러내게 2초마다 다시 봄
