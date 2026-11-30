@@ -35,7 +35,7 @@ const DETAIL_DISTANCE = 95
 // 고화질: 생략 거리를 이만큼 늘림 (예전엔 고화질이면 맵 전체를 한꺼번에 그려서 렉이 심했음)
 // 120~170m 밖의 벤치·가로등은 화면에서 몇 픽셀이라 생략해도 티가 안 남
 const HIGH_DETAIL_FAR = 1.4
-// 전망대(BK 타워 전망층, 높이 약 25m)처럼 높은 곳에서는 맵 전체가 보이도록 거리 생략을 끔 (땅 위에서는 그대로 생략)
+// 전망대에서는 건물과 큰 소품을 멀리까지 보여 주고, 작은 소품은 거리 제한을 유지해요.
 const OVERLOOK_HEIGHT = 18
 // (11/27 성능) 맵 전체 보기(카메라 약 200m 위)는 맵 전체를 그려 draw call ~5,000개 → 이 높이 위에서는 8m 이하 소품·장식을 생략
 //   200m 위에서 8m 이하 소품은 몇 픽셀이라 티가 안 남. 건물이 윤곽으로 바뀌는 높이(110m)와 같음
@@ -118,7 +118,8 @@ function DetailCell({ cell, alwaysVisible, maxDistance = DETAIL_DISTANCE, aerial
     const distance = camera.position.distanceToSquared(cell.center)
     const y = camera.position.y
     const hideFromAir = aerialHide && y > AERIAL_HEIGHT
-    ref.current.visible = camera.userData.showFullMap || (!hideFromAir && (alwaysVisible || y > OVERLOOK_HEIGHT || distance < maxDistance ** 2))
+    const showFromOverlook = !aerialHide && y > OVERLOOK_HEIGHT
+    ref.current.visible = camera.userData.showFullMap || (!hideFromAir && (alwaysVisible || showFromOverlook || distance < maxDistance ** 2))
   })
   return (
     <group ref={ref}>
