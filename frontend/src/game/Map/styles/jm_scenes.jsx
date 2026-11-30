@@ -354,34 +354,136 @@ function Hokora() {
 }
 
 // ── ③ 등나무 꽃 숲길 ─────────────────────────
-const WISTERIA = [mat('#b48ad6', { emissive: '#6a3a9a', emissiveIntensity: 0.25 }), mat('#9a6ccc', { emissive: '#5a2a8a', emissiveIntensity: 0.25 }), mat('#d4b2ec', { emissive: '#7a4aaa', emissiveIntensity: 0.25 })]
+// (11/30 다시 만듦) 원뿔 꽃이 고드름처럼 보였음 → 작은 꽃 구슬이 층층이 달린 송이(위 연보라·굵게 → 아래 진보라·가늘게)
+// 나무 격자 시렁이 길 위를 덮고 꽃은 시렁에 매달림 · 두 줄기가 꼬여 오르는 덩굴 · 돌판 디딤길 + 떨어진 꽃잎
+// 길 끝 「藤」 돌비석 + 뒤 꽃 커튼(길 끝 산울타리 가림) · 양옆 대나무 울타리(난간·줄 조명 가림)
+// 줄기 자리(x ±3.4, z 9 - k*4.4)는 생성 스크립트 충돌 기둥(jm_scene3_trunk_*)과 같게 둠
+const WISTERIA_TOP = 3.95 // 꽃이 매달리는 높이 (시렁 바로 아래)
+const BLOOM_LEVELS = ['#f1e4fb', '#dfc6f5', '#c6a3ea', '#a97cd8', '#8c5cc2', '#7046a8'] // 위 → 아래
+const BLOOM_GEO = new THREE.IcosahedronGeometry(1, 0) // 꽃 구슬 하나 (면 20개로 가볍게)
+// 인스턴스 색을 곱함 + 은은한 보랏빛 (11/30 화면 확인: 아래에서 올려다보면 그늘져 전부 남보라로 보여서 발광을 올림)
+const BLOOM_MAT = mat('#ffffff', { emissive: '#6a3a9a', emissiveIntensity: 0.55, roughness: 0.7, flat: true })
+const PERGOLA_WOOD = mat('#6e5236', { roughness: 0.9 })
+const BAMBOO_MAT = mat('#ffffff', { roughness: 0.6 })
+const STELE_TEX_CACHE = {}
+
+// 꽃송이 하나 = 층마다 구슬 몇 개 (위 3 → 아래 1), 아래로 갈수록 작고 진하게
+function pushBloom(out, x, z, top, len, seed) {
+  const n = BLOOM_LEVELS.length
+  for (let j = 0; j < n; j++) {
+    const y = top - (j + 0.5) * (len / n)
+    const r = 0.12 * (1 - j * 0.11)
+    const count = j < 2 ? 3 : j < 4 ? 2 : 1
+    for (let k = 0; k < count; k++) {
+      const a = (k / count) * Math.PI * 2 + seed * 1.7 + j * 0.9
+      const off = count > 1 ? r * 0.75 : 0
+      out.push({ p: [x + Math.cos(a) * off, y, z + Math.sin(a) * off], s: [r, r * 1.15, r], c: BLOOM_LEVELS[j] })
+    }
+  }
+}
+
 export function WisteriaPath({ w, d }) {
   const trunks = useMemo(() => {
     const out = []
     for (const side of [-1, 1]) for (let k = 0; k < 5; k++) out.push([side * 3.4, 9 - k * 4.4])
     return out
   }, [])
-  // 늘어진 꽃송이: 길 위로 맞닿는 덩굴 지붕 아래 매달린 원뿔 (색 3가지)
-  const clusters = useMemo(() => [0, 1, 2].map((c) => range(110).map((i) => {
-    const z = 11 - rnd(i * 3 + c) * 22
-    const x = (rnd(i * 5 + c * 13) - 0.5) * 10
-    const len = 0.7 + rnd(i * 7 + c) * 0.9
-    const y = 4.3 - Math.abs(x) * 0.08 - len / 2
-    return { p: [x, y, z], s: [0.18, len, 0.18] }
-  })), [])
-  const petals = useMemo(() => range(140).map((i) => ({ p: [(rnd(i + 300) - 0.5) * 9, 0.03, 11 - rnd(i + 400) * 22], s: [0.08, 0.01, 0.06] })), [])
+  const zEnd = -11.2 // 꽃 커튼 자리
+  const blooms = useMemo(() => {
+    const out = []
+    // 시렁 아래 꽃송이 (길 위 + 양옆)
+    for (let i = 0; i < 170; i++) {
+      const x = (rnd(i * 5 + 13) - 0.5) * 7.6
+      const z = 11 - rnd(i * 3 + 7) * 21.6
+      const len = 0.8 + rnd(i * 7 + 3) * 0.9 + (Math.abs(x) > 2 ? 0.3 : 0)
+      pushBloom(out, x, z, WISTERIA_TOP - Math.abs(x) * 0.03, len, i)
+    }
+    // 길 끝 꽃 커튼: 더 길고 촘촘하게
+    for (let i = 0; i < 46; i++) {
+      const x = -4.2 + (i / 45) * 8.4 + (rnd(i + 900) - 0.5) * 0.15
+      pushBloom(out, x, zEnd + (rnd(i + 950) - 0.5) * 0.35, 4.2, 1.7 + rnd(i + 990) * 0.8, i + 300)
+    }
+    return out
+  }, [])
+  // 떨어진 꽃잎: 길 위·양옆에 흩어짐
+  const petals = useMemo(
+    () =>
+      range(260).map((i) => ({
+        p: [(rnd(i + 300) - 0.5) * (i % 3 ? 4.2 : 8), 0.045, 11 - rnd(i + 400) * 22],
+        s: [0.07, 0.008, 0.05],
+        r: [0, rnd(i + 450) * 6, 0],
+        c: BLOOM_LEVELS[1 + (i % 4)],
+      })),
+    [],
+  )
+  // 돌판 디딤길 (길 가운데, 살짝 엇갈리게)
+  const slabs = useMemo(
+    () =>
+      range(24).map((i) => ({
+        p: [(rnd(i + 1200) - 0.5) * 0.3, 0.05, 10.6 - i * 0.92],
+        s: [1.3 + rnd(i + 1210) * 0.3, 0.06, 0.62],
+        r: [0, (rnd(i + 1220) - 0.5) * 0.12, 0],
+        c: i % 3 ? '#8f8b80' : '#9d998e',
+      })),
+    [],
+  )
+  // 시렁: 줄기 위 가로보(길을 가로지름) + 세로 도리 5줄 + 위 살
+  const pergola = useMemo(() => {
+    const out = []
+    for (let k = 0; k < 5; k++) out.push({ p: [0, 4.05, 9 - k * 4.4], s: [8.0, 0.16, 0.16], c: '#6e5236' })
+    out.push({ p: [0, 4.05, zEnd], s: [8.6, 0.16, 0.16], c: '#6e5236' })
+    for (const x of [-3.4, -1.7, 0, 1.7, 3.4]) out.push({ p: [x, 4.22, -0.6], s: [0.12, 0.12, 23.4], c: '#7a5c3e' })
+    for (let i = 0; i < 26; i++) out.push({ p: [0, 4.33, 11.2 - i * 0.9], s: [7.4, 0.05, 0.07], c: '#856748' })
+    for (const x of [-4.2, 4.2]) out.push({ p: [x, 2.15, zEnd], s: [0.18, 4.3, 0.18], c: '#5e4630' }) // 커튼 보 기둥
+    return out
+  }, [])
+  // 시렁 위 잎 (납작한 덩어리)
+  const leaves = useMemo(() => range(22).map((i) => ({ p: [(rnd(i + 1300) - 0.5) * 8, 4.45 + rnd(i + 1310) * 0.2, 11 - (i / 21) * 22.4], s: [1.6 + rnd(i + 1320), 0.35, 1.3 + rnd(i + 1330) * 0.6], c: i % 2 ? '#3f6e34' : '#4f7f3a' })), [])
+  // 대나무 울타리 (길 양옆 x ±5.4): 세로 대나무 + 가로 띠 3줄
+  const bamboo = useMemo(() => {
+    const out = []
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 150; i++) {
+        const z = 11.4 - i * 0.15
+        const hh = 1.75 + rnd(i * 2 + (side > 0 ? 1 : 0)) * 0.12
+        out.push({ p: [side * 5.4, hh / 2, z], s: [0.055, hh, 0.055], c: i % 4 === 0 ? '#8e9a4e' : i % 3 ? '#a3ae62' : '#b4b872' })
+      }
+    }
+    return out
+  }, [])
+  const fenceBands = useMemo(() => [-1, 1].flatMap((side) => [0.35, 0.95, 1.55].map((y) => ({ p: [side * 5.33, y, -0.1], s: [0.05, 0.07, 22.6], c: '#3a2a1e' }))), [])
+  // 덩굴 줄기: 두 가닥이 꼬여 오르고(나선), 위에서 시렁을 따라 길 쪽으로 뻗음
+  const vineGeo = useMemo(() => {
+    const helix = (phase) =>
+      new THREE.CatmullRomCurve3(
+        range(16).map((i) => {
+          const t = i / 15
+          const a = phase + t * Math.PI * 3
+          return new THREE.Vector3(Math.cos(a) * 0.17, t * 4.1, Math.sin(a) * 0.17)
+        }),
+      )
+    const arm = (dir) => new THREE.CatmullRomCurve3([new THREE.Vector3(0, 3.9, 0), new THREE.Vector3(dir * 0.6, 4.35, 0.2), new THREE.Vector3(dir * 1.5, 4.3, -0.15), new THREE.Vector3(dir * 2.4, 4.4, 0.1)])
+    return {
+      a: new THREE.TubeGeometry(helix(0), 40, 0.14, 7, false),
+      b: new THREE.TubeGeometry(helix(Math.PI), 40, 0.12, 7, false),
+      armL: new THREE.TubeGeometry(arm(1), 16, 0.08, 6, false), // 왼쪽(-x) 줄기에서 길 쪽(+x)으로
+      armR: new THREE.TubeGeometry(arm(-1), 16, 0.08, 6, false),
+    }
+  }, [])
+  useEffect(() => () => Object.values(vineGeo).forEach((g) => g.dispose()), [vineGeo])
+  const steleTex = useMemo(() => (STELE_TEX_CACHE.t ??= getJpSignTexture('藤', '#7d7a70', '#2a2420', 0.62)), [])
   const flies = useRef(null)
-  const flySeeds = useMemo(() => range(24).map((i) => ({ x: (rnd(i + 500) - 0.5) * 10, z: 10 - rnd(i + 600) * 20, y: 0.8 + rnd(i + 700) * 2, p: rnd(i + 800) * 6.28 })), [])
+  const flySeeds = useMemo(() => range(24).map((i) => ({ x: (rnd(i + 500) - 0.5) * 9, z: 10 - rnd(i + 600) * 20, y: 0.8 + rnd(i + 700) * 2, p: rnd(i + 800) * 6.28 })), [])
+  const flyTmp = useMemo(() => new THREE.Object3D(), [])
   useFrame(({ clock }) => {
     const m = flies.current
     if (!m) return
     const t = clock.elapsedTime
-    const o = new THREE.Object3D()
     flySeeds.forEach((f, i) => {
-      o.position.set(f.x + Math.sin(t * 0.6 + f.p) * 0.6, f.y + Math.sin(t * 1.3 + f.p) * 0.3, f.z + Math.cos(t * 0.5 + f.p) * 0.6)
-      o.scale.setScalar(0.04 + 0.03 * Math.max(0, Math.sin(t * 2 + f.p)))
-      o.updateMatrix()
-      m.setMatrixAt(i, o.matrix)
+      flyTmp.position.set(f.x + Math.sin(t * 0.6 + f.p) * 0.6, f.y + Math.sin(t * 1.3 + f.p) * 0.3, f.z + Math.cos(t * 0.5 + f.p) * 0.6)
+      flyTmp.scale.setScalar(0.025 + 0.02 * Math.max(0, Math.sin(t * 2 + f.p)))
+      flyTmp.updateMatrix()
+      m.setMatrixAt(i, flyTmp.matrix)
     })
     m.instanceMatrix.needsUpdate = true
   })
@@ -393,26 +495,39 @@ export function WisteriaPath({ w, d }) {
         <planeGeometry args={[3.2, d - 2]} />
         <primitive object={texMat(gravel)} attach="material" />
       </mesh>
-      {/* 등나무 줄기(구불) + 길 위로 맞닿는 덩굴 시렁 */}
+      <Instances geometry={GEO.box} material={TUFT_MAT} items={slabs} />
+      <Instances geometry={GEO.box} material={TUFT_MAT} items={petals} />
+      {/* 덩굴 줄기 (두 가닥 꼬임) + 시렁을 따라 길 쪽으로 뻗는 가지 */}
       {trunks.map(([x, z], i) => (
         <group key={i} position={[x, 0, z]}>
-          <Cyl p={[0, 1.8, 0]} rad={0.28} h={3.6} m={BARK} r={[0, 0, (x > 0 ? -1 : 1) * 0.12]} />
-          <Cyl p={[-Math.sign(x) * 1.2, 3.9, 0]} rad={0.16} h={3.0} m={BARK} r={[0, 0, Math.PI / 2]} />
-          <mesh geometry={GEO.ico} material={LEAF} position={[-Math.sign(x) * 0.8, 4.4, 0]} scale={[2.4, 0.7, 2.2]} />
+          <mesh geometry={vineGeo.a} material={BARK} />
+          <mesh geometry={vineGeo.b} material={BARK_OLD} />
+          <mesh geometry={x < 0 ? vineGeo.armL : vineGeo.armR} material={BARK} />
         </group>
       ))}
-      {clusters.map((items, c) => (
-        <Instances key={c} geometry={GEO.cone} material={WISTERIA[c]} items={items.map((it) => ({ ...it, r: [Math.PI, 0, 0] }))} />
-      ))}
-      <Instances geometry={GEO.box} material={WISTERIA[2]} items={petals} />
+      <Instances geometry={GEO.box} material={TUFT_MAT} items={pergola} />
+      <Instances geometry={GEO.ico} material={TUFT_MAT} items={leaves} />
+      <Instances geometry={BLOOM_GEO} material={BLOOM_MAT} items={blooms} />
       {/* 돌등 줄 (길 양옆) */}
       {[-1, 1].map((s) => [6.8, 0.2, -6.4].map((z) => <StoneLantern key={`${s}${z}`} p={[s * 2.2, 0, z]} />))}
-      <instancedMesh ref={flies} args={[null, mat('#e8ff9a', { emissive: '#c8ff5a', emissiveIntensity: 2 }), flySeeds.length]} frustumCulled={false}>
+      {/* 양옆 대나무 울타리 */}
+      <Instances geometry={GEO.cyl8} material={BAMBOO_MAT} items={bamboo} />
+      <Instances geometry={GEO.box} material={TUFT_MAT} items={fenceBands} />
+      <instancedMesh ref={flies} args={[null, mat('#f3ff9a', { emissive: '#d8ff5a', emissiveIntensity: 2 }), flySeeds.length]} frustumCulled={false}>
         <sphereGeometry args={[1, 6, 4]} />
       </instancedMesh>
-      {/* 길 끝 작은 돌 표석 */}
-      <group position={[0, 0, -10.5]}>
-        <Box p={[0, 0.9, 0]} s={[0.7, 1.8, 0.35]} m={ROCK} />
+      {/* 길 끝 「藤」 돌비석 (받침 + 비석 + 새긴 글자, 앞 = +z 입구 쪽) */}
+      <group position={[0, 0, -10.3]}>
+        <Box p={[0, 0.12, 0]} s={[1.3, 0.24, 0.8]} m={ROCK} />
+        <Box p={[0, 0.3, 0]} s={[1.0, 0.14, 0.6]} m={ROCK_MOSS} />
+        <Box p={[0, 1.22, 0]} s={[0.72, 1.7, 0.32]} m={ROCK} />
+        <mesh position={[0, 2.1, 0]} material={ROCK} rotation={[0, 0, Math.PI / 4]} scale={[0.255, 0.255, 0.32]}>
+          <boxGeometry args={[1, 1, 1]} />
+        </mesh>
+        <mesh position={[0, 1.35, 0.165]}>
+          <planeGeometry args={[0.52, 0.84]} />
+          <meshStandardMaterial map={steleTex} roughness={1} />
+        </mesh>
       </group>
     </group>
   )
