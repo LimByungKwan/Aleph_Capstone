@@ -9,7 +9,7 @@ import { Cyl, GEO, Instances, mat, texMat } from './styles/kit.jsx'
 import { getTiledTexture, TILE_METERS } from './styles/textures.js'
 import { meadowBlend } from './meadowBlend.js'
 import { DeckGate, TowerDecor, towerDecorColliders } from './styles/dateCourse.jsx'
-import { registerLift, sendLift, useLiftCall } from './styles/bk_liftSync.js'
+import { registerLift, registerLiftRide, sendLift, useLiftCall } from './styles/bk_liftSync.js'
 import { LiftCallHud } from './styles/bk_liftCall.jsx'
 
 // 구역 파일의 "terrain" 항목을 그림: 언덕(hill), 데크 산책로(deck), 계단(stairs), 들어갈 수 있는 전망 타워(tower)
@@ -367,7 +367,17 @@ function Elevator({ tower, playerRef }) {
   const doorEnabled = useRef([null, null])
   useLayoutEffect(() => {
     liftStates.set(tower.id, state.current)
+    // 다른 사람 캐릭터를 운행 중 발판에 붙여 그리도록 (RemotePlayer → liftRideY)
+    const unregisterRide = registerLiftRide(tower.id, {
+      cx, cz, baseY,
+      radius: T.liftRadius + 0.3,
+      minY: baseY + levels[0] - 1,
+      maxY: baseY + levels[1] + 3,
+      riderHalf: RIDER_HALF_HEIGHT,
+      state: state.current,
+    })
     return () => {
+      unregisterRide()
       liftStates.delete(tower.id)
       releaseRider(ride, rapier.RigidBodyType.Dynamic)
     }
