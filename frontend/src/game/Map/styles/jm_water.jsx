@@ -724,7 +724,7 @@ function oceanGeometry(O) {
   g.computeVertexNormals()
   const nrm = g.attributes.normal
   for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, 0, 1, 0)
-  g.userData.water = { x0, z0, S, nx, nz, hy, wet }
+  g.userData.water = { x0, z0, S, nx, nz, hy, wet, dry }
   return g
 }
 const DEEP_RAMP = 3
@@ -757,6 +757,9 @@ const SEA_DROP_N = 72
 const SEA_RING_N = 12
 const FOOT = 1.0 // 캐릭터 기준점(몸통 가운데) → 발바닥 높이 차 (11/30 실측 1.0)
 export function waterHeight(W, x, z) {
+  // (11/30 지민 제보: 보일러실 흙바닥(0)에서 물이 튐) 바다 판은 섬 밑까지 깔려 있고 dry 네모 물 높이(0.05)가 그 바닥보다 높았음
+  //   → dry 네모 안(물보다 낮은 바닥: 보일러실·선착장 등)은 물이 아님 (2m 격자 말고 실제 위치로 바로 잼)
+  if (W.dry?.some(([ax, az, bx, bz]) => x >= ax && x <= bx && z >= az && z <= bz)) return null
   const fi = (x - W.x0) / W.S
   const fj = (z - W.z0) / W.S
   const i = Math.floor(fi)

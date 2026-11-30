@@ -6,7 +6,7 @@ import { Box, mat } from './kit.jsx'
 // (공용 Terrain.jsx는 고치지 않음: 단을 지형 계단보다 1~2cm 크게 그려서 회색 기본 단을 덮음)
 // item.position = 계단 시작점 [x, z], item.dress = { from: [0, 0, 높이], to: [상대 x, 상대 z, 높이], width, variant, stepHeight? }
 // (소품 위치를 계단 자리에 둬야 거리 컬링에 맞게 그려짐)
-//   variant A 자연석 / B 붉은 목조 / C 이끼 정원 / D 참배길 / E 등불 계단 / W 완전 목조(낡은 나무) — 모두 옆 가드 없음
+//   variant A 자연석 / B 붉은 목조 / C 이끼 정원 / D 참배길 / E 등불 계단 / W 완전 목조(낡은 나무) / O 뚫린 붉은 목조(옆보 + 기둥 받침) — 모두 옆 가드 없음
 
 const rand = (n) => {
   const x = Math.sin(n * 91.7 + 17.3) * 43758.5453
@@ -69,6 +69,7 @@ export function JmStairDress({ item }) {
       {variant === 'D' && <Approach steps={steps} w={w} depth={depth} ah={ah} L={L} bh={bh} />}
       {variant === 'E' && <LanternSteps steps={steps} w={w} depth={depth} ah={ah} L={L} ground={ground} />}
       {variant === 'W' && <TimberWood steps={steps} w={w} depth={depth} ah={ah} L={L} bh={bh} />}
+      {variant === 'O' && <OpenRedWood steps={steps} w={w} depth={depth} ah={ah} L={L} bh={bh} />}
     </group>
   )
 }
@@ -79,11 +80,14 @@ function NaturalStone({ steps, w, depth, ah, L, ground }) {
     <group>
       {steps.map(({ z, top, i }) => {
         const n = 2 + Math.floor(rand(i) * 2)
-        let x = -w / 2 - 0.02
+        // (11/30) 양 끝 돌 옆면이 x = ±w/2 라 ① 밑의 회색 지형 계단(공용 Terrain, 폭 w) 옆면 ② 앞뒤로 2cm 겹치는 이웃 단 옆면과
+        //   같은 평면 → 계단 옆이 세로 줄무늬로 깜빡였음(z-fighting). 다른 종류(B~W)처럼 지형보다 1cm 바깥으로 + 홀수 단만 5mm 안으로
+        const e = (i % 2) * 0.005
+        let x = -w / 2 - 0.03 + e
         return (
           <group key={i}>
             {Array.from({ length: n }, (_, k) => {
-              const share = k === n - 1 ? w / 2 + 0.02 - x : (w + 0.04) * (0.25 + rand(i * 7 + k) * 0.25)
+              const share = k === n - 1 ? w / 2 + 0.03 - e - x : (w + 0.06) * (0.25 + rand(i * 7 + k) * 0.25)
               const cx = x + share / 2
               x += share
               const jitter = rand(i * 3 + k) * 0.03
@@ -139,6 +143,60 @@ function RedWood({ steps, w, depth, ah }) {
   )
 }
 
+// O. 뚫린 붉은 목조 (11/30 지민 결정 3안 — 여관 안 계단: 통으로 막힌 밑을 뚫음)
+//   디딤판만(챌판 없음) + 양옆 비스듬한 주홍 옆보 + 옆보를 받치는 기둥(높이 0.7m 넘는 곳만) + 기둥 사이 가로 띠·빗장 + 좌우 기둥을 잇는 가로보
+//   밑의 회색 지형 계단은 생성 스크립트가 hideMesh로 숨김(걷는 경사로 판정은 그대로)
+const OPEN_POST = mat('#7d3d2a', { roughness: 0.8 })
+function OpenRedWood({ steps, w, depth, ah, L, bh }) {
+  const rise = bh - ah
+  const slope = Math.atan2(rise, L)
+  const len = Math.hypot(L, rise)
+  const sh = 0.3 // 옆보 높이
+  const sx = w / 2 + 0.07
+  // 옆보 윗면이 단 앞 끝(코)보다 조금 위 → 가운데 높이 = 경사선 - 0.08
+  const beamMid = (z) => ah + rise * (z / L) - 0.08
+  const beamBottom = (z) => beamMid(z) - (sh / 2) / Math.cos(slope)
+  // 기둥: 1.6m 간격, 옆보 밑까지 높이 0.7m 넘는 곳만
+  const posts = []
+  for (let z = L - 0.35; z > 0.3; z -= 1.6) if (beamBottom(z) - ah > 0.7) posts.push(z)
+  posts.reverse()
+  const tieY = ah + 0.55
+  return (
+    <group>
+      {steps.map(({ z, top, i }) => (
+        <group key={i}>
+          <Box p={[0, top - 0.035, z + 0.02]} s={[w + 0.04, 0.07, depth + 0.04]} m={WOOD_TREAD} />
+          <Box p={[0, top - 0.09, z - depth / 2 + 0.05]} s={[w - 0.1, 0.05, 0.06]} m={WOOD_RISER} />
+        </group>
+      ))}
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <Box p={[side * sx, (ah + bh) / 2 - 0.08, L / 2]} s={[0.12, sh, len]} r={[-slope, 0, 0]} m={VERMILION} />
+          {posts.map((z) => {
+            const top = beamBottom(z) + 0.04
+            return <Box key={z} p={[side * sx, (ah + top) / 2, z]} s={[0.14, top - ah, 0.14]} m={OPEN_POST} />
+          })}
+          {/* 기둥 사이 가로 띠 + 빗장 (같은 쪽 이웃 기둥끼리) */}
+          {posts.slice(1).map((z, k) => {
+            const z0 = posts[k]
+            const mid = (z0 + z) / 2
+            const dz = z - z0
+            const dy = beamBottom(z) - 0.1 - tieY // 빗장: 아래 기둥의 가로 띠 높이 → 위 기둥의 옆보 밑
+            return (
+              <group key={`t${z}`}>
+                <Box p={[side * sx, tieY, mid]} s={[0.08, 0.1, dz]} m={OPEN_POST} />
+                <Box p={[side * sx, tieY + dy / 2, mid]} s={[0.06, 0.08, Math.hypot(dz, dy)]} r={[-Math.atan2(dy, dz), 0, 0]} m={WOOD_RISER} />
+              </group>
+            )
+          })}
+        </group>
+      ))}
+      {/* 좌우 기둥을 잇는 가로보 (기둥마다, 가로 띠 높이) */}
+      {posts.map((z) => <Box key={`x${z}`} p={[0, tieY, z]} s={[w + 0.14, 0.1, 0.08]} m={OPEN_POST} />)}
+    </group>
+  )
+}
+
 // W. 완전 목조 (11/30 지민 요청 — 보일러실 절벽 바깥 계단, 영화 속 칠 안 한 낡은 나무 계단)
 //   단마다 널 두 장(틈) + 나무 챌판, 양옆은 비스듬한 굵은 옆보 + 세로 널 덧댐(공용 지형 계단의 회색 덩어리를 나무로 덮음)
 const TIMBER = ['#8a7560', '#7f6b56', '#94806a', '#857059'].map((c) => mat(c, { roughness: 0.95 }))
@@ -161,7 +219,8 @@ function TimberWood({ steps, w, depth, ah, L, bh }) {
             ))}
             <Box p={[0, top - 0.11, z - depth / 2 - 0.005]} s={[w + 0.02, 0.1, 0.03]} m={TIMBER[(i + 2) % TIMBER.length]} />
             {[-1, 1].map((side) => (
-              <Box key={side} p={[side * (w / 2 + 0.05), (ah + top) / 2, z]} s={[0.08, top - ah + 0.02, depth + 0.02]} m={TIMBER[(i + 3) % TIMBER.length]} />
+              // (11/30) 옆판도 단마다 색이 달라 겹친 2cm 띠가 깜빡였음 → 홀수 단 옆판을 1cm 얇게(양면 5mm씩 안으로)
+              <Box key={side} p={[side * (w / 2 + 0.05), (ah + top) / 2, z]} s={[0.08 - (i % 2) * 0.01, top - ah + 0.02, depth + 0.02]} m={TIMBER[(i + 3) % TIMBER.length]} />
             ))}
           </group>
         )

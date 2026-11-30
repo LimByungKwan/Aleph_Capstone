@@ -493,15 +493,31 @@ function YuWallDetail({ W, D, Y }) {
       for (const sx of [-1, 1]) beams.push({ p: [sx * (W / 2 + 0.11), y, 0], s: [0.1, 0.26, D + 0.3] })
     }
     // 1층 처마 밑 초롱 (앞·옆)
+    // (11/30 지민: 여관 앞 초롱이 떠 보임) 끈(0.02m)이 밤에 안 보여 공만 떠 있었음
+    //   → 처마 밑면 바로 아래(처마 out 1.5 · drop 0.675 기준, 벽에서 1.05m면 밑면 ≈ lv1 − 0.6) 짙은 나무 거는 막대 + 굵은 끈으로 막대까지 이음
     const ly = lv[1] - 1.25
-    for (let x = -W / 2 + 2; x <= W / 2 - 2; x += 3) {
-      if (Math.abs(x) < 5.6) continue
-      lamps.push({ p: [x, ly, front + 1.05], s: [0.34, 0.44, 0.34] })
-      caps.push({ p: [x, ly + 0.3, front + 1.05], s: [0.26, 0.08, 0.26] }, { p: [x, ly - 0.3, front + 1.05], s: [0.26, 0.08, 0.26] }, { p: [x, ly + 0.62, front + 1.05], s: [0.02, 0.6, 0.02] })
+    const barY = lv[1] - 0.66
+    const cordH = barY - (ly + 0.34)
+    const cordY = ly + 0.34 + cordH / 2
+    const hang = (x, z) => {
+      lamps.push({ p: [x, ly, z], s: [0.34, 0.44, 0.34] })
+      caps.push({ p: [x, ly + 0.3, z], s: [0.26, 0.08, 0.26] }, { p: [x, ly - 0.3, z], s: [0.26, 0.08, 0.26] }, { p: [x, cordY, z], s: [0.04, cordH, 0.04] })
     }
-    for (let z = -D / 2 + 3; z <= D / 2 - 3; z += 3.4) for (const sx of [-1, 1]) {
-      lamps.push({ p: [sx * (W / 2 + 1.05), ly, z], s: [0.34, 0.44, 0.34] })
-      caps.push({ p: [sx * (W / 2 + 1.05), ly + 0.3, z], s: [0.26, 0.08, 0.26] }, { p: [sx * (W / 2 + 1.05), ly - 0.3, z], s: [0.26, 0.08, 0.26] }, { p: [sx * (W / 2 + 1.05), ly + 0.62, z], s: [0.02, 0.6, 0.02] })
+    const fx = []
+    for (let x = -W / 2 + 2; x <= W / 2 - 2; x += 3) if (Math.abs(x) >= 5.6) fx.push(x)
+    fx.forEach((x) => hang(x, front + 1.05))
+    // 앞 막대 두 토막 (가운데 내민 현관 칸은 비움)
+    for (const sx of [-1, 1]) {
+      const xs = fx.filter((x) => Math.sign(x) === sx)
+      const a = Math.min(...xs) - 0.6
+      const b = Math.max(...xs) + 0.6
+      caps.push({ p: [(a + b) / 2, barY, front + 1.05], s: [b - a, 0.09, 0.09] })
+    }
+    const sz = []
+    for (let z = -D / 2 + 3; z <= D / 2 - 3; z += 3.4) sz.push(z)
+    for (const sx of [-1, 1]) {
+      sz.forEach((z) => hang(sx * (W / 2 + 1.05), z))
+      caps.push({ p: [sx * (W / 2 + 1.05), barY, (sz[0] + sz[sz.length - 1]) / 2], s: [0.09, 0.09, sz[sz.length - 1] - sz[0] + 1.2] })
     }
     // 옆면 2·4층 난간 (앞면은 원래 있음)
     for (const k of [2, 4]) for (const sx of [-1, 1]) {
@@ -676,7 +692,8 @@ function YuFacadeExtras({ W, D, Y, sign }) {
       {/* 현관 양옆 격자 담 (초록 기와) */}
       {[-1, 1].map((s) => (
         <group key={s} position={[s * (door / 2 + 2.6 + 5.6), base, front + 2.2]}>
-          <Box p={[0, 0.3, 0]} s={[11.2, 0.6, 0.5]} c={STONE} />
+          {/* (11/30 지민: 담이 떠 있음) 담 그룹은 마루 높이(base)에 있는데 마당은 0 → 돌 밑단을 마당까지 내려 받침 */}
+          <Box p={[0, (0.6 - base) / 2, 0]} s={[11.2, 0.6 + base, 0.5]} c={STONE} />
           <mesh position={[0, 1.4, 0.26]}>
             <planeGeometry args={[11, 1.6]} />
             <primitive object={texMat(tiled(lattice, 12, 2), SHOJI_GLOW)} attach="material" />
@@ -802,8 +819,9 @@ function YuExterior({ W, D, Y, sign }) {
         <Karahafu p={[0, base + doorH + 0.9, 1.6]} w={7.4} h={2.0} depth={3.4} />
         {[-1, 1].map((s) => (
           <group key={s}>
-            <Cyl p={[s * 3.2, base + (doorH + 0.9) / 2, 3.0]} rad={0.22} h={doorH + 0.9} c={VERM} />
-            <Box p={[s * 3.2, base + 0.15, 3.0]} s={[0.6, 0.3, 0.6]} c={STONE} />
+            {/* (11/30 지민: 현관 기둥이 떠 있음) 현관 흙바닥이 마당 높이로 내려간 뒤(11/27)에도 기둥·돌 받침이 마루 높이(base)에서 시작해 0.6m 떠 있었음 → 마당(0)부터 */}
+            <Cyl p={[s * 3.2, (base + doorH + 0.9) / 2, 3.0]} rad={0.22} h={base + doorH + 0.9} c={VERM} />
+            <Box p={[s * 3.2, 0.15, 3.0]} s={[0.6, 0.3, 0.6]} c={STONE} />
           </group>
         ))}
         <Box p={[0, base + doorH + 0.85, 3.0]} s={[6.8, 0.3, 0.3]} c={VERM} />
@@ -1720,7 +1738,8 @@ function YuPavilion({ Y }) {
       ))}
       {/* (11/26) 손님용 엘리베이터는 로비로 옮김 → 누각 문은 모두 닫힌 붉은 문 (장식) */}
       <ClosedDoors x={0} y={base} z={f - 0.12} cw={cw} />
-      {[1, 2, 3].filter((k) => k < OF).map((k) => (
+      {/* (11/30 지민 결정) 2층 누각 뒤 문은 약탕 패 매점 입구라 열어 둠 (매점 그림은 jm_yuBath.jsx) */}
+      {[1, 2, 3].filter((k) => k < OF && !(k === 1 && Y.herbShop)).map((k) => (
         <ClosedDoors key={`gd${k}`} x={0} y={lv[k]} z={pav.z0 + 0.12} cw={cw} />
       ))}
       <Box p={[0, base + 3.65, f + 0.02]} s={[cw + 0.4, 0.16, 0.14]} m={GOLD_M} />
@@ -2279,7 +2298,11 @@ function tatamiTexture() {
 function FusumaRow({ band, y, h, doorW, face, k, solid }) {
   const xs = [band.x0, ...band.splits, band.x1]
   const panels = []
+  // (11/30) 트인 칸(옛 2층 대기실 = 3층 가는 계단 자리)은 장지문·현판 없음. 벽 위 나무 띠도 트인 칸 다음부터
+  const isOpen = (x) => band.open?.includes(x)
+  const beamX0 = xs.find((x, i) => i < xs.length - 1 && !isOpen(x)) ?? band.x0
   for (let i = 0; i < xs.length - 1; i++) {
+    if (isOpen(xs[i])) continue
     const c = (xs[i] + xs[i + 1]) / 2
     for (const [a, b] of [[xs[i], c - doorW / 2], [c + doorW / 2, xs[i + 1]]]) {
       const n = Math.max(1, Math.round((b - a) / 1.3))
@@ -2299,8 +2322,8 @@ function FusumaRow({ band, y, h, doorW, face, k, solid }) {
           {solid && !p.open && <Box p={[0, ph / 2 + 0.05, 0]} s={[p.w, ph, 0.2]} c="#5a3d2a" />}
         </group>
       ))}
-      {solid && <Box p={[(band.x0 + band.x1) / 2, y + ph + 0.3, band.z]} s={[band.x1 - band.x0, 0.6, 0.24]} c={DARK} />}
-      {face !== 0 && xs.slice(0, -1).map((x, i) => (
+      {solid && <Box p={[(beamX0 + band.x1) / 2, y + ph + 0.3, band.z]} s={[band.x1 - beamX0, 0.6, 0.24]} c={DARK} />}
+      {face !== 0 && xs.slice(0, -1).map((x, i) => !isOpen(x) && (
         <mesh key={`n${i}`} position={[(x + xs[i + 1]) / 2, y + ph + 0.32, band.z + face * 0.13]} rotation={[0, face > 0 ? 0 : Math.PI, 0]}>
           <planeGeometry args={[1.5, 0.45]} />
           <GlowMaterial glow={0.5} map={getJpSignTexture(ROOM_NAMES[(k - 1) % 3], '#2b1a12', '#e8c35a', 1.5 / 0.45)} side={THREE.DoubleSide} />
@@ -2339,6 +2362,7 @@ function YuBanquetRooms({ W, D, Y }) {
         }
         for (let i = 0; i < xs.length - 1; i++) {
           if (band.hall && xs[i] === band.hall[0]) continue // 엘리베이터 홀은 상 없이 비움
+          if (band.open?.includes(xs[i])) continue // (11/30) 트인 칸(옛 대기실)은 계단 자리
           if (band.feast !== undefined && xs[i] === band.feast) continue // 큰 연회장 상·초롱은 jm_banquet.jsx
           const a = xs[i] + 1.2
           const b = xs[i + 1] - 1.2

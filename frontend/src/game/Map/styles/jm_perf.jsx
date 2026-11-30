@@ -19,11 +19,51 @@ import { useSeason } from '../../seasons.js'
 const KEEP = ['position', 'normal', 'uv']
 
 // 같은 모양으로 그려지는 재질끼리 묶기 위한 열쇠 (재질 객체는 메시마다 따로 만들어져서 값으로 비교)
+// (11/30) polygonOffset도 열쇠에 넣음 — 빠져 있으면 겹침 방지(깊이 밀기) 재질이 같은 색 일반 재질과 섞여 첫 재질로 그려졌음
 function materialKey(m) {
   return [
     m.type, m.color?.getHexString(), m.emissive?.getHexString(), m.emissiveIntensity, m.flatShading, m.side,
     m.transparent, m.opacity, m.map?.uuid, m.vertexColors, m.roughness, m.metalness, m.depthWrite, m.alphaTest, m.toneMapped, m.wireframe,
+    m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits,
   ].join('|')
+}
+
+// (11/30 렉) 무늬·빛·투명 없는 일반 재질은 색이 달라도 한 덩어리로 합침 (색은 정점 색으로)
+//   예전엔 색마다 한 덩어리라 식당 한 채 = 그리기 34번(나무·회벽·천·기와 색마다). 이렇게 하면 19번 → 구역 전체 합친 메시 2,073 → 1,224
+//   조건: MeshStandardMaterial, 텍스처 없음, 불투명, 빛(emissive) 없음, 깊이 밀기 없음, 셰이더 덧칠(onBeforeCompile) 없음
+//   실행 중에 색이 바뀌는 재질(약탕 물·건널목 경보등 등)은 투명·빛 재질이거나 noMerge라 여기 안 들어옴
+const TEX_SLOTS = ['map', 'normalMap', 'emissiveMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'alphaMap', 'bumpMap', 'lightMap', 'displacementMap', 'envMap']
+function isPlain(m) {
+  if (!m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.transparent || m.vertexColors || m.alphaTest > 0 || m.polygonOffset || m.wireframe) return false
+  // 빛 색이 있으면 세기가 0이어도 뺌 (꺼져 있다가 나중에 켜지는 불은 재질을 그대로 써야 켜짐)
+  if (m.emissive && m.emissive.getHex() !== 0) return false
+  if (m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return false
+  return !TEX_SLOTS.some((k) => m[k])
+}
+function plainKey(m) {
+  return ['plain', m.roughness, m.metalness, m.flatShading, m.side, m.depthWrite, m.depthTest, m.toneMapped, m.fog].join('|')
+}
+// 열쇠마다 재질 하나를 모든 오브젝트가 같이 씀 (셰이더도 하나) — 지우지 않음 (종류가 수십 개뿐)
+const PLAIN_MATS = new Map()
+function plainMaterial(m, key) {
+  if (!PLAIN_MATS.has(key)) {
+    PLAIN_MATS.set(key, new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: m.roughness, metalness: m.metalness, flatShading: m.flatShading, side: m.side,
+      depthWrite: m.depthWrite, depthTest: m.depthTest, toneMapped: m.toneMapped, fog: m.fog,
+    }))
+  }
+  return PLAIN_MATS.get(key)
+}
+// 정점 색 = 재질 색 (three는 재질 색을 선형 값으로 들고 있어서 그대로 넣으면 같은 색)
+function paint(g, color) {
+  const n = g.attributes.position.count
+  const arr = new Float32Array(n * 3)
+  for (let i = 0; i < n; i++) {
+    arr[i * 3] = color.r
+    arr[i * 3 + 1] = color.g
+    arr[i * 3 + 2] = color.b
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(arr, 3))
 }
 
 // 거울처럼 뒤집힌(scale -1) 부품은 삼각형 감김 방향을 되돌려야 앞면이 보임
@@ -81,8 +121,10 @@ export function rebuild(root, holder) {
     rel.multiplyMatrices(inv, o.matrixWorld)
     const g = prepare(o, rel)
     if (!g) return
-    const key = materialKey(o.material)
-    if (!groups.has(key)) groups.set(key, { material: o.material, list: [], sources: [] })
+    const plain = isPlain(o.material)
+    const key = plain ? plainKey(o.material) : materialKey(o.material)
+    if (plain) paint(g, o.material.color)
+    if (!groups.has(key)) groups.set(key, { material: plain ? plainMaterial(o.material, key) : o.material, list: [], sources: [] })
     const entry = groups.get(key)
     entry.list.push(g)
     entry.sources.push(o)

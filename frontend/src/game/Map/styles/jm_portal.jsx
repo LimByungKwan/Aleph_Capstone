@@ -263,7 +263,7 @@ export function JmSceneRoom({ item }) {
       {/* 입구 쪽 장면 안내판 — (11/27) 누르면(또는 가까이서 버튼·E) 실제 성지 정보 창 (jm_realSpots.jsx) */}
       {/*   실제 성지가 연결 안 된 공간 종류(stairs·rock·crossing)는 팻말을 안 세움 — 눌러도 창이 열렸다 바로 닫혔음 (11/27 리뷰) */}
       {SPOT_OF_ROOM[room.kind] && (
-        <group position={[-3.2, 0, d / 2 - (room.kind === 'totoro' ? 7 : 4.5)]} rotation={[0, 0.35, 0]}>
+        <group position={[-3.2, 0, d / 2 - (room.kind === 'totoro' ? 7 : 4.5)]} rotation={[0, 0.35, 0]} userData={{ noMerge: true }}>
           <RealSpotSign signId={item.id} spot={SPOT_OF_ROOM[room.kind]} title={room.title} sub={room.sub} />
         </group>
       )}
@@ -334,7 +334,7 @@ function TotoroRainStop({ w, d }) {
         </group>
       ))}
       {/* 정류장 (비·우산 체험 포함) + 옆 큰 나무 + 가로등 */}
-      <group position={[2.5, 0, -1.4]}>
+      <group position={[2.5, 0, -1.4]} userData={{ noMerge: true }}>
         <JmBusStop item={{ size: [3, 2.6, 1.6], signs: [{ text: '稲荷前' }] }} />
       </group>
       <group position={[-4.5, 0, -2.2]}>
@@ -574,7 +574,9 @@ function SakuraCrossing({ w = 36, d }) {
         ))}
         {/* 건널목 판 + 경보기 (옛 건널목 코드) */}
         <Box p={[0, 0.27, 0]} s={[3.6, 0.06, 2.4]} c="#3a3a3a" />
-        <JmCrossing item={{ size: [4.4, 3.2, 1] }} />
+        <group userData={{ noMerge: true }}>
+          <JmCrossing item={{ size: [4.4, 3.2, 1] }} />
+        </group>
       </group>
       {/* 벚나무 줄 */}
       {trees.map(([x, z], i) => (

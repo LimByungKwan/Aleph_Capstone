@@ -788,7 +788,7 @@ export function MossForest({ w, d, pond }) {
         <mesh position={[0, 0.06, 0]} scale={[pond.rx + 0.6, 1, pond.rz + 0.6]} material={MOSS}>
           <cylinderGeometry args={[1, 1, 0.12, 36]} />
         </mesh>
-        <mesh ref={ripple} position={[0, 0.12, 0]} scale={[pond.rx, 1, pond.rz]} material={POND}>
+        <mesh ref={ripple} position={[0, 0.12, 0]} scale={[pond.rx, 1, pond.rz]} material={POND} userData={{ noMerge: true }}>
           <cylinderGeometry args={[1, 1, 0.02, 36]} />
         </mesh>
         <group position={[1, 0, -0.5]}>

@@ -31,7 +31,7 @@ before(async () => {
   realtime = attachRealtime(server, {
     supabase: { anon: fakeClient, asUser: fakeClient },
     allowedOrigins: [ORIGIN],
-    options: { tickMs: 20, jmLift: { timeScale: 0.02, levels: TABLE } }, // 받아 주는 엘리베이터·층 높이는 서버 표 (화면이 보내는 levels는 무시)
+    options: { tickMs: 20, jmLift: { timeScale: 0.02, levels: TABLE, herbMs: 20000 } }, // 받아 주는 엘리베이터·층 높이는 서버 표 (화면이 보내는 levels는 무시) / 약탕 패 20초 → 0.4초
   })
   server.listen(0)
   await new Promise((r) => server.once('listening', r))
@@ -158,21 +158,50 @@ describe('온천장 연회장 큰 북', () => {
   })
 })
 
-describe('온천장 누각 약탕 패', () => {
-  test('A가 바꾸면 B에게 가고, 늦게 온 C는 지금 탕을 받음 · 잘못된 번호는 무시', async () => {
+describe('온천장 2층 누각 약탕 패 (산 패는 정해진 시간 동안 모두의 1층 탕)', () => {
+  test('A가 사면 B에게 가고, 늦게 온 C는 지금 탕·남은 시간을 받고, 시간이 끝나면 모두 맑은 탕 · 잘못된 번호는 무시', async () => {
+    const id = 'jm_yutoya_herb_t1'
     const a = await join()
     const b = await join()
-    a.send({ t: 'jm.bath.herb', id: 'jm_yutoya_herb', i: 3 })
-    assert.deepEqual(await b.next('jm.bath.herb'), { t: 'jm.bath.herb', id: 'jm_yutoya_herb', i: 3 })
+    a.send({ t: 'jm.bath.herb', id, i: 3 })
+    const got = await b.next('jm.bath.herb')
+    assert.deepEqual([got.id, got.i], [id, 3])
+    assert.ok(got.left > 15000 && got.left <= 20000, `남은 시간(실제 기준 ms): ${got.left}`)
     await wait(300)
-    b.send({ t: 'jm.bath.herb', id: 'jm_yutoya_herb', i: 9 }) // 없는 탕 → 무시
-    await wait(150)
+    b.send({ t: 'jm.bath.herb', id, i: 9 }) // 없는 탕 → 무시
+    b.send({ t: 'jm.bath.herb', id, i: 0 }) // 맑은 탕은 살 수 없음(시간이 끝나야 돌아감) → 무시
+    await wait(50)
     assert.equal(a.inbox.filter((m) => m.t === 'jm.bath.herb').length, 0)
     const c = connect()
     await c.opened
     c.send({ t: 'hello' })
     await c.next('welcome')
-    assert.deepEqual(await c.next('jm.bath.herbState'), { t: 'jm.bath.herbState', id: 'jm_yutoya_herb', i: 3 })
-    for (const x of [a, b, c]) x.ws.close()
+    const st = await c.next('jm.bath.herbState')
+    assert.deepEqual([st.id, st.i], [id, 3])
+    assert.ok(st.left > 0 && st.left < got.left, '늦게 온 사람은 줄어든 남은 시간')
+    // 0.4초(20초 × 0.02) 지나면 산 사람까지 모두에게 맑은 탕
+    const ends = await Promise.all([a, b, c].map((x) => x.next('jm.bath.herb', 1500)))
+    for (const e of ends) assert.deepEqual(e, { t: 'jm.bath.herb', id, i: 0, left: 0 })
+    const d = await join()
+    await wait(100)
+    assert.equal(d.inbox.filter((m) => m.t === 'jm.bath.herbState' && m.id === id).length, 0) // 끝난 뒤 온 사람에게는 안 보냄
+    for (const x of [a, b, c, d]) x.ws.close()
+  })
+
+  test('다시 사면 시간이 새로 시작되고 이전 타이머는 취소됨', async () => {
+    const id = 'jm_yutoya_herb_t2'
+    const a = await join()
+    const b = await join()
+    a.send({ t: 'jm.bath.herb', id, i: 1 })
+    await b.next('jm.bath.herb')
+    await wait(300) // 0.4초 중 0.3초 지남
+    b.send({ t: 'jm.bath.herb', id, i: 2 })
+    const re = await a.next('jm.bath.herb')
+    assert.deepEqual([re.i], [2])
+    await wait(200) // 첫 패라면 끝났을 시각 — 아직 안 끝나야 함
+    assert.equal(a.inbox.filter((m) => m.t === 'jm.bath.herb').length, 0)
+    const end = await a.next('jm.bath.herb', 1500)
+    assert.deepEqual([end.i, end.left], [0, 0])
+    for (const x of [a, b]) x.ws.close()
   })
 })

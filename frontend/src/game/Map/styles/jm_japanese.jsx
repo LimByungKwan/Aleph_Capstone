@@ -58,7 +58,7 @@ const NO_MERGE = new Set([
   'jmElevator', // 레버·다이얼 움직임, HUD
   'jmBanquetHall', // 온천장 연회장: 북 치기·초롱 번쩍·손님 신 말풍선 (11/27)
   'jmYuTop', // 온천장 3층: 문 자동 열림·벽난로·커튼·초상화 눈·퍼즐·의자 (11/27)
-  'jmYuBath', // 온천장 1층 누각 앞 약탕 패 (11/27)
+  'jmYuBath', // 온천장 2층 누각 약탕 패 매점 (11/27 1층 패 판 → 11/30 2층 매점)
   'jmSeaTrain', // 큰 메시 여러 개
   'jmGrassTufts', // 이미 인스턴스 한 번에 그림
   'jmZoneLight', // 조명
@@ -66,7 +66,8 @@ const NO_MERGE = new Set([
   'jmPathRibbon', // 이미 메시 하나
   'jmCrossing', // 깜빡이는 경보등
   'jmPortalDoor', // 문 앞 안내(HUD)·순간 이동
-  'jmSceneRoom', // 장면 공간 (비·체험 등 움직이는 부품)
+  // (11/30 렉) jmSceneRoom은 합침 — 통째로 빼 두었더니 장면 5곳이 메시 982개(구역 전체의 26%)를 하나하나 그렸음.
+  //   움직이는 부품(정류장 비·우산, 숲 연못 물결, 건널목 경보등)과 누르는 성지 팻말만 jm_portal/jm_scenes에서 userData.noMerge로 뺌
   'jmSeaLine', // 바다 철길: 달리는 전차 (11/26)
   'jmLandFill', // 땅 메우기 (깊이 조정 재질 그대로)
   'jmZoneBoard', // 구역 지도 팻말: 누르기·HUD (11/27)
@@ -126,7 +127,7 @@ const JM_STYLES_RAW = {
   ...JM_RAILBIKE_STYLES,
   jmBanquetHall: JmBanquetHall, // 온천장 2층 큰 연회장 (jm_banquet.jsx, 11/27)
   jmYuTop: JmYuTop, // 온천장 3층 복도·문 다섯 개·모자이크 방·집무실 (jm_yuTop.jsx, 11/27)
-  jmYuBath: JmYuBath, // 온천장 1층 누각 앞 약탕 패 (jm_yuBath.jsx, 11/27)
+  jmYuBath: JmYuBath, // 온천장 2층 누각 약탕 패 매점 (jm_yuBath.jsx, 11/30)
 }
 
 export const JM_STYLES = mergeStyles(JM_STYLES_RAW, NO_MERGE)
