@@ -530,3 +530,72 @@
   .hj-docent-fab { left: 10px; bottom: 60px; }
   .hj-docent { right: 8px; left: 8px; width: auto; bottom: 8px; height: min(520px, calc(100dvh - 90px)); }
 }
+
+/* ── [3. 개발 > 프론트엔드] AI 해설사 등장 해설 (혜진) — 머리 위 말풍선 + 화면 아래 조작 카드 ── */
+.hj-guide-bubble {
+  position: relative;
+  width: max-content;
+  max-width: min(300px, 70vw);
+  padding: 8px 12px 10px;
+  border: 1px solid #e2d5b8;
+  border-radius: 14px;
+  background: #fffaf0;
+  color: #3b2f1e;
+  box-shadow: 0 6px 18px rgb(60 40 10 / 25%);
+  pointer-events: none;
+  transform: translateY(-60%);
+  animation: hj-guide-pop 260ms ease-out;
+}
+.hj-guide-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  border-right: 1px solid #e2d5b8;
+  border-bottom: 1px solid #e2d5b8;
+  background: #fffaf0;
+  transform: translateX(-50%) rotate(45deg);
+}
+.hj-guide-bubble.is-leaving { opacity: 0; transition: opacity 400ms; }
+.hj-guide-bubble__who { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 700; color: #8a5a1f; }
+.hj-guide-bubble p { margin: 0; font-size: 14px; line-height: 1.5; word-break: keep-all; animation: hj-guide-pop 220ms ease-out; }
+@keyframes hj-guide-pop { from { opacity: 0; transform: translateY(4px); } }
+.hj-guide-card {
+  position: fixed;
+  left: 50%;
+  bottom: 64px;
+  z-index: 31;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 10px 8px 12px;
+  border: 1px solid #e2d5b8;
+  border-radius: 14px;
+  background: #fffaf0;
+  color: #3b2f1e;
+  box-shadow: 0 8px 22px rgb(60 40 10 / 24%);
+  transform: translateX(-50%);
+}
+.hj-guide-card__icon { font-size: 22px; }
+.hj-guide-card__text { display: flex; flex-direction: column; min-width: 0; max-width: 260px; }
+.hj-guide-card__actions { flex: none; }
+.hj-guide-card__text strong { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hj-guide-card__progress { font-size: 11px; color: #8b7a5c; }
+.hj-guide-card .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.hj-guide-card__actions { display: flex; gap: 6px; }
+.hj-guide-card__actions button {
+  min-width: 34px;
+  height: 34px;
+  border: 1px solid #e2d5b8;
+  border-radius: 10px;
+  background: #fffdf8;
+  color: #5b4a30;
+  font-size: 13px;
+  cursor: pointer;
+}
+.hj-guide-card__actions button.is-primary { padding: 0 12px; white-space: nowrap; border-color: #8a5a1f; background: #8a5a1f; color: #fff; font-weight: 600; }
+.hj-guide-card__actions button:focus-visible { outline: 2px solid #b8862f; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .hj-guide-bubble, .hj-guide-bubble p { animation: none; } }

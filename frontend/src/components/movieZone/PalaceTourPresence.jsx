@@ -8,6 +8,7 @@ import HallDoorColliders from './HallDoorColliders.jsx'
 import HjModernSeoul from '../../game/Map/styles/hj/HjModernSeoul.jsx' // 시간 열차 도착지 (2026 현대 서울)
 import { ThemeParkColliders } from '../../game/Map/styles/hj/HjThemePark.jsx' // 해월 드림파크 충돌
 import { GovProjectScene } from './GovProject.jsx' // 광복 프로젝트 (조선총독부 철거)
+import { DocentGuideScene } from './DocentGuide.jsx' // AI 해설사 등장 해설
 import { TicketKiosks } from './TicketBooth.jsx' // 매표소
 import { ScrollQuizScene } from './ScrollQuiz.jsx' // 전각 앞 두루마리 퀴즈
 import { IntroTourCamera } from './IntroTour.jsx' // 처음 입장 미리보기 카메라
@@ -119,6 +120,7 @@ export default function PalaceTourPresence({ playerRef }) {
       <HjModernSeoul />
       <ThemeParkColliders />
       <GovProjectScene />
+      <DocentGuideScene />
       <TicketKiosks />
       <ScrollQuizScene />
       <IntroTourCamera />
