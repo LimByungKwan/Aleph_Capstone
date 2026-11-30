@@ -12,7 +12,7 @@ import { HanokHall, latticeMat } from './HjHanok.jsx'
 // 기준: 가운데 홍예 바닥 가운데, 앞 = -z (궁궐 쪽). 충돌 박스는 HjBugaksan.jsx의 PASS_WALLS에 있어요.
 
 export const GATE = {
-  w: 22, // 석축 가로
+  w: 18, // 석축 가로 (11/30: 22 → 18 — 동쪽 끝이 북악산 등산로 첫 오르막 계단을 막았어요)
   d: 8, // 석축 깊이 (홍예 길이)
   h: 6.2, // 석축 높이
   band: 0.9, // 무늬 띠 높이
