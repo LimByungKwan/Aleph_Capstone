@@ -61,7 +61,7 @@
     {"model": null, "rotationDeg": -90, "id": "b_greenhouse", "style": "greenhouseCafe", "size": [8,6,9], "elevation": 2, "signs": [{"text": "초록 온실 카페", "bg": "#f0fdf4", "fg": "#166534"}], "position": [35.5,21]},
     {"model": null, "rotationDeg": 90, "id": "b_gallery", "style": "cubeGallery", "size": [8,7,8], "elevation": 2, "signs": [{"text": "하얀 갤러리", "bg": "#ffffff", "fg": "#111827"}], "position": [19,34], "interior": "gallery"},
     {"model": null, "rotationDeg": 90, "id": "b_popup", "style": "containerPopup", "size": [9,6,8], "elevation": 2, "signs": [{"text": "팝업 스토어", "bg": "#fff7ed", "fg": "#c2410c"}], "position": [19,22], "interior": ["popup", "popup"]},
-    {"model": null, "rotationDeg": 0, "id": "b_wings", "style": "neonWings", "size": [9,6,3], "position": [35.5,38.5]},
+    {"model": null, "rotationDeg": 0, "id": "b_wings", "style": "neonWings", "size": [9,6,3], "position": [35.52,38.52]},
     {"model": null, "rotationDeg": 0, "id": "b_cinema", "style": "rooftopRestaurant", "size": [11,8,9], "elevation": 2, "screen": true, "signs": [{"text": "별빛 루프탑 영화관", "bg": "#1f2937", "fg": "#fbcfe8"}], "position": [-4,27], "interior": ["cinemaLobby", "restaurant"]},
     {"model": null, "rotationDeg": 0, "id": "b_sunset", "style": "rooftopRestaurant", "size": [10,9,9], "elevation": 2, "signs": [{"text": "노을 루프탑", "bg": "#3b2a20", "fg": "#fde68a"}], "position": [8,27], "interior": ["restaurant", "restaurant"]},
     {"model": null, "rotationDeg": 0, "id": "b_wine", "style": "glassCafe", "size": [12,7,8], "palette": "dark", "elevation": 4, "signs": [{"text": "달빛 와인바", "bg": "#312e81", "fg": "#e0e7ff"}], "position": [8,6], "interior": ["wine", "wine"]}
