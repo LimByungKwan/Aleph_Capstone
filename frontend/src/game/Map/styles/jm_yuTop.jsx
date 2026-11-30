@@ -9,6 +9,7 @@ import { NearOnly } from './jm_yutoya.jsx'
 import { findPlayer } from '../../Player/findPlayer.js'
 import { useGameStore } from '../../../store/gameStore.js'
 import { currentUser, useUiStore } from '../../../components/movieZone/uiStore.js'
+import { layout } from '../../data/mapData.js'
 
 // ── (11/27 지민 결정: 3층 나안) 온천장 3층 — 긴 복도 · 문 다섯 개 · 모자이크 방 · 주인의 집무실 ──
 // 자리 값은 생성 스크립트 YU_TOP (여관 가운데 기준 로컬, y = 3층 바닥). 벽·가구 충돌도 생성 스크립트가 만듦
@@ -327,12 +328,19 @@ const readLedger = () => {
 export function JmYuTop({ item }) {
   return (
     <NearOnly radius={80}>{/* (11/27 최적화) 안 움직이는 벽·가구는 재질별로 합쳐 그림 — 움직이거나 재질이 바뀌는 것은 userData.noMerge */}
-      <TopFloor T={item.top} id={item.id} />
+      <TopFloor T={item.top} id={item.id} lift={guestShaftLocal(item)} />
     </NearOnly>
   )
 }
 
-function TopFloor({ T, id }) {
+// 손님용 엘리베이터 승강로 자리 (여관 가운데 기준 로컬 x·z, 반폭 S) — 승강로 그림은 jm_yutoya.jsx YuGuestShaft
+function guestShaftLocal(item) {
+  const e = layout.props.find((p) => p.style === 'jmElevator' && p.elevator?.kind === 'guest')
+  if (!e || !item.position) return null
+  return { x: e.position[0] - item.position[0], z: e.position[1] - item.position[1], S: e.elevator.shaft ?? 1.6 }
+}
+
+function TopFloor({ T, id, lift }) {
   const y = T.y
   const h = T.h
   const { scene } = useThree()
@@ -447,8 +455,13 @@ function TopFloor({ T, id }) {
     }
 
     // 1 문: 3m 안이면 열림 (끼익 한 번)
+    // (11/30 지민: 영화에서 주인의 방으로 갈 때 앞의 문들이 저절로 차례로 열리는 장면) 복도 방 문(room1~4)은 바로 앞 칸에 들어서면
+    //   미리 열려 다음 문이 보이고, 집무실 큰 문은 마지막 보라 방에 들어서면 열림 → 문을 지날 때마다 다음 문이 앞에서 열려 집무실까지 이어짐
+    const inBand = m.on && m.z > B && m.z < iz
     T.doors.forEach((d, i) => {
-      const near = m.on && Math.hypot(m.x - d.p[0], m.z - d.p[1]) < 3.2
+      let near = m.on && Math.hypot(m.x - d.p[0], m.z - d.p[1]) < 3.2
+      if (!near && inBand && /^room/.test(d.id)) near = m.x > d.p[0] - 5 && m.x < d.p[0] + 1
+      if (!near && inBand && d.id === 'office') near = m.x > T.rooms[T.rooms.length - 1][0]
       if (near && !doorWas.current[i]) playCreak(0.5)
       doorWas.current[i] = near
       doorAmt.current[i] = THREE.MathUtils.damp(doorAmt.current[i], near ? 1 : 0, near ? 3.2 : 1.6, dt)
@@ -591,6 +604,14 @@ function TopFloor({ T, id }) {
     )
   }
 
+  // (11/30 지민: 문을 다 지나도 다음 방이 안 나옴 · 엘리베이터 문이 이상함) 벽지·벽 색 판을 줄 하나 통째로 그려서
+  //   벽에 비워 둔 문 자리(보라 방 → 집무실 문, 엘리베이터 앞 작은 홀 입구)까지 덮었음 → 그 줄에 실제로 있는 벽 토막에만 그림
+  const segsX = (z, a0, a1) => T.walls
+    .filter(([x0, z0, x1, z1]) => Math.abs(z0 - z) < 0.05 && Math.abs(z1 - z) < 0.05)
+    .map(([x0, , x1]) => [Math.max(a0, Math.min(x0, x1)), Math.min(a1, Math.max(x0, x1))])
+    .filter(([a, b]) => b - a > 0.05)
+  const planesX = (z, a0, a1, rot, map, rep) => segsX(z, a0, a1).map(([a, b]) => <group key={`${z}_${a}`}>{wallPlane((a + b) / 2, z + (rot ? -0.14 : 0.14), b - a, rot, map, rep)}</group>)
+
   // 바닥·벽·벽지는 한 번만 만듦 (상태가 바뀔 때마다 무늬 텍스처를 다시 복제하지 않게)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const statics = useMemo(() => (
@@ -628,12 +649,12 @@ function TopFloor({ T, id }) {
       {wallPlane((ox0 + ox1) / 2, oz0 + 0.06, ox1 - ox0, 0, tex.office)}
       {wallPlane(ox1 - 0.06, (oz0 + oz1) / 2, oz1 - oz0, -Math.PI / 2, tex.office)}
       {wallPlane(ox0 + 0.14, (oz0 + oz1) / 2, oz1 - oz0, Math.PI / 2, tex.office)}
-      {wallPlane((ox0 + ox1) / 2, oz1 - 0.14, ox1 - ox0, Math.PI, tex.office)}
+      {planesX(oz1, ox0, ox1, Math.PI, tex.office)}
       {/* 모자이크 방: 크림·금 무늬 벽 */}
       {wallPlane((mx0 + mx1) / 2, mz0 + 0.06, mx1 - mx0, 0, tex.mosaicWall)}
       {wallPlane(mx0 + 0.06, (mz0 + mz1) / 2, mz1 - mz0, Math.PI / 2, tex.mosaicWall)}
       {wallPlane(mx1 - 0.14, (mz0 + mz1) / 2, mz1 - mz0, -Math.PI / 2, tex.mosaicWall)}
-      {wallPlane((mx0 + mx1) / 2, mz1 - 0.14, mx1 - mx0, Math.PI, tex.mosaicWall)}
+      {planesX(mz1, mx0, mx1, Math.PI, tex.mosaicWall)}
       {/* 긴 복도: 짙은 무늬 벽지 + 아래 나무 판 */}
       {(() => {
         const H = T.hall
@@ -641,12 +662,25 @@ function TopFloor({ T, id }) {
         const len = H.x1 - H.x0
         return (
           <>
-            {wallPlane(cx, H.z0 + 0.14, len, 0, tex.hall, 1.2)}
+            {planesX(H.z0, H.x0, H.x1, 0, tex.hall, 1.2)}
+            {/* (11/30) 엘리베이터 승강로의 복도 쪽 면: 붉은 판 + 금 띠만 덩그러니 보였음 → 복도와 같은 벽지·나무 판 (승강로 벽 바깥 면 = z + S + 0.1) */}
+            {lift && Math.abs(lift.z + lift.S + 0.1 - H.z0) < 0.6 && (() => {
+              const a = Math.max(H.x0, lift.x - lift.S - 0.1)
+              const b = lift.x + lift.S + 0.1
+              const z = lift.z + lift.S + 0.12
+              return (
+                <>
+                  {wallPlane((a + b) / 2, z, b - a, 0, tex.hall, 1.2)}
+                  <Box p={[(a + b) / 2, y + 0.55, z + 0.02]} s={[b - a, 1.1, 0.06]} c="#2a1a12" />
+                  <Box p={[(a + b) / 2, y + 1.12, z + 0.02]} s={[b - a, 0.06, 0.08]} c="#c9a24a" />
+                </>
+              )
+            })()}
             {wallPlane(cx, H.z1 - 0.06, len, Math.PI, tex.hall, 1.2)}
-            {[H.z0 + 0.15, H.z1 - 0.08].map((z) => (
-              <group key={z}>
-                <Box p={[cx, y + 0.55, z]} s={[len, 1.1, 0.06]} c="#2a1a12" />
-                <Box p={[cx, y + 1.12, z]} s={[len, 0.06, 0.08]} c="#c9a24a" />
+            {[...segsX(H.z0, H.x0, H.x1).map(([a, b]) => [a, b, H.z0 + 0.15]), [H.x0, H.x1, H.z1 - 0.08]].map(([a, b, z]) => (
+              <group key={`${z}_${a}`}>
+                <Box p={[(a + b) / 2, y + 0.55, z]} s={[b - a, 1.1, 0.06]} c="#2a1a12" />
+                <Box p={[(a + b) / 2, y + 1.12, z]} s={[b - a, 0.06, 0.08]} c="#c9a24a" />
               </group>
             ))}
           </>
@@ -655,13 +689,13 @@ function TopFloor({ T, id }) {
       {/* 방 네 칸: 방마다 벽 색 + 금 테 판 */}
       {T.rooms.slice(1).map(([a, b, col]) => (
         <group key={col}>
-          {[[(a + b) / 2, B + 0.14, b - a, 0], [(a + b) / 2, iz - 0.06, b - a, Math.PI]].map(([x, z, len, r], j) => (
+          {[...segsX(B, a + 0.1, b - 0.1).map(([s0, s1]) => [(s0 + s1) / 2, B + 0.14, s1 - s0 + 0.2, 0]), [(a + b) / 2, iz - 0.06, b - a, Math.PI]].map(([x, z, len, r], j) => (
             <group key={j} position={[x, y, z]} rotation={[0, r, 0]}>
               <Box p={[0, h / 2, 0]} s={[len - 0.2, h, 0.02]} c={ROOM_COLOR[col]} />
               <Box p={[0, 0.6, 0.02]} s={[len - 0.2, 1.2, 0.03]} c="#2a1a12" />
               <Box p={[0, 1.22, 0.04]} s={[len - 0.2, 0.08, 0.04]} c="#c9a24a" />
-              <Box p={[0, 2.6, 0.03]} s={[Math.min(2.4, len - 1.2), 2.0, 0.02]} c="#efe0bf" />
-              <Box p={[0, 2.6, 0.04]} s={[Math.min(2.6, len - 1.0), 2.2, 0.01]} c="#c9a24a" />
+              {len >= 3.4 && <Box p={[0, 2.6, 0.03]} s={[Math.min(2.4, len - 1.2), 2.0, 0.02]} c="#efe0bf" />}
+              {len >= 3.4 && <Box p={[0, 2.6, 0.04]} s={[Math.min(2.6, len - 1.0), 2.2, 0.01]} c="#c9a24a" />}
             </group>
           ))}
         </group>
