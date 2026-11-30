@@ -8,7 +8,7 @@
 //   - [잠깐만요! 열림](hold): 대기 중이면 3초 더, 문이 닫히는 중이면 다시 열고 대기로 되돌림
 //   - 호출(call): 다른 층에서 부르면 그 층으로 (운행 중이면 도착 후 이어서)
 //
-// 들어오는 요청: { t: 'lift.board' | 'lift.off' | 'lift.go' | 'lift.hold' | 'lift.call', towerId, to? }
+// 들어오는 요청: { t: 'lift.board' | 'lift.off' | 'lift.go' | 'lift.hold' | 'lift.call', towerId, to?, at? } (at: 화면이 알고 있는 층)
 // 내보내는 알림(emit): { t:'lift.trip', towerId, from, to, elapsed }
 //                     { t:'lift.boarding', towerId, to, remaining(ms) | null(취소), riders }
 // snapshot(): 지금 상태 → { t:'lift.state', towerId, at, trip, boarding } (늦게 들어온 사람용)
@@ -30,11 +30,13 @@ export function createLiftCore({ emit, now = () => Date.now(), timing = {}, maxT
   const T = { ...LIFT_TIMING, ...timing }
   const towers = new Map() // towerId → { at, trip, boarding, pending, timer }
 
-  const get = (towerId) => {
+  // at: 요청한 화면이 알고 있는 층. 처음 만드는 엘리베이터(서버가 다시 켜진 뒤 등)면 그 층에서 시작
+  //   (예전엔 무조건 1층 → 전망층에 서 있는 화면에서 1층 호출을 눌러도 서버는 "이미 1층"이라 아무 일도 안 일어났음)
+  const get = (towerId, at) => {
     if (typeof towerId !== 'string' || !TOWER_RE.test(towerId)) return null
     let lift = towers.get(towerId)
     if (!lift && towers.size < maxTowers) {
-      lift = { at: 0, trip: null, boarding: null, pending: null, timer: null }
+      lift = { at: at === 1 ? 1 : 0, trip: null, boarding: null, pending: null, timer: null }
       towers.set(towerId, lift)
     }
     return lift ?? null
@@ -78,11 +80,21 @@ export function createLiftCore({ emit, now = () => Date.now(), timing = {}, maxT
     lift.boarding = { to, startedAt: t, deadline: t, riders }
     board(towerId, lift, riders)
   }
+  function stateMsg(towerId, lift) {
+    const b = boardingMsg(towerId, lift)
+    return {
+      t: 'lift.state',
+      towerId,
+      at: lift.at,
+      trip: lift.trip ? { from: lift.trip.from, to: lift.trip.to, elapsed: now() - lift.trip.startedAt } : null,
+      boarding: lift.boarding ? { to: b.to, remaining: b.remaining, riders: b.riders } : null,
+    }
+  }
   const closing = (lift) => lift.trip && now() - lift.trip.startedAt < T.closingMs
 
   return {
     handle(riderId, msg) {
-      const lift = get(msg?.towerId)
+      const lift = get(msg?.towerId, msg?.at)
       if (!lift) return
       const { towerId } = msg
       switch (msg.t) {
@@ -125,6 +137,7 @@ export function createLiftCore({ emit, now = () => Date.now(), timing = {}, maxT
             return
           }
           if (lift.at !== to) startTrip(towerId, lift, to)
+          else emit(stateMsg(towerId, lift)) // 이미 그 층인데 부름 = 화면이 다른 층으로 알고 있음 → 지금 상태로 맞춰 줌
           return
         }
         default:
@@ -143,16 +156,7 @@ export function createLiftCore({ emit, now = () => Date.now(), timing = {}, maxT
       }
     },
     snapshot() {
-      return [...towers].map(([towerId, lift]) => {
-        const b = boardingMsg(towerId, lift)
-        return {
-          t: 'lift.state',
-          towerId,
-          at: lift.at,
-          trip: lift.trip ? { from: lift.trip.from, to: lift.trip.to, elapsed: now() - lift.trip.startedAt } : null,
-          boarding: lift.boarding ? { to: b.to, remaining: b.remaining, riders: b.riders } : null,
-        }
-      })
+      return [...towers].map(([towerId, lift]) => stateMsg(towerId, lift))
     },
     close() {
       for (const lift of towers.values()) clearTimeout(lift.timer)
