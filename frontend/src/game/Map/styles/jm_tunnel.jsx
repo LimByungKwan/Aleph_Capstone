@@ -132,6 +132,7 @@ const LEAF_C = ['#8a5a2a', '#a8642c', '#7a3a22', '#9c7a3a'].map((c) => mat(c, { 
 const HALL_SPRING = 3.7 // 아치가 시작하는 높이 (기둥 꼭대기)
 const HALL_RISE = 1.6 // 기둥 사이 아치가 솟는 높이
 const HALL_CEIL_Y = 6.0
+const BENCH_OFF = 0.7 // 기둥 가운데 → 의자 뒤 끝 (등받이가 기둥·받침 고리에 박히지 않는 거리)
 
 // 납작한 반원 아치 갈비: a → b (수평 두 점), 높이 HALL_SPRING에서 시작해 rise만큼 솟음
 function Rib({ a, b, rise = HALL_RISE, t = 0.11 }) {
@@ -349,21 +350,24 @@ function JmWaitingHall({ hall, pass, passH }) {
           <group position={[s * 5.3, 0.08, zb - 0.03]} rotation={[0, Math.PI, 0]}>
             <DoorArch />
           </group>
-          <group position={[s * (x1 - 0.03), 0.08, zf + 1.2]} rotation={[0, -s * (Math.PI / 2), 0]}>
+          {/* (11/30) zf + 1.2 → 1.0: 문 가장자리가 옆벽 반기둥 받침에 닿아 겹쳐 보이던 것 */}
+          <group position={[s * (x1 - 0.03), 0.08, zf + 1.0]} rotation={[0, -s * (Math.PI / 2), 0]}>
             <DoorArch />
           </group>
         </group>
       ))}
-      {/* 기둥마다 튤립 등 + 등지고 붙은 휘어진 의자 한 쌍 */}
+      {/* 기둥마다 튤립 등 + 등지고 붙은 휘어진 의자 한 쌍
+          (11/30 지민 요청: 기둥·의자가 겹침) 의자를 기둥에서 0.36 → BENCH_OFF(0.7)로: 예전엔 휘어진 등받이(뒤로 0.33)가 기둥(반지름 0.32) 속을 지나고
+          앉는 판·다리가 받침 고리(반지름 0.46)에 박혀 있었음. 이제 등받이 맨 위가 기둥 겉면에 닿을 듯 기대는 모양 (판정: gen-jm-kyoto.mjs jm_hall_col) */}
       {COLS_X.map((x) =>
         COLS_Z.map((z) => (
           <group key={`f${x}${z}`}>
             <Sconce x={x} z={z} dir={[Math.sign(x), 0]} />
             <Sconce x={x} z={z} dir={[-Math.sign(x), 0]} y={3.05} />
-            <group position={[x, 0, z + 0.36]}>
+            <group position={[x, 0, z + BENCH_OFF]}>
               <CurvedBench />
             </group>
-            <group position={[x, 0, z - 0.36]} rotation={[0, Math.PI, 0]}>
+            <group position={[x, 0, z - BENCH_OFF]} rotation={[0, Math.PI, 0]}>
               <CurvedBench />
             </group>
           </group>
@@ -1244,7 +1248,6 @@ function stoneGeo(k) {
 const BARK = mat('#4a3a2c', { roughness: 1, flat: true })
 const BARK_D = mat('#3a2d22', { roughness: 1, flat: true })
 const LEAVES = ['#3f6b2e', '#4f7d34', '#5d8a3a', '#355f29'].map((c) => mat(c, { roughness: 0.95, flat: true }))
-const FERN = mat('#4f7f33', { roughness: 1, flat: true, double: true })
 const SUN_SPOT = new THREE.MeshBasicMaterial({ color: '#fff0b0', map: softTexture('light'), transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending })
 const LEAF_BLOB = new THREE.IcosahedronGeometry(1, 1)
 
@@ -1324,17 +1327,10 @@ export function JmForestPath({ item }) {
       {parts.blobs.map(([x, y, z, sx, sy, sz, c], i) => (
         <mesh key={`b${i}`} geometry={LEAF_BLOB} material={LEAVES[c]} position={[x, y, z]} scale={[sx, sy, sz]} />
       ))}
-      {/* 덤불·고사리 */}
+      {/* 덤불 (11/30 지민 요청: 납작한 고사리 모양은 땅에 꽂힌 이상한 풀처럼 보여서 그리지 않음.
+          자리 계산(rnd 순서)은 그대로 둬서 다른 덤불·돌·햇빛 배치는 안 바뀜) */}
       {parts.bushes.map(([x, z, s, c, fern], i) =>
-        fern ? (
-          <group key={`f${i}`} position={[x, 0, z]}>
-            {[0, 1, 2, 3, 4].map((k) => (
-              <mesh key={k} position={[0, s * 0.35, 0]} rotation={[0.9, (k * Math.PI * 2) / 5, 0]} scale={[s * 0.25, s * 0.9, 0.02]} material={FERN}>
-                <coneGeometry args={[1, 1, 4]} />
-              </mesh>
-            ))}
-          </group>
-        ) : (
+        fern ? null : (
           <mesh key={`u${i}`} geometry={LEAF_BLOB} material={LEAVES[c]} position={[x, s * 0.35, z]} scale={[s, s * 0.6, s]} />
         ),
       )}
@@ -1389,16 +1385,9 @@ export function JmForest({ item }) {
       {parts.blobs.map(([x, y, z, sx, sy, sz, c], i) => (
         <mesh key={`b${i}`} geometry={LEAF_BLOB} material={LEAVES[c]} position={[x, y, z]} scale={[sx, sy, sz]} />
       ))}
+      {/* 고사리 모양은 그리지 않음 (11/30, 위 입구 숲길과 같은 이유) */}
       {parts.bush.map(([x, z, sz, c, fern], i) =>
-        fern ? (
-          <group key={`f${i}`} position={[x, 0, z]}>
-            {[0, 1, 2, 3, 4].map((k) => (
-              <mesh key={k} position={[0, sz * 0.35, 0]} rotation={[0.9, (k * Math.PI * 2) / 5, 0]} scale={[sz * 0.25, sz * 0.9, 0.02]} material={FERN}>
-                <coneGeometry args={[1, 1, 4]} />
-              </mesh>
-            ))}
-          </group>
-        ) : (
+        fern ? null : (
           <mesh key={`u${i}`} geometry={LEAF_BLOB} material={LEAVES[c]} position={[x, sz * 0.35, z]} scale={[sz, sz * 0.6, sz]} />
         ),
       )}

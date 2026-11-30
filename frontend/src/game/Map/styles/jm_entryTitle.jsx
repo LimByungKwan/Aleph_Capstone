@@ -2,20 +2,23 @@ import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import { JmIntroCutscene } from './jm_introCutscene.jsx'
 import { findPlayer } from '../../Player/findPlayer.js'
 
 // 애니 구역 입장 안내 (11/26 지민 결정: 「터널을 나서는 순간 세로쓰기 제목」) — 담당: 지민
 // 터널 안을 걷는 동안 화면 가장자리가 점점 어두워지고, 풀밭 쪽 출구를 나서는 순간 확 밝아지며
-// 화면 왼쪽(조작 안내 아래)에 세로 글씨 「터널 너머엔 / 등불의 마을」이 한 글자씩 써지고 아래에 마을 이름 (11/26 지민 요청: 한글, 다른 문구, 왼쪽 자리). 바람 소리(Web Audio 합성, 파일 없음).
-// 버튼 없음, 걷는 걸 막지 않음. 5.5초 뒤 사라지고, 다시 지나가도 60초 안에는 또 뜨지 않음.
+// 화면 왼쪽(조작 안내 아래)에 세로 글씨 「네 이름을 / 기억해 둬」가 한 글자씩 써지고, 그 왼쪽 옆 칸에 검댕이 도장이 "쿵" 찍힌 뒤 「애니메이션 구역」
+// (11/26 지민 요청: 한글, 왼쪽 자리 / 11/30 지민 결정: 원작 상징 '이름' 오마주 문구 + 검댕이 도장, 쪽빛 인주. 대사를 그대로 옮기지 않음)
+// 바람 소리 + 도장 찍히는 쿵 소리 (Web Audio 합성, 파일 없음).
+// 버튼 없음, 걷는 걸 막지 않음. 6초 뒤 사라지고, 다시 지나가도 60초 안에는 또 뜨지 않음.
 // 소품 자리 = 터널 뒤(풀밭 쪽) 출구 한가운데. 로컬 +z = 터널 쪽(남), 0보다 작아지면 터널을 나선 것
 // item.tunnel = 터널 길이(m), item.halfWidth = 터널 반폭
-const SHOW_MS = 5500
+const SHOW_MS = 6000
 const COOLDOWN_MS = 60000
 // 세로쓰기는 오른쪽 줄부터 읽음: 첫 줄 = 오른쪽, 둘째 줄 = 왼쪽 (' ' = 반 칸 띄움)
 const TITLE_LINES = [
-  ['터', '널', ' ', '너', '머', '엔'],
-  ['등', '불', '의', ' ', '마', '을'],
+  ['네', ' ', '이', '름', '을'],
+  ['기', '억', '해', ' ', '둬'],
 ]
 
 export function JmEntryTitle({ item }) {
@@ -77,7 +80,7 @@ export function JmEntryTitle({ item }) {
         if (now - lastShown.current > COOLDOWN_MS) {
           lastShown.current = now
           setShownAt(now)
-          playWind()
+          playEntrySound()
         }
       }
       wasInside.current = inTunnel
@@ -91,7 +94,12 @@ export function JmEntryTitle({ item }) {
     return () => clearTimeout(id)
   }, [shownAt])
 
-  return <group ref={anchor} />
+  return (
+    <>
+      <group ref={anchor} />
+      <JmIntroCutscene anchor={anchor} len={len} hw={hw} />
+    </>
+  )
 }
 
 function Overlay({ inside, shownAt }) {
@@ -103,16 +111,23 @@ function Overlay({ inside, shownAt }) {
         {shownAt ? (
           <div key={shownAt}>
             <div className="jm-et__flash" />
-            <div className="jm-et__title" role="status" aria-live="polite" aria-label="터널 너머엔 등불의 마을, 유아카리 마을에 오신 걸 환영해요">
+            <div className="jm-et__title" role="status" aria-live="polite" aria-label="네 이름을 기억해 둬. 애니메이션 구역">
               <div className="jm-et__main">
                 <Line chars={TITLE_LINES[0]} start={0} />
               </div>
+              <div className="jm-et__main">
+                <Line chars={TITLE_LINES[1]} start={TITLE_LINES[0].length} />
+              </div>
+              {/* 도장·구역 이름은 둘째 줄 밑이 아니라 왼쪽 옆 칸에 (11/30: 밑에 쌓으면 세로가 길어져 왼쪽 아래 계정 칸과 겹침) */}
               <div className="jm-et__col">
-                <div className="jm-et__main">
-                  <Line chars={TITLE_LINES[1]} start={TITLE_LINES[0].length} />
+                <div className="jm-et__seal">
+                  <SootSeal />
+                  <i className="jm-et__ink" style={{ '--x': '-14px', '--y': '-10px', left: -4, top: 2 }} />
+                  <i className="jm-et__ink" style={{ '--x': '16px', '--y': '-8px', right: -4, top: 6 }} />
+                  <i className="jm-et__ink" style={{ '--x': '-12px', '--y': '13px', left: -3, bottom: 4 }} />
+                  <i className="jm-et__ink" style={{ '--x': '14px', '--y': '14px', right: -3, bottom: 0 }} />
                 </div>
-                <div className="jm-et__sub">유아카리 마을</div>
-                <div className="jm-et__seal">등</div>
+                <div className="jm-et__sub">애니메이션 구역</div>
               </div>
             </div>
           </div>
@@ -135,8 +150,44 @@ function Line({ chars, start }) {
   )
 }
 
-// 바람 소리: 흰 소음을 대역 통과 필터로 걸러 3초 동안 밀려왔다 빠지게 (오디오 파일·외부 요청 없음)
-function playWind() {
+// 검댕이 도장 그림 (직접 그림): 네모 테두리 안에 털 뭉치 + 큰 두 눈, 두 팔로 작은 등불을 듦 (참고 도장은 별사탕 → 우리 마을 등불로 바꿈)
+const SEAL_INK = '#1f4fa8' // 쪽빛(울트라마린) 인주
+const SOOT_SPIKES = (() => {
+  let d = ''
+  const f = (n) => n.toFixed(1)
+  for (let i = 0; i < 30; i++) {
+    const a = (i / 30) * Math.PI * 2
+    const r1 = 11
+    const r2 = i % 2 ? 16 : 18.5
+    d += `M${f(30 + Math.cos(a) * r1)} ${f(24 + Math.sin(a) * r1)}L${f(30 + Math.cos(a) * r2)} ${f(24 + Math.sin(a) * r2)}`
+  }
+  return d
+})()
+function SootSeal() {
+  const c = SEAL_INK
+  return (
+    <svg viewBox="0 0 60 60" width="100%" height="100%" aria-hidden="true">
+      <rect x="2" y="2" width="56" height="56" rx="3" fill="none" stroke={c} strokeWidth="3" />
+      <path d={SOOT_SPIKES} stroke={c} strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="30" cy="24" r="12" fill={c} />
+      <circle cx="25.5" cy="22.5" r="4.6" fill="#fff8e6" />
+      <circle cx="34.5" cy="22.5" r="4.6" fill="#fff8e6" />
+      <circle cx="26.3" cy="23.2" r="2.1" fill={c} />
+      <circle cx="33.7" cy="23.2" r="2.1" fill={c} />
+      {/* 두 팔 → 등불 */}
+      <path d="M21 32 Q22 42 26.5 44 M39 32 Q38 42 33.5 44" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M27.5 40.5 h5" stroke={c} strokeWidth="2" strokeLinecap="round" />
+      <rect x="25.5" y="41.5" width="9" height="10.5" rx="3.5" fill="#fff8e6" stroke={c} strokeWidth="1.8" />
+      <path d="M26.5 46.7 h7" stroke={c} strokeWidth="1.2" />
+      <path d="M28 52.5 h4" stroke={c} strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+// 바람 소리 + 도장 쿵 소리 (오디오 파일·외부 요청 없음)
+// 바람: 흰 소음을 대역 통과 필터로 걸러 3초 동안 밀려왔다 빠지게. 쿵: 3.1초(도장 애니메이션이 닿는 때)에 낮은 사인파가 뚝 떨어지며 + 짧은 탁 소리
+const THUMP_AT = 3.1
+function playEntrySound() {
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext
     if (!Ctx) return
@@ -155,12 +206,38 @@ function playWind() {
     bp.frequency.linearRampToValueAtTime(420, ctx.currentTime + dur)
     const gain = ctx.createGain()
     gain.gain.setValueAtTime(0, ctx.currentTime)
-    gain.gain.linearRampToValueAtTime(0.16, ctx.currentTime + 0.9)
+    gain.gain.linearRampToValueAtTime(0.26, ctx.currentTime + 0.9)
     gain.gain.linearRampToValueAtTime(0, ctx.currentTime + dur)
     src.connect(bp).connect(gain).connect(ctx.destination)
     src.start()
     src.stop(ctx.currentTime + dur)
-    setTimeout(() => ctx.close(), (dur + 0.3) * 1000)
+    // 쿵: 140Hz → 45Hz로 0.18초 만에 떨어지는 사인파
+    const t0 = ctx.currentTime + THUMP_AT
+    const osc = ctx.createOscillator()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(140, t0)
+    osc.frequency.exponentialRampToValueAtTime(45, t0 + 0.18)
+    const og = ctx.createGain()
+    og.gain.setValueAtTime(0.0001, t0)
+    og.gain.exponentialRampToValueAtTime(0.5, t0 + 0.01)
+    og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3)
+    osc.connect(og).connect(ctx.destination)
+    osc.start(t0)
+    osc.stop(t0 + 0.32)
+    // 종이에 닿는 탁 소리 (같은 소음 버퍼를 낮은 통과로 아주 짧게)
+    const tap = ctx.createBufferSource()
+    tap.buffer = buf
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = 900
+    const tg = ctx.createGain()
+    tg.gain.setValueAtTime(0.0001, t0)
+    tg.gain.exponentialRampToValueAtTime(0.35, t0 + 0.005)
+    tg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09)
+    tap.connect(lp).connect(tg).connect(ctx.destination)
+    tap.start(t0)
+    tap.stop(t0 + 0.1)
+    setTimeout(() => ctx.close(), (THUMP_AT + 0.8) * 1000)
   } catch {
     // 소리를 못 내는 환경이면 조용히 넘어감
   }
@@ -172,27 +249,34 @@ const CSS = `
   background: radial-gradient(ellipse at center, rgba(0,0,0,0) 38%, rgba(5,4,3,0.82) 100%); }
 .jm-et__dark.is-on { opacity: 1; }
 .jm-et__flash { position: absolute; inset: 0; background: #fff8e6; opacity: 0; animation: jm-et-flash 1.6s ease-out; }
-.jm-et__title { position: absolute; left: 4%; top: 30%; display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 6px;
-  animation: jm-et-out 0.9s ease-in 4.6s forwards; }
+.jm-et__title { position: absolute; left: 4%; top: max(210px, 26%); display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 6px;
+  z-index: 1; animation: jm-et-out 0.9s ease-in 5s forwards; }
+/* 11/30 지민: 물·지도판 같은 복잡한 배경 위에서 글씨가 묻힘 → 글씨 뒤에 가장자리가 흐린 크림색 종이 판 */
+.jm-et__title::before { content: ''; position: absolute; inset: -14px -16px; z-index: -1; border-radius: 12px;
+  background: rgba(255,248,230,0.8); box-shadow: 0 0 22px 12px rgba(255,248,230,0.6);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); opacity: 0; animation: jm-et-fade 0.5s ease 0.2s forwards; }
 .jm-et__main { writing-mode: vertical-rl; font-family: 'Noto Serif KR', 'Nanum Myeongjo', 'Batang', 'AppleMyungjo', serif; font-weight: 700;
-  font-size: clamp(28px, 4.2vw, 52px); line-height: 1.05; color: #1f1a14; letter-spacing: 0.08em;
+  font-size: clamp(24px, min(4.2vw, 5.4vh), 48px); line-height: 1.05; color: #1f1a14; letter-spacing: 0.08em;
   text-shadow: 0 0 18px rgba(255,248,230,0.9), 0 0 4px rgba(255,248,230,0.9); }
 .jm-et__main span { display: inline-block; opacity: 0; clip-path: inset(0 0 100% 0); filter: blur(2px);
   animation: jm-et-brush 0.55s cubic-bezier(.3,.7,.4,1) forwards; }
 .jm-et__main .jm-et__gap { display: inline-block; height: 0.45em; animation: none; opacity: 0; }
-.jm-et__col { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-top: 0.9em; }
-.jm-et__sub { writing-mode: vertical-rl; font-family: 'Noto Serif KR', serif; font-size: 15px; letter-spacing: 0.35em; color: #3a2f24;
-  text-shadow: 0 0 10px rgba(255,248,230,0.95); opacity: 0; animation: jm-et-fade 0.8s ease 2.6s forwards; }
-.jm-et__seal { width: 30px; height: 30px; display: grid; place-items: center; border: 2px solid #b8352a; color: #b8352a; border-radius: 4px;
-  font-family: 'Noto Serif KR', 'Batang', serif; font-size: 18px; background: rgba(255,248,230,0.7); opacity: 0; transform: scale(1.4);
-  animation: jm-et-seal 0.35s ease-out 3s forwards; }
+.jm-et__col { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-top: 2.4em; margin-left: 4px; }
+.jm-et__sub { writing-mode: vertical-rl; font-family: 'Noto Serif KR', serif; font-size: 16px; font-weight: 700; letter-spacing: 0.3em; color: #2a2018;
+  text-shadow: 0 0 10px rgba(255,248,230,0.95); opacity: 0; animation: jm-et-fade 0.8s ease 3.3s forwards; }
+.jm-et__seal { position: relative; width: clamp(44px, 6vh, 58px); aspect-ratio: 1; background: rgba(255,248,230,0.72); border-radius: 4px;
+  opacity: 0; animation: jm-et-seal 0.32s cubic-bezier(.5,0,.75,0) 2.8s forwards, jm-et-shake 0.25s linear 3.1s; }
+.jm-et__ink { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #1f4fa8; opacity: 0;
+  animation: jm-et-ink 0.5s ease-out 3.1s forwards; }
 @keyframes jm-et-flash { 0% { opacity: 0.75 } 100% { opacity: 0 } }
 @keyframes jm-et-brush { 0% { opacity: 1; clip-path: inset(0 0 100% 0); filter: blur(2px) } 100% { opacity: 1; clip-path: inset(0 0 0 0); filter: blur(0) } }
 @keyframes jm-et-fade { to { opacity: 1 } }
-@keyframes jm-et-seal { to { opacity: 1; transform: scale(1) } }
+@keyframes jm-et-seal { 0% { opacity: 0; transform: scale(2.6) rotate(-14deg) } 85% { opacity: 1; transform: scale(0.92) rotate(-6deg) } 100% { opacity: 1; transform: scale(1) rotate(-6deg) } }
+@keyframes jm-et-shake { 25% { translate: 2px 1px } 50% { translate: -2px -1px } 75% { translate: 1px -1px } }
+@keyframes jm-et-ink { 0% { opacity: 0.9; transform: translate(0, 0) } 100% { opacity: 0; transform: translate(var(--x), var(--y)) } }
 @keyframes jm-et-out { to { opacity: 0; transform: translateY(-8px) } }
 @media (prefers-reduced-motion: reduce) {
-  .jm-et__main span, .jm-et__sub, .jm-et__seal { animation-duration: 0.01s; animation-delay: 0s !important; }
+  .jm-et__main span, .jm-et__sub, .jm-et__seal, .jm-et__ink, .jm-et__title::before { animation-duration: 0.01s; animation-delay: 0s !important; }
   .jm-et__flash { display: none; }
 }
 `

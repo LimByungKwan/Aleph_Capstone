@@ -9,3 +9,8 @@ node_modules/
 
 # Local asset-build tools and intermediate renders
 .tmp/
+
+# 녹화 스크립트 (scripts/record): 로그인 상태·녹화 영상은 올리지 않기
+scripts/record/auth/
+scripts/record/videos/
+scripts/record/out/

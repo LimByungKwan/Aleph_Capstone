@@ -8,6 +8,7 @@ import { JmGrandBridge } from './jm_kyoto.jsx'
 import { WadeSplash } from './jm_water.jsx'
 import { rebuild as rebuildMerged } from './jm_perf.jsx'
 import { HERBS, useYuHerb } from './jm_yuBath.jsx'
+import { JmYuSoak } from './jm_yuSoak.jsx'
 
 // 애니메이션 구역(JM) 큰 여관 「湯灯屋」 (11/25 다시 지음) — 담당: 지민
 // 참고: 지민이 보낸 사진들
@@ -704,6 +705,7 @@ function YuFacadeExtras({ W, D, Y, sign }) {
 function YuExterior({ W, D, Y, sign }) {
   const { lv, wt, base, door, doorH } = Y
   const R = lv[5]
+  const sill = Y.doma ? 0.08 : base // 문지방 높이: 흙바닥(마당 높이, 돌판 윗면 0.08)이 있으면 바닥에
   const roof = useMemo(() => hipRoofGeometry(W + 2.6, D + 2.6, 4.2, 0.6), [W, D])
   const towerRoof = useMemo(() => hipRoofGeometry(15.5, 12, 3.4, 0.5), [])
   const crownRoof = useMemo(() => hipRoofGeometry(5.6, 5, 2.2, 0.35), [])
@@ -818,11 +820,13 @@ function YuExterior({ W, D, Y, sign }) {
               <planeGeometry args={[1.1, doorH * 0.9]} />
               <primitive object={texMat(tiled(lattice, 1, 3), SHOJI_GLOW)} attach="material" />
             </mesh>
-            <Box p={[sd * (door / 2 + 0.06), base + doorH / 2, 0.08]} s={[0.14, doorH, 0.16]} c="#2a1a12" />
+            <Box p={[sd * (door / 2 + 0.06), (sill + base + doorH) / 2, 0.08]} s={[0.14, base + doorH - sill, 0.16]} c="#2a1a12" />
           </group>
         ))}
         <Box p={[0, base + doorH + 0.05, 0.08]} s={[door + 0.4, 0.16, 0.18]} c="#2a1a12" />
-        <Box p={[0, base + 0.04, 0.1]} s={[door + 0.3, 0.08, 0.3]} c="#3a2a1c" />
+        {/* (11/30 지민: 입구가 이상함) 흙바닥을 마당 높이로 내린 뒤(11/27)에도 문지방·문틀이 옛 기단 높이(0.6m)에 남아
+            문 가운데 무릎 높이에 판이 떠 있었음 → 흙바닥이 있으면 문지방은 바닥에 낮게, 문틀 기둥은 바닥까지 */}
+        <Box p={[0, sill + 0.03, 0.1]} s={[door + 0.3, 0.06, 0.3]} c="#3a2a1c" />
         <NorenSplit w={door - 0.1} h={1.2} y={base + doorH - 0.05} z={0.14} />
       </group>
       {/* 큰 지붕 */}
@@ -1087,8 +1091,9 @@ function YuEntryHall({ ix, iz, base, H, door, doorH, doma }) {
       <Box p={[dc, base - 0.05, mid]} s={[dw + 0.06, 0.12, 0.14]} c="#2a1a12" />
       <Box p={[dc, (base * 0.5 + base) / 2, mid + 0.02]} s={[dw, base * 0.5, 0.05]} c="#3a2214" />
       {/* 아래 단 위 큰 디딤돌 (영화처럼 넓적한 돌) */}
-      <mesh position={[dc - 0.15, base * 0.5 + 0.03, (mid + D.step) / 2]} scale={[0.95, 0.07, 0.3]} geometry={GEO.sphere}>
-        <meshStandardMaterial color="#c4bcaa" roughness={0.55} />
+      {/* (11/30) 매끈한 흰 공(지름 1.9m)이 베개처럼 보였음 → 각진 넓적 돌, 돌계단과 비슷한 회갈색 */}
+      <mesh position={[dc - 0.1, base * 0.5 + 0.02, (mid + D.step) / 2]} rotation={[0, 0.12, 0]} scale={[0.62, 0.07, 0.24]} geometry={GEO.rock}>
+        <meshStandardMaterial color="#8d877b" roughness={0.9} flatShading />
       </mesh>
       {/* 짙은 나무 기둥 + 머리 높이 보 + 아래 굽 */}
       {posts.map((x) => (
@@ -1410,6 +1415,8 @@ function YuHallBaths({ HB, base }) {
   const ph = HB.part?.h ?? 2.4
   return (
     <group position={[0, base, 0]}>
+      {/* (11/30 지민 요청) 탕 안에서 E → 온천 즐기기 (jm_yuSoak.jsx) */}
+      <JmYuSoak HB={HB} />
       {/* (11/26 지민 요청: 사진처럼 칸막이, 신들 기준이라 사람보다 높게) 연두빛 판 + 나무 기둥·갓 */}
       {(HB.part?.segs ?? []).map(([x0, z0, x1, z1], i) => {
         const len = Math.hypot(x1 - x0, z1 - z0)

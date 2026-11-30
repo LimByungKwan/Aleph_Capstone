@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { CuboidCollider, RigidBody } from '@react-three/rapier'
 import { Box, GEO, Instances, mat } from './kit.jsx'
 import { SeaTramCar, TRAM } from './jm_seaTram.jsx'
 import { JmSeaStation, STATION, TICKET_SPOT } from './jm_seaStation.jsx'
-import { WadeSplash } from './jm_water.jsx'
 import { withMerge } from './jm_perf.jsx'
 import { HjSteamTrain } from './hj/HjTrainCars.jsx'
 import { layout } from '../../data/mapData.js'
@@ -432,83 +431,8 @@ function WalkPocketWalls() {
     </RigidBody>
   )
 }
-// 물튐 구간 (월드): 물 밑 걷는 바닥 jm_sea_walk_w의 맵 안쪽 끝(옛 부두 자리 x -69)부터 승강장 동쪽 계단(x -150)까지, 선로 양옆 폭 9m
-// ── 선착장 → 湯灯駅 정강이 깊이 물 (11/27) ──
-//   땅(높이 0) 위 바다 물이 0.05라 물이 신발 바닥에도 안 닿아 "판 위를 걷는" 느낌이었고, 옛 얕은 물 띠(0.12)와 높이도 달랐음
-//   → 선로를 따라 한 줄로 물 높이 WADE_Y의 얕은 물: 색은 그 자리 바다(jm_ocean) 정점 색, 가장자리는 투명하게 녹여 바다와 이어짐,
-//     물결·움직임 없음. 자갈 둑은 물에 잠기고 레일 윗면(0.3)만 물 위로 살짝 (참고: 물에 잠긴 선로를 걷는 장면)
-const WADE_Y = 0.28
-const WADE = { x0: -150.5, x1: -31, z: -215, half: 4.6, fadeSide: 2.6, fadeEnd: 3, alpha: 0.62 } // 월드 좌표
-const WALK_SPLASH = { x: (WADE.x0 + WADE.x1) / 2, z: WADE.z, w: WADE.x1 - WADE.x0, len: WADE.half * 2 - 1, y: WADE_Y + 0.01 }
-const WADE_M = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.35, metalness: 0.05, depthWrite: false })
-function WadeWater({ offset }) {
-  const scene = useThree((st) => st.scene)
-  const [geo, setGeo] = useState(null)
-  useEffect(() => {
-    let alive = true
-    let tries = 0
-    // 바다 판이 먼저 그려져야 색을 읽을 수 있어서, 생길 때까지 잠깐씩 기다림
-    const build = () => {
-      if (!alive) return
-      const ocean = scene.getObjectByName('jm-ocean')
-      if (!ocean && tries++ < 40) return void setTimeout(build, 250)
-      // 띠 둘레(+3m) 안의 바다 정점만 골라 두고, 띠 정점마다 가장 가까운 바다 정점 색을 씀
-      const near = []
-      if (ocean) {
-        ocean.updateWorldMatrix(true, false)
-        const pa = ocean.geometry.attributes.position
-        const ca = ocean.geometry.attributes.color
-        const v = new THREE.Vector3()
-        for (let i = 0; i < pa.count; i++) {
-          v.fromBufferAttribute(pa, i).applyMatrix4(ocean.matrixWorld)
-          if (v.x > WADE.x0 - 6 && v.x < WADE.x1 + 6 && Math.abs(v.z - WADE.z) < WADE.half + 6) near.push([v.x, v.z, ca.getX(i), ca.getY(i), ca.getZ(i)])
-        }
-      }
-      const NX = Math.ceil((WADE.x1 - WADE.x0) / 1)
-      const NZ = 12
-      const pos = []
-      const col = []
-      const idx = []
-      for (let j = 0; j <= NZ; j++)
-        for (let i = 0; i <= NX; i++) {
-          const x = WADE.x0 + ((WADE.x1 - WADE.x0) * i) / NX
-          const dz = -WADE.half + (2 * WADE.half * j) / NZ
-          let best = null
-          let bd = Infinity
-          for (const n of near) {
-            const d = (n[0] - x) ** 2 + (n[1] - WADE.z - dz) ** 2
-            if (d < bd) {
-              bd = d
-              best = n
-            }
-          }
-          const [r, g, b] = best ? [best[2], best[3], best[4]] : [0.16, 0.34, 0.45]
-          const side = Math.min(1, (WADE.half - Math.abs(dz)) / WADE.fadeSide)
-          const end = Math.min(1, (x - WADE.x0) / WADE.fadeEnd, (WADE.x1 - x) / WADE.fadeEnd)
-          const a = Math.max(0, Math.min(side, end))
-          pos.push(x - offset[0], WADE_Y, WADE.z + dz - offset[1])
-          col.push(r, g, b, WADE.alpha * a * a * (3 - 2 * a))
-          if (i < NX && j < NZ) {
-            const k = j * (NX + 1) + i
-            idx.push(k, k + NX + 1, k + 1, k + 1, k + NX + 1, k + NX + 2)
-          }
-        }
-      const g = new THREE.BufferGeometry()
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4))
-      g.setIndex(idx)
-      g.computeVertexNormals()
-      setGeo(g)
-    }
-    build()
-    return () => {
-      alive = false
-    }
-  }, [scene, offset])
-  useEffect(() => () => geo?.dispose(), [geo])
-  if (!geo) return null
-  return <mesh geometry={geo} material={WADE_M} renderOrder={2} userData={{ noMerge: true }} />
-}
+// (11/30) 선착장 → 湯灯駅 정강이 깊이 물(WadeWater 0.28)과 그 띠만의 물튐(WadeSplash)은 뺌
+//   → 바다 전체가 물가에서 3m 들어가면 발목 깊이(0.22)가 되고, 어디서든 물에 들어가면 물방울이 튐 (jm_water.jsx JmOcean·JmSeaSplash)
 function StationCollider() {
   const p = seaTramDock.station
   if (!p) return null
@@ -939,7 +863,11 @@ function SeaTrainRun({ item, path, runs }) {
     out.dx = mid.dx
     out.dz = mid.dz
     runs[0] = out
-  })
+    // 우선순위 -1 (11/30): 전차·기차를 먼저 움직임. 이 자리를 읽는 코드 — 앉은 캐릭터를 좌석에 붙이는 palaceSeating(Player),
+    //   바다 구간 차 밖 카메라(jm_seaRide), 같이 탄 사람(RemotePlayer) — 보다 늦게 돌면 한 프레임 전 자리를 따라가서
+    //   달리는 동안 캐릭터·카메라가 매 프레임 조금씩 뒤처졌다 따라붙어 기차가 뚝뚝 끊겨 보였음 (레일바이크 #143과 같은 원인)
+    //   음수 우선순위는 화면 자동 그리기를 끄지 않음 (R3F: 양수일 때만 끔)
+  }, -1)
   return (
     <>
       {[0, 1].map((c) => (
@@ -966,7 +894,6 @@ export function JmSeaLine({ item }) {
   const runs = useMemo(() => [null], [])
   if (import.meta.env.DEV) window.__jmSeaLine = { path, runs }
   const st = useMemo(() => path.at(path.sStation, {}), [path])
-  const offsetMemo = useMemo(() => item.position ?? [0, 0], [item.position])
   return (
     <group>
       <SeaTrack path={path} />
@@ -976,11 +903,6 @@ export function JmSeaLine({ item }) {
         <JmSeaStation />
       </group>
       <SeaTrainRun item={item} path={path} runs={runs} />
-      {/* 선착장 → 湯灯駅 계단: 정강이 깊이 물 + 걸으면 물방울·물결 고리 (둑도 물에 잠겨서 한 높이로 충분) */}
-      <WadeWater offset={offsetMemo} />
-      <group position={[WALK_SPLASH.x - offsetMemo[0], 0, WALK_SPLASH.z - offsetMemo[1]]}>
-        <WadeSplash w={WALK_SPLASH.w} len={WALK_SPLASH.len} y={WALK_SPLASH.y} />
-      </group>
       <SeaRideView runs={runs} />
     </group>
   )

@@ -879,12 +879,7 @@ export function JmBoilerRoom({ item }) {
             <planeGeometry args={[1.8, 2.8]} />
             <meshStandardMaterial map={flagTexture()} side={THREE.DoubleSide} />
           </mesh>
-          {range(4).map((i) => (
-            <mesh key={i} position={[0.3 * i, B.chimney[2] + 1 + i * 1.3, 0.2 * i]} scale={[0.9 + i * 0.5, 0.6 + i * 0.3, 0.9 + i * 0.5]}>
-              <sphereGeometry args={[1, 10, 8]} />
-              <meshStandardMaterial color="#d9d4ce" transparent opacity={0.35 - i * 0.06} />
-            </mesh>
-          ))}
+          <ChimneySmoke top={B.chimney[2] + 0.4} />
         </group>
       )}
     </group>
@@ -2192,6 +2187,40 @@ export function JmBasementDoor({ item }) {
   )
 }
 
+// ── 굴뚝 연기 (11/30) ──
+// 연기 덩이 SMOKE_PUFFS개가 시간차로 굴뚝 입구에서 나와 → 올라가며 커지고, 바람 쪽(+x)으로 휘고, 천천히 돌며 옅어져 사라짐 → 다시 입구에서
+// 하늘 구름과 같은 각진(로우폴리) 덩이. 덩이마다 크기·흔들림을 조금씩 달리해 공 기둥처럼 보이지 않게
+// 덩이마다 투명도가 달라 재질을 따로 씀. 움직이므로 합치기(jm_perf)에서 빼야 함(noMerge)
+const SMOKE_PUFFS = 8
+const SMOKE_LIFE = 8 // 초: 한 덩이가 나와서 사라질 때까지
+const SMOKE_GEO = new THREE.IcosahedronGeometry(1, 1)
+const SMOKE_SEED = range(SMOKE_PUFFS).map((i) => ({ s: 0.75 + srand(i + 0.1) * 0.6, jx: srand(i + 0.2) - 0.5, jz: srand(i + 0.3) - 0.5, spin: (srand(i + 0.4) - 0.5) * 0.8 }))
+function ChimneySmoke({ top }) {
+  const refs = useRef([])
+  const mats = useMemo(
+    () => range(SMOKE_PUFFS).map(() => new THREE.MeshStandardMaterial({ color: '#e6e2dc', transparent: true, opacity: 0, depthWrite: false, roughness: 1, flatShading: true })),
+    [],
+  )
+  useEffect(() => () => mats.forEach((m) => m.dispose()), [mats])
+  useFrame(({ clock }) => {
+    const time = clock.elapsedTime
+    refs.current.forEach((m, i) => {
+      if (!m) return
+      const sd = SMOKE_SEED[i]
+      const t = (time / SMOKE_LIFE + i / SMOKE_PUFFS) % 1 // 0 = 막 나옴, 1 = 사라짐
+      const wob = Math.sin(time * 0.8 + i * 2.3) * 0.5 * t
+      m.position.set(t * t * 6 + sd.jx * 1.6 * t + wob, top + 0.3 + t * 10, sd.jz * 1.6 * t + Math.cos(time * 0.6 + i * 1.7) * 0.4 * t)
+      const k = (0.55 + t * 2.6) * sd.s
+      m.scale.set(k, k * 0.85, k)
+      m.rotation.set(time * sd.spin * 0.5 + i, time * sd.spin + i * 1.3, 0)
+      mats[i].opacity = 0.6 * Math.min(1, t / 0.1) * (1 - t) ** 1.3
+    })
+  })
+  return range(SMOKE_PUFFS).map((i) => (
+    <mesh key={i} ref={(el) => (refs.current[i] = el)} geometry={SMOKE_GEO} material={mats[i]} position={[0, top, 0]} renderOrder={2} userData={{ noMerge: true }} />
+  ))
+}
+
 // ── 깃발 단 굴뚝 ──
 export function JmChimney({ item }) {
   const [, h] = item.size
@@ -2207,12 +2236,8 @@ export function JmChimney({ item }) {
         <planeGeometry args={[1.8, 2.8]} />
         <meshStandardMaterial map={flagTexture()} side={THREE.DoubleSide} />
       </mesh>
-      {range(4).map((i) => (
-        <mesh key={i} position={[0.3 * i, h + 1 + i * 1.3, 0.2 * i]} scale={[0.9 + i * 0.5, 0.6 + i * 0.3, 0.9 + i * 0.5]}>
-          <sphereGeometry args={[1, 10, 8]} />
-          <meshStandardMaterial color="#d9d4ce" transparent opacity={0.35 - i * 0.06} />
-        </mesh>
-      ))}
+      {/* (11/30 지민 요청) 굴뚝 연기가 피어오르게 — 멈춰 있던 공 4개 → 계속 올라가며 커지고 옅어지는 연기 */}
+      <ChimneySmoke top={h + 0.4} />
     </group>
   )
 }

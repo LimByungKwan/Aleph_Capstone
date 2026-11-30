@@ -287,6 +287,9 @@ const rnd = (n) => {
   return x - Math.floor(x)
 }
 
+// 골목 아치(gen-jm-kyoto.mjs ARCHES ①, 맵 [-63.4, -90])가 이 장면 로컬 좌표로 x ≈ -2, z ≈ +14 (앞 가장자리)
+const ENTRY_X = -2
+
 function TotoroRainStop({ w, d }) {
   const forest = useMemo(() => {
     const out = []
@@ -302,7 +305,11 @@ function TotoroRainStop({ w, d }) {
           [half[0] - u * 2 * half[0], half[1]],
           [-half[0], half[1] - u * 2 * half[1]],
         ][side]
-        out.push({ x: p[0] + (rnd(i + inset) - 0.5) * 1.5, z: p[1] + (rnd(i * 3 + inset) - 0.5) * 1.5, h: 5 + rnd(i * 7) * 4, r: 1.4 + rnd(i * 11) * 1.2 })
+        const x = p[0] + (rnd(i + inset) - 0.5) * 1.5
+        const z = p[1] + (rnd(i * 3 + inset) - 0.5) * 1.5
+        // (11/30) 골목 아치(입구) 앞은 비움 — 둘레 숲이 고르게 깔려서 아치 바로 앞에 나무가 서 입구를 막았음
+        if (z > d / 2 - 6 && Math.abs(x - ENTRY_X) < 4) continue
+        out.push({ x, z, h: 5 + rnd(i * 7) * 4, r: 1.4 + rnd(i * 11) * 1.2 })
       }
     }
     ring(36, 1.2)
@@ -311,9 +318,10 @@ function TotoroRainStop({ w, d }) {
   }, [w, d])
   return (
     <group>
-      {/* 바닥: 어두운 풀밭 + 흙길(동서) + 논 4칸 */}
+      {/* 바닥: 어두운 풀밭 + 흙길(동서) + 입구에서 내려오는 흙길 + 논 4칸 */}
       <ScenePad w={w} d={d} color={DARK_GRASS.color ? '#' + DARK_GRASS.color.getHexString() : undefined} />
       <Box p={[0, 0.02, 1.5]} s={[w - 2, 0.04, 4]} m={ROAD} />
+      <Box p={[ENTRY_X + 0.3, 0.021, (3.5 + d / 2) / 2]} s={[2.2, 0.04, d / 2 - 3.5]} m={ROAD} />
       {[[-8, -6], [8, -6], [-8, 9], [8, 9]].map(([x, z], i) => (
         <group key={i} position={[x, 0, z]}>
           <Box p={[0, 0.03, 0]} s={[10, 0.06, 6]} m={PADDY_WATER} />

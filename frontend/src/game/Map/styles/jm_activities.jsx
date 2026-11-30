@@ -392,7 +392,7 @@ const gaugeFill = { position: 'absolute', left: 0, top: 0, bottom: 0, background
 //
 // 정류장 반경 RAIN_R 안에 들어가면 비가 서서히 내리고 빗소리가 남 → E로 우산 펴기/접기
 // 우산 쓰고 비 속에서 RAIN_WAIT초 기다리면 체험 완료. 우산 아래로는 비가 안 떨어짐.
-// ⚠ 실제 작품의 캐릭터·버스 모양은 넣지 않음 (팀 규칙 7번). 비·우산·정류장 분위기만.
+// (11/30) 팀 규칙 7번(실제 작품 캐릭터 안 넣기)의 예외: 팀과 상의해서 이 장면만 고양이 버스를 넣음 → jm_catBus.jsx
 //
 // 가볍게 만든 방법:
 // - 빗줄기 500개를 InstancedMesh 하나로 그림 (그리기 호출 1번), 조명은 새로 안 넣음 (SG 점광원 고정 규칙)
@@ -412,6 +412,83 @@ const CANOPY_R = 0.8
 const CANOPY_Y = 1.15 // 캐릭터 중심(약 1m) 위로 우산 높이
 
 const wrap = (v, size) => ((((v + size / 2) % size) + size) % size) - size / 2
+// ── 오른손으로 우산 들기 (11/30) ──────────────────────
+// 예전: 우산을 캐릭터 옆 허공에 띄워서 손과 따로 놀았음(처음엔 대가 머리를 뚫음). 이제 오른팔을 굽혀 가슴 앞에서 쥐고, 손 자리에 손잡이를 붙임
+// 팔 자세는 공용 wavePose.js(손 흔들기)와 같은 '뼈를 월드 방향으로 겨누기' 방식. 공용 Player 파일은 안 고침
+// 언제: three.js 그리기 순서 = 행렬 갱신 → scene.onBeforeRender → 스키닝. 여기서 뼈를 바꾸면 걷기 애니메이션 뒤에 덧씌워짐
+const UMB_GRIP_Y = 0.88 // 우산 그룹 원점(꼭지 쪽)에서 손잡이까지
+const UMB_BACK_TILT = 0.2 // 손이 가슴 앞이라, 대를 몸 쪽으로 살짝 기울여 우산 천이 머리 위에 오게
+const UMB_IN_TILT = 0.25 // 오른손에서 몸 가운데 쪽으로 기울임
+const UP = new THREE.Vector3(0, 1, 0)
+const PALM = new THREE.Vector3(0, 0, 1) // RightHand 뼈에서 손바닥이 향하는 축 (wavePose.js와 같음)
+const GRIP_ALONG = 0.07 // 손목에서 손바닥 가운데까지
+const GRIP_OUT = 0.035 // 손바닥 면에서 대 중심까지 (대 반지름 0.012 + 손 두께 여유)
+
+function createUmbrellaHold(model) {
+  const shoulder = model.getObjectByName('RightShoulder')
+  const arm = model.getObjectByName('RightArm')
+  const forearm = model.getObjectByName('RightForeArm')
+  const hand = model.getObjectByName('RightHand')
+  if (!arm || !forearm || !hand) return null
+  const from = new THREE.Vector3()
+  const to = new THREE.Vector3()
+  const axis = new THREE.Vector3()
+  const target = new THREE.Vector3()
+  const dir = new THREE.Vector3()
+  const turn = new THREE.Quaternion()
+  const wq = new THREE.Quaternion()
+  const pq = new THREE.Quaternion()
+  const palm = new THREE.Vector3()
+  const cross = new THREE.Vector3()
+  const applyWorldTurn = (bone) => {
+    bone.getWorldQuaternion(wq)
+    bone.parent.getWorldQuaternion(pq)
+    bone.quaternion.copy(pq.invert().multiply(turn.multiply(wq)))
+    bone.updateMatrixWorld(true)
+  }
+  const aim = (bone, child, d, k) => {
+    bone.getWorldPosition(from)
+    child.getWorldPosition(to)
+    axis.subVectors(to, from).normalize()
+    target.copy(axis).lerp(d, k).normalize()
+    turn.setFromUnitVectors(axis, target)
+    applyWorldTurn(bone)
+  }
+  // k = 0~1 (우산 펼 때 팔이 서서히 올라옴). out.grip = 손 자리, out.face = 보는 방향, out.side = 오른쪽
+  return (k, out) => {
+    model.getWorldDirection(out.face).setY(0).normalize()
+    if (shoulder) {
+      shoulder.getWorldPosition(from)
+      arm.getWorldPosition(to)
+      out.side.subVectors(to, from).setY(0).normalize()
+    } else out.side.crossVectors(out.face, UP).normalize()
+    // 위팔: 아래로 내리되 팔꿈치가 조금 앞·옆으로
+    dir.copy(UP).multiplyScalar(-0.85).addScaledVector(out.face, 0.45).addScaledVector(out.side, 0.2).normalize()
+    aim(arm, forearm, dir, k)
+    // 아래팔: 앞으로 들어 올려 손이 가슴 앞에 오게 (몸 가운데 쪽으로 조금)
+    dir.copy(UP).multiplyScalar(0.6).addScaledVector(out.face, 0.75).addScaledVector(out.side, -0.3).normalize()
+    aim(forearm, hand, dir, k)
+    // 손바닥을 대 쪽(몸 가운데 = -side)으로: 아래팔 축을 중심으로 비틂 (wavePose.js와 같은 계산)
+    // 캐릭터 모델에 손가락 뼈가 없어(RightHand 아래 자식 없음) 주먹을 쥘 수 없음 → 펼친 손바닥에 대를 붙여 '잡은' 모양으로
+    forearm.getWorldPosition(from)
+    hand.getWorldPosition(to)
+    axis.subVectors(to, from).normalize()
+    hand.getWorldQuaternion(wq)
+    palm.copy(PALM).applyQuaternion(wq)
+    palm.addScaledVector(axis, -palm.dot(axis)).normalize()
+    target.copy(out.side).negate()
+    target.addScaledVector(axis, -target.dot(axis)).normalize()
+    const angle = Math.atan2(axis.dot(cross.crossVectors(palm, target)), palm.dot(target))
+    turn.setFromAxisAngle(axis, angle * k)
+    applyWorldTurn(forearm)
+    // 손잡이 자리 = 손목(손 뼈 원점)에서 손가락 쪽으로 GRIP_ALONG, 손바닥 앞으로 GRIP_OUT → 대가 손을 뚫지 않고 손바닥에 닿음
+    // (11/30 지민: 예전엔 손목 한가운데를 대가 지나가서 손을 통과해 보였음)
+    hand.getWorldPosition(out.grip)
+    hand.getWorldQuaternion(wq)
+    palm.copy(PALM).applyQuaternion(wq)
+    out.grip.addScaledVector(axis, GRIP_ALONG).addScaledVector(palm, GRIP_OUT)
+  }
+}
 
 export function RainStop() {
   const scene = useThree((state) => state.scene)
@@ -424,7 +501,7 @@ export function RainStop() {
   const waited = useRef(0)
   const audio = useRef(null)
 
-  const tmp = useMemo(() => ({ stop: new THREE.Vector3(), me: new THREE.Vector3(), m: new THREE.Matrix4() }), [])
+  const tmp = useMemo(() => ({ stop: new THREE.Vector3(), me: new THREE.Vector3(), m: new THREE.Matrix4(), q: new THREE.Quaternion(), side: new THREE.Vector3() }), [])
   // 빗방울 위치 (월드 x, 높이 y, 월드 z). x·z는 캐릭터 주변으로 감싸서(wrap) 보여 줌
   const drops = useMemo(() => {
     const arr = new Float32Array(DROPS * 3)
@@ -451,6 +528,46 @@ export function RainStop() {
     // startAudio는 ref만 씀
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // 우산 들기: 그리기 직전에 오른팔을 굽히고 우산을 손에 붙임 (이 장면이 있는 동안만 끼워 넣고, 나가면 원래대로)
+  useEffect(() => {
+    const hold = { model: null, pose: null, k: 0, last: performance.now(), out: { grip: new THREE.Vector3(), face: new THREE.Vector3(), side: new THREE.Vector3() }, q: new THREE.Quaternion(), qIn: new THREE.Quaternion(), off: new THREE.Vector3() }
+    const prev = scene.onBeforeRender
+    scene.onBeforeRender = function (...args) {
+      prev?.apply(this, args)
+      const um = umbrellaRef.current
+      if (!um) return
+      const now = performance.now()
+      const dt = Math.min(0.1, (now - hold.last) / 1000)
+      hold.last = now
+      const r = useJmActivity.getState().rain
+      const p = player.current?.parent ? player.current : null
+      const want = r.umbrella && p ? 1 : 0
+      hold.k += (want - hold.k) * Math.min(1, dt * 9)
+      if (want === 0 && hold.k < 0.02) hold.k = 0
+      um.visible = want === 1
+      if (!p || hold.k === 0) return
+      const model = p.getObjectByName('player-character-model')
+      if (model !== hold.model) {
+        hold.model = model
+        hold.pose = model ? createUmbrellaHold(model) : null
+      }
+      if (!hold.pose) return
+      hold.pose(hold.k, hold.out)
+      if (!um.visible) return
+      // 손잡이를 손에: 대는 위로, 몸 쪽(뒤)으로 살짝 기울임
+      hold.q.setFromAxisAngle(hold.out.side, UMB_BACK_TILT)
+      hold.qIn.setFromAxisAngle(hold.out.face, UMB_IN_TILT) // 손이 오른쪽이라 꼭지를 몸 가운데 쪽으로 (11/30 화면 확인: 우산이 오른 어깨 쪽으로 치우쳤음)
+      hold.q.multiply(hold.qIn)
+      hold.off.set(0, UMB_GRIP_Y, 0).applyQuaternion(hold.q)
+      um.position.copy(hold.out.grip).add(hold.off)
+      um.quaternion.copy(hold.q)
+      um.updateMatrixWorld(true)
+    }
+    return () => {
+      scene.onBeforeRender = prev
+    }
+  }, [scene])
 
   // 화면을 떠나면 소리 정리
   useEffect(
@@ -550,12 +667,7 @@ export function RainStop() {
       }
     }
 
-    // 우산: 캐릭터 머리 위를 따라다님
-    const um = umbrellaRef.current
-    if (um) {
-      um.visible = r.umbrella && !!p
-      if (um.visible) um.position.set(tmp.me.x + 0.15, tmp.me.y + CANOPY_Y, tmp.me.z)
-    }
+    // 우산 자리·팔 자세는 그리기 직전(scene.onBeforeRender, 아래 useEffect)에 — 걷기 애니메이션이 팔을 덮어쓴 뒤라야 함
 
     // 우산 쓰고 비 속에서 기다린 시간 → 완료 (완료 기록은 한 번만)
     if (r.umbrella && inRain && !store.completed.jm_busstop) {
@@ -577,14 +689,19 @@ export function RainStop() {
             <boxGeometry args={[0.012, 0.42, 0.012]} />
             <meshBasicMaterial color="#d6e6f5" transparent opacity={0} depthWrite={false} />
           </instancedMesh>
-          <group ref={umbrellaRef} visible={false} rotation={[0, 0, -0.12]}>
+          <group ref={umbrellaRef} visible={false}>
             <mesh position={[0, 0.15, 0]}>
               <coneGeometry args={[CANOPY_R, 0.38, 10, 1, true]} />
               <meshStandardMaterial color="#2f4f7f" side={THREE.DoubleSide} />
             </mesh>
-            <mesh position={[0, -0.35, 0]}>
-              <cylinderGeometry args={[0.012, 0.012, 1.0, 6]} />
+            <mesh position={[0, -0.4, 0]}>
+              <cylinderGeometry args={[0.012, 0.012, 1.1, 6]} />
               <meshStandardMaterial color="#d1d5db" />
+            </mesh>
+            {/* 손잡이 (나무, 아래 끝) */}
+            <mesh position={[0, -0.88, 0]}>
+              <cylinderGeometry args={[0.025, 0.025, 0.16, 8]} />
+              <meshStandardMaterial color="#6b4a2e" />
             </mesh>
             <mesh position={[0, 0.37, 0]}>
               <sphereGeometry args={[0.03, 8, 6]} />
