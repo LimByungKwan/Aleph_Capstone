@@ -722,7 +722,7 @@ const DOCK_TR = { x0: -35.4, x1: -32.2, z0: -194.4, z1: ISLAND.z1 }
 const DOCK_DRY = [DOCK_TR.x0, r2(DOCK_TR.z0 + 28 - 0.2), DOCK_TR.x1, r2(DOCK_TR.z1 + 28 + 0.6)]
 const DOCK_DOOR = { x: r2((DOCK_TR.x0 + DOCK_TR.x1) / 2), w: 2.2, h: 2.7 } // 절벽 얼굴 문 (섬 앞면 장식 jm_yutoya_lower도 이 자리를 비움)
 const YU_Z0 = BASEMENT.z0 - 5 // = 여관 YU.z (보일러실 북쪽 벽이 로컬 z 5)
-const TUN = { x0: 15.6, x1: 17.2, z0: 1.4, z1: 3.0, xe: ISLAND.x1 } // 문 뒤 짧은 통로 [x0~x1, z0~5] + 동쪽 통로 [x1~xe, z0~z1]
+const TUN = { x0: 15.6, x1: 17.2, z0: 1.4, z1: 3.0, xe: ISLAND.x1, ceil: 3.3 } // 문 뒤 짧은 통로 [x0~x1, z0~5] + 동쪽 통로 [x1~xe, z0~z1]
 const CLIFF = { x: 37.0, w: 1.6, z0: -0.8, z1: -16.4, ledge: [36, -0.8, 38.6, 3.8], landing: [36, -18.4, 38.0, -16.4], gate: [-18.2, -16.6], floor: 0.45 }
 for (const [k, rect, rails] of [
   // 통로 자리만큼 북쪽 판을 셋으로 나눔 (통로 위 정원은 덮개 판 + 잔디로 막음 — 아래 9. 보일러실)
@@ -1430,9 +1430,21 @@ road('jm_dock', null, [-22, -171.5], [28, 0.12, 15], { color: '#6b4a30' })
   wall('jm_boiler_tunnel_floor_b', at(r2((TUN.x1 + TUN.xe) / 2), tz), [r2(TUN.xe - TUN.x1), CLIFF.floor, r2(TUN.z1 - TUN.z0)])
   // 여관 밖(정원 밑) 구간 덮개: 섬 판을 비운 자리 위를 막고 잔디를 깜. 여관 안 구간은 기단(jm_yutoya_base)이 덮음
   const bx = r2((YU.w + 1) / 2)
-  wall('jm_boiler_tunnel_roof', at(r2((bx + TUN.xe) / 2), tz), [r2(TUN.xe - bx), r2(TOP - 3.2), r2(TUN.z1 - TUN.z0)], { elevation: 3.2 })
+  wall('jm_boiler_tunnel_roof', at(r2((bx + TUN.xe) / 2), tz), [r2(TUN.xe - bx), r2(TOP - TUN.ceil - 0.2), r2(TUN.z1 - TUN.z0)], { elevation: r2(TUN.ceil + 0.2) })
   road('jm_boiler_tunnel_lawn', 'grass', at(r2((bx + TUN.xe) / 2), tz), [r2(TUN.xe - bx), 0.04, r2(TUN.z1 - TUN.z0 + 0.1)], { elevation: r2(TOP + 0.01) })
-  wall('jm_boiler_cliff_door_top', at(r2(TUN.xe - 0.15), tz), [0.3, 0.9, r2(TUN.z1 - TUN.z0)], { elevation: 2.3 })
+  wall('jm_boiler_cliff_door_top', at(r2(TUN.xe - 0.15), tz), [0.3, r2(TUN.ceil + 0.2 - 2.3), r2(TUN.z1 - TUN.z0)], { elevation: 2.3 })
+  // (11/30 지민 제보: 통로를 지나면 카메라가 이상함) 통로 벽·천장이 섬 판(카메라가 피하지 않음)뿐이라 카메라가 벽·천장 속으로 들어갔음
+  //   → 통로 천장(2.9 → 3.3m로 높임)·양옆 벽 바깥에 보이지 않는 카메라 막이(충돌 없음)를 둘러 카메라가 통로 안에 머물게
+  {
+    const cam = (id, lx, lz, sz, el) => prop(id, 'jmCollider', at(r2(lx), r2(lz)), sz.map(r2), { collider: false, camera: true, elevation: r2(el) })
+    const len = TUN.xe - TUN.x0
+    cam('jm_boiler_tunnel_cam_ceil', (TUN.x0 + TUN.xe) / 2, (TUN.z0 + TUN.z1) / 2, [len, 0.4, TUN.z1 - TUN.z0 + 0.6], TUN.ceil)
+    cam('jm_boiler_tunnel_cam_ceil_a', (TUN.x0 + TUN.x1) / 2, (TUN.z1 + 5) / 2, [TUN.x1 - TUN.x0 + 0.6, 0.4, 5 - TUN.z1], TUN.ceil)
+    cam('jm_boiler_tunnel_cam_n', (TUN.x0 + TUN.xe) / 2, TUN.z0 - 0.15, [len + 0.3, TUN.ceil, 0.3], 0)
+    cam('jm_boiler_tunnel_cam_s', (TUN.x1 + TUN.xe) / 2, TUN.z1 + 0.15, [TUN.xe - TUN.x1, TUN.ceil, 0.3], 0)
+    cam('jm_boiler_tunnel_cam_w', TUN.x0 - 0.15, (TUN.z0 + 5) / 2, [0.3, TUN.ceil, 5 - TUN.z0], 0)
+    cam('jm_boiler_tunnel_cam_e', TUN.x1 + 0.15, (TUN.z1 + 5) / 2, [0.3, TUN.ceil, 5 - TUN.z1], 0)
+  }
   // 물가 나무 턱 (마루 높이) + 바다 쪽 난간
   {
     const [lx0, lz0, lx1, lz1] = CLIFF.ledge
@@ -1465,7 +1477,7 @@ road('jm_dock', null, [-22, -171.5], [28, 0.12, 15], { color: '#6b4a30' })
     prop('jm_boiler_tunnel', 'jmBoilerTunnel', at(O.x, O.z), [26, TOP, 26], {
       collider: false,
       tunnel: {
-        a: [...q(TUN.x0, TUN.z0), ...q(TUN.x1, 5)], b: [...q(TUN.x1, TUN.z0), ...q(TUN.xe, TUN.z1)], floor: CLIFF.floor, ceil: 2.9, top: TOP,
+        a: [...q(TUN.x0, TUN.z0), ...q(TUN.x1, 5)], b: [...q(TUN.x1, TUN.z0), ...q(TUN.xe, TUN.z1)], floor: CLIFF.floor, ceil: TUN.ceil, top: TOP,
         ledge: [...q(CLIFF.ledge[0], CLIFF.ledge[1]), ...q(CLIFF.ledge[2], CLIFF.ledge[3])],
         stair: { x: r2(CLIFF.x - O.x), w: CLIFF.w, z0: r2(CLIFF.z0 - O.z), z1: r2(CLIFF.z1 - O.z) },
         landing: [...q(CLIFF.landing[0], CLIFF.landing[1]), ...q(CLIFF.landing[2], CLIFF.landing[3])],
