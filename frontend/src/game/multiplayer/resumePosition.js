@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Vector3 } from 'three'
 import { USE_SERVER, useSessionStore } from '../../api/session.js'
 import { usePalaceSeatStore } from '../../components/movieZone/palaceSeating.js'
+import { liftRideY } from '../Map/styles/bk_liftSync.js'
 
 // [지민] 재접속 위치 이어가기: 서버 모드에서 새로고침·재접속해도 광장이 아니라 마지막에 서 있던 자리에서 시작
 // - 이 브라우저(localStorage)에 계정별로 저장. 다른 기기에서 들어오면 광장에서 시작
@@ -73,9 +74,10 @@ export function useResumePosition(playerRef) {
       return
     }
 
-    const riding = player.body.isKinematic() || Boolean(usePalaceSeatStore.getState().seated)
+    const { x, y, z } = player.currPos
+    // 전망대 엘리베이터 운행 중(liftRideY)도 저장 안 함 → 다시 들어왔을 때 엘리베이터 없는 공중에서 시작하지 않게
+    const riding = player.body.isKinematic() || Boolean(usePalaceSeatStore.getState().seated) || liftRideY(x, y, z) != null
     if (player.isOnGround && !riding) {
-      const { x, y, z } = player.currPos
       lastGood.current = [x, y, z]
     }
 
