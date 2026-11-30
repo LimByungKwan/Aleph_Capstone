@@ -5,6 +5,7 @@ import { hipRoofGeometry } from './geometry.js'
 import { Ball, Box, Cyl, GEO, Instances, mat } from './kit.jsx'
 import { getJpSignTexture, GlowMaterial } from './jm_landmarks.jsx'
 import { RiverBanks, RiverWater, SeaWater, seaPlane, WadeSplash } from './jm_water.jsx'
+import { JmCliffStair } from './jm_dockStair.jsx'
 
 // 애니메이션 구역(JM) — 교토 온천 마을 「유아카리초(湯灯町)」 스타일. 담당: 지민
 // 분위기 참고: 교토 옛 거리(산넨자카·기온·후시미 이나리·기요미즈 무대) + 강을 끼고 여러 층 목조 여관이 늘어선 온천 거리.
@@ -1214,5 +1215,6 @@ export const JM_KYOTO_STYLES = {
   jmYatai: JmYatai,
   jmBridgeRail: JmBridgeRail,
   jmGrandBridge: JmGrandBridge,
+  jmCliffStair: JmCliffStair, // 선착장 가는 절벽 속 계단 (jm_dockStair.jsx, 11/30 3안)
   jmStoneMonument: JmStoneMonument,
 }
