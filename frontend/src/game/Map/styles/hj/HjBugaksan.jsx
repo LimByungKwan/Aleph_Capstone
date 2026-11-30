@@ -1,7 +1,9 @@
 import { useEffect, useMemo } from 'react'
+import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, CylinderCollider, RigidBody, TrimeshCollider } from '@react-three/rapier'
 import * as THREE from 'three'
 import { GEO, Instances, mat } from '../kit.jsx'
+import { live } from '../../../timeOfDay.js'
 import { getSignTexture } from '../textures.js'
 import { HanokHall, ashlarMat } from './HjHanok.jsx'
 import { StoneFloor } from './HjPalaceGround.jsx'
@@ -519,6 +521,79 @@ const LANTERN_GLOW = mat('#fff1cf', { emissive: '#ffd590', emissiveIntensity: 0.
 
 const DECK_WOOD = mat('#9a7650', { roughness: 0.9 })
 const SCOPE = new THREE.MeshStandardMaterial({ color: '#2f5f8f', roughness: 0.4, metalness: 0.4 })
+// ── [11/30] 등산로 밤 조명 ──
+// 밤에 오르기 어둡다는 의견 → 4m마다 양쪽을 번갈아 나무 등주(갓 + 따뜻한 등) · 그 아래 계단에 번지는 불빛 ·
+// 4칸마다 디딤판 앞 모서리 발밑등. 낮에는 은은하게, 밤(live.stars)이 되면 환하게 켜져요. 모두 인스턴스로 가볍게.
+const LAMP_GLASS = new THREE.MeshStandardMaterial({ color: '#fff3d6', emissive: '#ffc46b', emissiveIntensity: 0.3, roughness: 0.4 })
+const FOOT_GLOW = new THREE.MeshStandardMaterial({ color: '#ffe6b0', emissive: '#ffb84d', emissiveIntensity: 0.2, roughness: 0.6 })
+const POOL_MAT = new THREE.MeshBasicMaterial({ color: '#ffcf7a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 })
+const POOL_GEO = (() => {
+  // 가운데 밝고 바깥으로 흐려지는 둥근 불빛 (꼭짓점 색으로 흐리게)
+  const g = new THREE.CircleGeometry(1, 28)
+  const pos = g.attributes.position
+  const col = []
+  for (let i = 0; i < pos.count; i += 1) {
+    const k = 1 - Math.min(1, Math.hypot(pos.getX(i), pos.getY(i)))
+    col.push(k, k, k)
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+  g.rotateX(-Math.PI / 2)
+  return g
+})()
+POOL_MAT.vertexColors = true
+function TrailLights() {
+  const items = useMemo(() => {
+    const posts = []
+    const glass = []
+    const pools = []
+    const feet = []
+    const P = TRAIL.pts
+    const onDeck = (q) => Math.hypot(q.x - OBS.x, q.z - OBS.z) < OBS.r + 0.6
+    let side = 1
+    P.forEach((q, i) => {
+      if (onDeck(q)) return
+      const rx = Math.cos(q.yaw)
+      const rz = -Math.sin(q.yaw)
+      // 발밑등: 4칸마다, 디딤판 앞 모서리 양끝 가까이
+      if (i % 4 === 2) {
+        for (const sd of [-1, 1]) feet.push({ p: [q.x + rx * sd * 0.7, q.y + 0.03, q.z + rz * sd * 0.7], s: [0.16, 0.035, 0.07], r: [0, q.yaw, 0] })
+      }
+      if (i % 16 !== 8) return
+      side = -side
+      const x = q.x + rx * side * 1.3
+      const z = q.z + rz * side * 1.3
+      const foot = Math.min(q.ground ?? q.y, q.y) - 0.3
+      const top = q.y + 1.75
+      posts.push({ p: [x, (foot + top) / 2, z], s: [0.1, top - foot, 0.1], c: '#2f2620' }) // 기둥
+      posts.push({ p: [x - rx * side * 0.17, top - 0.05, z - rz * side * 0.17], s: [0.05, 0.05, 0.05], r: [0, q.yaw, 0], c: '#2f2620' })
+      posts.push({ p: [x - rx * side * 0.17, top + 0.02, z - rz * side * 0.17], s: [0.38, 0.05, 0.08], r: [0, q.yaw + Math.PI / 2, 0], c: '#2f2620' }) // 팔 (계단 쪽으로)
+      const lx = x - rx * side * 0.32
+      const lz = z - rz * side * 0.32
+      posts.push({ p: [lx, top - 0.06, lz], s: [0.3, 0.05, 0.3], r: [0, q.yaw, 0], c: '#3a2e26' }) // 갓
+      posts.push({ p: [lx, top - 0.02, lz], s: [0.18, 0.05, 0.18], r: [0, q.yaw, 0], c: '#3a2e26' })
+      glass.push({ p: [lx, top - 0.22, lz], s: [0.2, 0.26, 0.2], r: [0, q.yaw, 0] }) // 등
+      posts.push({ p: [lx, top - 0.37, lz], s: [0.24, 0.04, 0.24], r: [0, q.yaw, 0], c: '#3a2e26' }) // 등 받침
+      pools.push({ p: [q.x + rx * side * 0.45, q.y + 0.05, q.z + rz * side * 0.45], s: [2.0, 1, 2.0] }) // 계단에 번지는 불빛
+    })
+    return { posts, glass, pools, feet }
+  }, [])
+  useFrame(() => {
+    const n = THREE.MathUtils.clamp(live.stars * 1.6, 0, 1)
+    LAMP_GLASS.emissiveIntensity = 0.3 + n * 2.6
+    FOOT_GLOW.emissiveIntensity = 0.2 + n * 2.0
+    POOL_MAT.opacity = n * 0.55
+    POOL_MAT.visible = n > 0.02
+  })
+  return (
+    <group>
+      <Instances geometry={GEO.box} material={STONE_P} items={items.posts} />
+      <Instances geometry={GEO.box} material={LAMP_GLASS} items={items.glass} />
+      <Instances geometry={GEO.box} material={FOOT_GLOW} items={items.feet} />
+      <Instances geometry={POOL_GEO} material={POOL_MAT} items={items.pools} />
+    </group>
+  )
+}
+
 function TrailSign({ position, rotation = 0, text }) {
   return (
     <group position={position} rotation-y={rotation}>
@@ -955,6 +1030,7 @@ export function HjBugaksan() {
       {glows.map((l, i) => (
         <mesh key={i} geometry={GEO.box} material={LANTERN_GLOW} position={[l.p[0], l.p[1], l.p[2]]} scale={[0.3, 0.3, 0.58]} />
       ))}
+      <TrailLights />
       {/* 고갯길 돌길 */}
       <StoneFloor kind="paver" rects={passRects} y={0.07} />
       {/* 석축 (고갯길 양쪽 · 궁궐 쪽 산자락) */}
