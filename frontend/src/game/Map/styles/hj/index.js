@@ -1,4 +1,5 @@
 import ConfessionWall from './ConfessionWall.jsx'
+import { withFarCull } from './farCull.jsx'
 import SummerShelter from './SummerShelter.jsx'
 import HjBrickBuilding from './HjBuildings.jsx'
 import HjBlossomGate from './HjGate.jsx'
@@ -135,4 +136,19 @@ export const HJ_STYLES = {
   hjBicycle: HjBicycle,
   hjCar: HjCar,
   hjPetals: HjPetals, // 흩날리는 꽃잎
+}
+
+// [11/30 성능] 늘 그려지는 큰 덩어리는 카메라가 멀어지면 작은 부품을 생략해요 (farCull.jsx)
+//  [스타일, 이 거리(m, 부품 20m 칸 가장자리부터) 밖에서 1.5m 이하 부품 생략 · 2.2배 밖에서 4m 이하 생략, 움직이는지]
+for (const [style, near, moving] of [
+  ['hjGyeongbokPalace', 35],
+  ['hjThemePark', 35],
+  ['hjBugaksan', 35],
+  ['hjSeoulStation', 30],
+  ['hjGovernmentGeneral', 30],
+  ['hjPlatform', 30],
+  ['hjSteamTrain', 35, true],
+  ['hjTram', 30, true],
+]) {
+  if (HJ_STYLES[style]) HJ_STYLES[style] = withFarCull(HJ_STYLES[style], near, moving)
 }
