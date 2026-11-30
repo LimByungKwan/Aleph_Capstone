@@ -960,20 +960,40 @@ export function JmYuLowerFacade({ item }) {
   const winTex = windowStripTexture('lattice')
   const eave = useMemo(() => hipRoofGeometry(w + 0.8, 2.2, 0.55, 0.06), [w])
   const gap = item.gap ?? 0 // (11/27) 가운데 비울 폭: 다리가 닿는 자리에는 화분 줄을 두지 않음
+  // (11/30 지민 3안) item.door = { x, w, h }: 선착장 가는 절벽 속 계단 문 자리를 벽에서 비움 (문틀 그림은 jm_dockStair.jsx)
+  //   벽·물가 돌 띠·돌 무늬·아래 창 띠를 문 양옆으로 나누고, 문 자리에 걸리던 나무 덧방·흰 관은 문 옆으로 비킴
+  const door = item.door ?? null
+  const dx0 = door ? door.x - door.w / 2 : 0
+  const dx1 = door ? door.x + door.w / 2 : 0
+  const onDoor = (a, b) => Boolean(door) && b > dx0 - 0.2 && a < dx1 + 0.2
+  const besideDoor = (x, half) => (onDoor(x - half, x + half) ? dx1 + half + 0.5 : x)
+  // 문 양옆으로 나눈 가로 조각 [가운데 x, 폭] (문이 없으면 한 조각)
+  const spans = (x0, x1) => (door ? [[x0, dx0], [dx1, x1]] : [[x0, x1]]).filter(([a, b]) => b - a > 0.05).map(([a, b]) => [(a + b) / 2, b - a])
   const plants = useMemo(() => range(Math.round(w / 1.6)).map((i) => ({ p: [-w / 2 + 0.8 + i * 1.6, h + 0.35, 0.55], s: [0.5 + srand(i) * 0.3, 0.45, 0.4] })).filter((pl) => Math.abs(pl.p[0]) > gap / 2 + 0.3), [w, h, gap])
   return (
     <group>
-      <Box p={[0, h / 2, 0]} s={[w, h, 0.6]} c="#8a7f6e" />
-      <Box p={[0, 0.5, 0.05]} s={[w + 0.2, 1.0, 0.7]} c="#5f574b" />
-      {range(Math.round(w / 3)).map((i) => (
-        <Box key={`st${i}`} p={[-w / 2 + 1.5 + i * 3, h * (0.25 + (i % 3) * 0.2), 0.31]} s={[2.2 + (i % 2) * 0.6, 0.9, 0.04]} c={i % 2 ? '#7a705f' : '#968b78'} />
+      {spans(-w / 2, w / 2).map(([cx, sw]) => (
+        <Box key={`wl${cx}`} p={[cx, h / 2, 0]} s={[sw, h, 0.6]} c="#8a7f6e" />
       ))}
+      {door && <Box p={[door.x, (door.h + h) / 2, 0]} s={[door.w, h - door.h, 0.6]} c="#8a7f6e" />}
+      {spans(-w / 2 - 0.1, w / 2 + 0.1).map(([cx, sw]) => (
+        <Box key={`pl${cx}`} p={[cx, 0.5, 0.05]} s={[sw, 1.0, 0.7]} c="#5f574b" />
+      ))}
+      {range(Math.round(w / 3)).map((i) => {
+        const x = -w / 2 + 1.5 + i * 3
+        const sw = 2.2 + (i % 2) * 0.6
+        const y = h * (0.25 + (i % 3) * 0.2)
+        if (onDoor(x - sw / 2, x + sw / 2) && y - 0.45 < door.h) return null
+        return <Box key={`st${i}`} p={[x, y, 0.31]} s={[sw, 0.9, 0.04]} c={i % 2 ? '#7a705f' : '#968b78'} />
+      })}
       {[0.38, 0.78].map((t, i) => (
         <group key={t}>
-          <mesh position={[0, h * t, 0.31]}>
-            <planeGeometry args={[w - 1.5, h * 0.2]} />
-            <primitive object={texMat(winTex, { emissive: '#ffffff', emissiveIntensity: 0.55 })} attach="material" />
-          </mesh>
+          {(i === 0 && door ? spans(-(w - 1.5) / 2, (w - 1.5) / 2) : [[0, w - 1.5]]).map(([cx, sw]) => (
+            <mesh key={cx} position={[cx, h * t, 0.31]}>
+              <planeGeometry args={[sw, h * 0.2]} />
+              <primitive object={texMat(winTex, { emissive: '#ffffff', emissiveIntensity: 0.55 })} attach="material" />
+            </mesh>
+          ))}
           {i === 0 && (
             <mesh geometry={eave} position={[0, h * 0.58, 0.6]}>
               <meshStandardMaterial color="#3f7a5c" flatShading side={THREE.DoubleSide} />
@@ -986,7 +1006,7 @@ export function JmYuLowerFacade({ item }) {
       ))}
       {/* (지민이 보낸 영상 참고) 벽에 붙은 나무 덧방 2채: 격자창 + 어두운 기와 + 받침 기둥 */}
       {[[-w / 2 + 5, 3.2, 6], [w / 2 - 6, 1.2, 5]].map(([x, y, aw], i) => (
-        <group key={`an${i}`} position={[x, y, 0.3]}>
+        <group key={`an${i}`} position={[besideDoor(x, aw / 2), y, 0.3]}>
           <Box p={[0, 1.1, 0.7]} s={[aw, 2.2, 1.4]} c="#5a3d2a" />
           <mesh position={[0, 1.2, 1.41]}>
             <planeGeometry args={[aw - 0.6, 1.3]} />
@@ -1014,7 +1034,7 @@ export function JmYuLowerFacade({ item }) {
         </group>
       ))}
       {/* 벽을 타고 꺾이는 흰 관 */}
-      {[[-w / 2 + 2.2, 0, 4.4], [-2, 2.4, 7], [w / 2 - 8.5, 0.8, 5]].map(([x, z0, len], i) => (
+      {[[-w / 2 + 2.2, 0, 4.4], [-2, 2.4, 7], [w / 2 - 8.5, 0.8, 5]].map(([x0, z0, len], i) => ({ x: onDoor(x0 - 0.2, x0 + len + 0.2) ? dx1 + 0.6 : x0, z0, len, i })).map(({ x, z0, len, i }) => (
         <group key={`pp${i}`}>
           {/* (11/27) 관 위 끝을 벽 꼭대기(h) 바로 아래에서 끝냄 — 예전엔 마당 위로 0.6m 튀어나와 다리 끝에 짧은 기둥처럼 보였음 */}
           <Cyl p={[x, (z0 + h - 0.05) / 2, 0.5]} rad={0.13} h={h - 0.05 - z0} c="#d6d1c6" />
