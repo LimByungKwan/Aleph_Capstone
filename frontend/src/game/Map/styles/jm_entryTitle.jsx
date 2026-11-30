@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import { JmIntroCutscene } from './jm_introCutscene.jsx'
 import { findPlayer } from '../../Player/findPlayer.js'
 
 // 애니 구역 입장 안내 (11/26 지민 결정: 「터널을 나서는 순간 세로쓰기 제목」) — 담당: 지민
@@ -91,7 +92,12 @@ export function JmEntryTitle({ item }) {
     return () => clearTimeout(id)
   }, [shownAt])
 
-  return <group ref={anchor} />
+  return (
+    <>
+      <group ref={anchor} />
+      <JmIntroCutscene anchor={anchor} len={len} hw={hw} />
+    </>
+  )
 }
 
 function Overlay({ inside, shownAt }) {
