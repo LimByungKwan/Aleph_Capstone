@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { GUIDE_STOPS, GYEONGSEONG_STOPS } from './palaceGuide.js'
 import { DOCENT_SCRIPTS } from './docentScripts.js'
+import { DOCENT_SCRIPTS_I18N } from './docentScriptsI18n.js'
 
 // [3. 개발 > 프론트엔드] AI 해설사 등장 해설 (혜진 영화·드라마 구역)
 // 경복궁 건물 앞·경성거리 장소 앞(안내판 바로가기 자리)에 가까이 가면 해설사가 내 앞에 나타나
@@ -12,6 +13,30 @@ export const LEAVE_RADIUS = 14 // 해설사에게서 이만큼 멀어지면 사�
 const REPEAT_MS = 5 * 60 * 1000
 const FADE_MS = 700
 const MUTE_KEY = 'hj.docent.muted'
+const LANG_KEY = 'hj.docent.lang'
+const LANG_IDS = ['easy', 'en', 'zh', 'ja']
+
+/** 자리 해설을 고른 언어로 → { name, lines } (없으면 한국어) */
+export function localizedStop(stop, lang) {
+  const t = lang !== 'easy' && DOCENT_SCRIPTS_I18N[lang]?.[stop.id]
+  return t ? { name: t.name, lines: t.lines } : { name: stop.name, lines: DOCENT_SCRIPTS[stop.id] }
+}
+
+// 카드 문구 (언어별)
+export const GUIDE_UI = {
+  easy: { end: '해설 끝', more: '💬 더 물어보기', next: '다음 해설', stop: '그만 듣기 (Esc)', muteOn: '목소리 켜기', muteOff: '목소리 끄기', lang: '해설 언어', done: (n) => `${n} 이야기는 여기까지예요. 더 궁금하면 [💬 더 물어보기]를 눌러 보세요!`, bubbleDone: (n) => `${n} 이야기는 여기까지예요. 더 궁금하면 물어보세요!` },
+  en: { end: 'Done', more: '💬 Ask more', next: 'Next', stop: 'Stop (Esc)', muteOn: 'Turn voice on', muteOff: 'Turn voice off', lang: 'Language', done: (n) => `That's all about ${n}. Tap [💬 Ask more] if you're curious!`, bubbleDone: (n) => `That's all about ${n}. Ask me anything!` },
+  zh: { end: '讲解结束', more: '💬 继续提问', next: '下一句', stop: '停止 (Esc)', muteOn: '打开语音', muteOff: '关闭语音', lang: '讲解语言', done: (n) => `${n}的介绍就到这里。想了解更多请点[💬 继续提问]！`, bubbleDone: (n) => `${n}的介绍就到这里，欢迎提问！` },
+  ja: { end: '解説終了', more: '💬 もっと聞く', next: '次へ', stop: 'やめる (Esc)', muteOn: '音声オン', muteOff: '音声オフ', lang: '解説の言語', done: (n) => `${n}のお話はここまでです。もっと知りたいときは[💬 もっと聞く]を押してください！`, bubbleDone: (n) => `${n}のお話はここまでです。気軽に聞いてください！` },
+}
+const loadLang = () => {
+  try {
+    const v = globalThis.localStorage?.getItem(LANG_KEY)
+    return LANG_IDS.includes(v) ? v : 'easy'
+  } catch {
+    return 'easy'
+  }
+}
 
 export const DOCENT_STOPS = [
   ...GUIDE_STOPS.map((s) => ({ ...s, area: 'palace' })),
@@ -33,6 +58,17 @@ export const useDocentTour = create((set, get) => ({
   // active: { stop, lines, idx, pos:[x, 발 y, z], yaw, startedAt, leavingAt }
   active: null,
   muted: loadMuted(),
+  lang: loadLang(), // 해설·채팅 공용 언어 ('easy' = 한국어 쉬운 설명 · en · zh · ja)
+  setLang(lang) {
+    if (!LANG_IDS.includes(lang) || lang === get().lang) return
+    globalThis.speechSynthesis?.cancel()
+    set({ lang })
+    try {
+      globalThis.localStorage?.setItem(LANG_KEY, lang)
+    } catch {
+      // 저장 못 해도 이번 접속 동안은 그대로
+    }
+  },
   chatOpen: false,
   start(stop, pos, yaw) {
     clearTimeout(endTimer)

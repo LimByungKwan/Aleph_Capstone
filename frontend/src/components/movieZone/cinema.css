@@ -630,3 +630,14 @@
   .hj-guide-card__text strong { font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) { .hj-guide-bubble, .hj-guide-bubble p, .hj-guide-card__line { animation: none; } }
+.hj-guide-card__langs { display: flex; flex-wrap: wrap; gap: 6px; }
+.hj-guide-card__langs button {
+  border: 1px solid #d8c9a6;
+  border-radius: 999px;
+  background: #fff;
+  color: #5b4a30;
+  font-size: 12px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.hj-guide-card__langs button.is-on { border-color: #8a5a1f; background: #8a5a1f; color: #fff; font-weight: 700; }
