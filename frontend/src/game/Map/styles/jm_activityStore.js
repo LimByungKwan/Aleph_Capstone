@@ -41,7 +41,8 @@ export const useJmActivity = create((set, get) => ({
   // rail: 바닷길 레일바이크 (jm_railbike.jsx). near = "E 타기" 안내가 뜬 바이크 id, active = 타고 있는 바이크 id,
   //   speed = 지금 속도(m/s, HUD용), lap = 방금 한 바퀴 완주(안내 4초)
   //   nearRide = "E 같이 타기" 안내가 뜬 다른 사람 바이크의 사람 id, ride = 조수석에 타고 있는 바이크의 사람 id (11/30)
-  rail: { near: null, active: null, speed: 0, lap: false, nearRide: null, ride: null },
+  //   blocked = 앞 바이크 때문에 더 못 감, notice = 잠깐 띄우는 안내(양보로 조수석에 옮김 등) (11/30)
+  rail: { near: null, active: null, speed: 0, lap: false, nearRide: null, ride: null, blocked: false, notice: null },
   setRail: (patch) => set({ rail: { ...get().rail, ...patch } }),
 
   completed: {},

@@ -60,6 +60,28 @@ function passengerOf(driverId, seats = useRemoteSeats.getState().seats) {
 }
 // 다른 사람 바이크 그림(THREE.Group): 사람 id → group (RemoteRailBike가 채우고 지움)
 const remoteBikes = new Map()
+
+// ── 바이크끼리 겹치지 않게 (11/30) ───────────────────────────
+const OVERLAP = 1.2 // 바이크 가운데끼리 이보다 가까우면 "같은 자리에 겹침"
+const BLOCK_AHEAD = 2.6 // 앞 바이크와 이 거리(가운데끼리, 바이크 길이 2.2m + 여유)보다 가까이 못 감
+const aheadTmp = { p: new THREE.Vector3(), r: new THREE.Vector3(), f: new THREE.Vector3() }
+/** 내 바이크(g)가 dir(+1 앞, -1 뒤) 쪽으로 가면 다른 바이크에 부딪히는지 */
+function bikeAhead(g, dir) {
+  g.getWorldPosition(aheadTmp.p)
+  g.getWorldDirection(aheadTmp.f).multiplyScalar(dir) // 로컬 +z = 바이크 앞
+  for (const rg of remoteBikes.values()) {
+    if (!rg.visible || !rg.parent) continue
+    rg.getWorldPosition(aheadTmp.r)
+    const dx = aheadTmp.r.x - aheadTmp.p.x
+    const dz = aheadTmp.r.z - aheadTmp.p.z
+    const d = Math.hypot(dx, dz)
+    if (d < OVERLAP || d > BLOCK_AHEAD) continue
+    const along = dx * aheadTmp.f.x + dz * aheadTmp.f.z // 가는 쪽으로 얼마나 앞인지
+    const side = Math.abs(dx * aheadTmp.f.z - dz * aheadTmp.f.x) // 옆으로 얼마나 벗어났는지 (같은 철길이면 작음)
+    if (along > 0 && side < 1.2) return true
+  }
+  return false
+}
 // 좌석 하나의 월드 자리를 바이크 그룹 기준으로 적기 (RemotePlayer가 이 자리에 그 사람을 앉혀 그림)
 const seatTmp = new THREE.Vector3()
 function writeSeat(seat, group, local) {
@@ -369,7 +391,7 @@ function JmRailBike({ item }) {
     const s = state.sit
     state.v = 0
     keys.current.clear()
-    useJmActivity.getState().setRail({ speed: 0, lap: false })
+    useJmActivity.getState().setRail({ speed: 0, lap: false, blocked: false })
     sendRideStand()
     // 바이크 오른쪽(로컬 -x = 순환선 안쪽, 역에서는 승강장 쪽) 1.6m에 내려 줌 — 터널 안이어도 벽(철길에서 2.1m) 안쪽
     //   승강장(높이 0.25) 위일 수 있어서 조금 높게 놓고 떨어지게
@@ -499,6 +521,12 @@ function JmRailBike({ item }) {
       else if (back && !fwd) state.v -= (state.v > 0 ? BRAKE : ACCEL * 0.6) * dt
       else state.v -= Math.sign(state.v) * Math.min(Math.abs(state.v), 1.4 * dt)
       state.v = THREE.MathUtils.clamp(state.v, -max * 0.4, max)
+      // 추월 막기 (11/30): 가는 쪽 철길 앞 BLOCK_AHEAD 안에 다른 바이크가 있으면 더 다가가지 못하게 멈춤
+      //   (바이크끼리 부딪히지 않아서 그냥 두면 앞 바이크를 통과해 두 대가 겹쳐 보였음)
+      //   이미 겹쳐 있으면(OVERLAP 안) 막지 않음 → 떨어질 수 있게 (같은 자리 겹침은 아래 양보가 정리)
+      const ahead = state.v !== 0 && bike.current ? bikeAhead(bike.current, Math.sign(state.v)) : false
+      if (ahead) state.v = 0
+      if (ahead !== Boolean(rail.blocked)) store.setRail({ blocked: ahead })
       state.s += state.v * dt
       state.dist += state.v * dt
       // 한 바퀴(앞으로 순환선 길이만큼) → 완주 안내 + 체험 완료 기록
@@ -547,11 +575,14 @@ function JmRailBike({ item }) {
     let nearRide = null
     let nearRideD = RIDE_NEAR
     let overlap = false
+    let overlapDriver = null // 내 바이크와 같은 자리에 겹친, 운전석에 사람이 있는 바이크 (양보 상대)
     if (player) player.getWorldPosition(tmp.me)
     for (const [id, rg] of remoteBikes) {
       if (!rg.visible || !rg.parent) continue
       rg.getWorldPosition(tmp.r)
-      if (Math.hypot(tmp.r.x - tmp.p.x, tmp.r.z - tmp.p.z) < 1.8) overlap = true
+      const gap = Math.hypot(tmp.r.x - tmp.p.x, tmp.r.z - tmp.p.z)
+      if (gap < 1.8) overlap = true
+      if (gap < OVERLAP && driverSeatOf(id, seats) && (!overlapDriver || id < overlapDriver)) overlapDriver = id
       if (!player || riding || passenger || passengerOf(id, seats)) continue
       const d = Math.hypot(tmp.me.x - tmp.r.x, tmp.me.z - tmp.r.z)
       if (d < nearRideD && Math.abs(tmp.me.y - (tmp.r.y + SEAT_LOCAL[1])) < 1.8) {
@@ -564,6 +595,40 @@ function JmRailBike({ item }) {
     //   그 사람이 떠나면 다시 보이고 탈 수 있음
     const hideMine = overlap && !riding
     if (g.visible === hideMine) g.visible = !hideMine
+
+    // 양보 (11/30): 둘이 거의 동시에 타서 같은 자리에 운전석 두 개가 겹치면(서로 상대 바이크가 아직 안 보일 때 E),
+    //   멈춘 채 0.5초 넘게 겹쳐 있을 때 id가 큰 쪽이 상대 바이크 조수석으로 옮겨 앉음. 조수석에 누가 있으면 내림
+    //   (두 화면이 같은 규칙으로 판단하므로 한쪽만 옮김)
+    const selfNow = useRealtimeStore.getState().selfId
+    const yieldTo = riding && overlapDriver && selfNow && overlapDriver < selfNow && Math.abs(state.v) < 0.3 ? overlapDriver : null
+    if (!yieldTo) state.overlapSince = null
+    else if (state.overlapSince == null) state.overlapSince = time
+    else if (time - state.overlapSince > 0.5) {
+      state.overlapSince = null
+      const host = remoteBikes.get(yieldTo)
+      if (host && !passengerOf(yieldTo, seats)) {
+        keys.current.clear()
+        state.v = 0
+        host.updateMatrixWorld()
+        host.matrixWorld.decompose(tmp.host.position, tmp.host.quaternion, tmp.host.scale)
+        tmp.host.updateMatrixWorld()
+        tmp.prev.copy(tmp.host.position)
+        state.hostSeen = null
+        state.sitOnPass = true
+        state.noticeAt = time
+        // 패널(이동 잠금)은 열어 둔 채 운전석 → 조수석 (닫으면 기존 조수석 내리기로 처리)
+        store.setRail({ active: null, ride: yieldTo, speed: 0, lap: false, blocked: false, notice: '같은 자리에 먼저 탄 바이크가 있어서 조수석으로 옮겼어요' })
+        sendPassengerSit(yieldTo, host.rotation.y)
+        return
+      }
+      state.noticeAt = time
+      store.setRail({ notice: '같은 자리에 다른 바이크가 있어서 내렸어요' })
+      const game = useGameStore.getState()
+      if (game.openPanel?.placeId === item.id) game.close() // 패널 구독이 dismount()
+      return
+    }
+    if (rail.notice && time - (state.noticeAt ?? time) > 3.5) store.setRail({ notice: null })
+    if (rail.notice && state.noticeAt == null) state.noticeAt = time
 
     // "E 타기" 안내: 바이크 가운데에서 RIDE_NEAR 안 (승강장 가운데에 서도 뜨게 — 승강장 가운데 ↔ 철길 2.2m)
     if (player && !riding) {
@@ -803,9 +868,11 @@ function RailHud({ bikeId }) {
   const who = (name) => (name ? `${name} 님` : '다른 사람')
   return (
     <Html calculatePosition={() => [0, 0]} zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
-      <div style={{ ...wrap, width: size.width, height: size.height, display: hint || busy ? 'flex' : 'none' }}>
+      <div style={{ ...wrap, width: size.width, height: size.height, display: hint || busy || rail.notice ? 'flex' : 'none' }}>
         {active && rail.lap && <div style={{ ...chip, background: 'rgba(210,56,44,0.88)', marginBottom: 8, fontSize: 15 }}>한 바퀴 완주! 바닷길 레일바이크</div>}
-        <div style={chip}>
+        {rail.notice && <div style={{ ...chip, background: 'rgba(40,90,160,0.9)', marginBottom: 8 }}>{rail.notice}</div>}
+        {active && rail.blocked && <div style={{ ...chip, background: 'rgba(200,130,20,0.9)', marginBottom: 8 }}>앞에 다른 바이크가 있어요 · <kbd style={kbd}>S</kbd>로 물러나기</div>}
+        <div style={{ ...chip, display: hint || busy ? 'block' : 'none' }}>
           {active ? (
             <>
               <kbd style={kbd}>W</kbd> 앞으로 · <kbd style={kbd}>S</kbd> 브레이크·뒤로 · <kbd style={kbd}>Shift</kbd> 빠르게 · <kbd style={kbd}>E</kbd> 내리기
