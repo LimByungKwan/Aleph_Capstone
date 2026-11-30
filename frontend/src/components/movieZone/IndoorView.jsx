@@ -14,6 +14,7 @@ const SEATED_DISTANCE = 2.2
 // (공용 FollowCamera는 건드리지 않고, 기본 카메라 컨트롤의 최대 거리만 잠깐 바꿔요)
 const FIRST_PERSON_DISTANCE = 0.3
 const FEET_OFFSET = 1.0 // 몸통 중심 → 발
+const LOOK_HEIGHT = 0.6 // FollowCamera와 같은 바라보는 높이 (몸통 중심 위)
 
 export default function IndoorView({ playerRef }) {
   const controls = useThree((s) => s.controls)
@@ -21,6 +22,7 @@ export default function IndoorView({ playerRef }) {
   const inside = useRef(null)
   const savedDistance = useRef(CAMERA_MAX_DISTANCE)
   const playerObject = useRef(null)
+  const lowered = useRef(false)
 
   // 화면을 떠날 때(컴포넌트가 사라질 때) 원래대로
   useEffect(
@@ -46,7 +48,21 @@ export default function IndoorView({ playerRef }) {
     const userFp = useViewMode.getState().fp // V 키 · [👁 1인칭] 버튼으로 바깥에서도 1인칭
     const standView = usePalaceSeatStore.getState().seated?.pose === 'stand' // 정자에서 서서 풍경 보기
     const mode = onRickshaw || onVehicle || standView ? 'ride' : area ? (seated ? 'seat' : 'fp') : userFp && !seated ? 'fp' : null
-    if (!playerObject.current) playerObject.current = findPlayer(scene)
+    if (!playerObject.current?.parent) playerObject.current = findPlayer(scene)
+    // [11/30] 몸 숨기기는 매 프레임 확인해요 (캐릭터를 늦게 찾으면 1인칭에서 내 얼굴이 화면 가득 보였어요)
+    if (playerObject.current && (mode === 'fp' || mode === 'ride')) playerObject.current.visible = false
+    // [11/30] 앉아서 타는 탈것(기차·전차·관람차…)은 눈높이를 45cm 낮춰요 — 머리 높이가 지붕에 닿아 바깥 풍경이 비쳐 보였어요
+    const seatedRide = mode === 'ride' && usePalaceSeatStore.getState().seated?.pose !== 'stand'
+    if (seatedRide !== lowered.current) {
+      controls.setFocalOffset?.(0, seatedRide ? -0.45 : 0, 0, true)
+      lowered.current = seatedRide
+    }
+    // [11/30] 탈것이 움직이면 카메라가 부드럽게 따라오느라(0.12초) 0.4~1m 뒤처져 곤돌라·객차 밖으로 빠졌어요
+    // (관람차가 출렁이고 기차 안에서 바깥 풍경이 보이던 원인) → 타는 동안은 매 프레임 바로 붙여요
+    if (mode === 'ride' && player.currPos) {
+      const p = player.currPos
+      controls.moveTo(p.x, p.y + LOOK_HEIGHT, p.z, false)
+    }
     if (mode === inside.current) return
     if (!inside.current) savedDistance.current = Math.max(3, controls.distance)
     if (mode === 'fp' || mode === 'ride') {
@@ -61,7 +77,7 @@ export default function IndoorView({ playerRef }) {
       controls.maxDistance = CAMERA_MAX_DISTANCE
       controls.dollyTo(savedDistance.current, true)
     }
-    if (playerObject.current) playerObject.current.visible = mode !== 'fp' && mode !== 'ride'
+    if (playerObject.current && mode !== 'fp' && mode !== 'ride') playerObject.current.visible = true
     inside.current = mode
   })
   return null
