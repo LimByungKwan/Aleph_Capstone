@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { findPlayer } from '../../Player/findPlayer.js'
 import { sampleOceanBoundary } from './jm_seaGeometry.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 // 애니 구역(JM) 물 — 담당: 지민
 // 11/25: 물(수로·개울·호수·강)을 맵 바다(혜진 구역 hjSea, hj/HjHarbor.jsx)와 똑같이 보이게 (지민 요청: "지금은 리얼하지 않아")
@@ -199,7 +200,8 @@ export function WadeSplash({ w, len, y }) {
   const st = useMemo(() => ({
     player: null, last: new THREE.Vector3(), has: false, me: new THREE.Vector3(), t: 0, next: 0,
     d: Array.from({ length: DROP_N }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0 })),
-    r: Array.from({ length: RING_N }, () => ({ x: 0, z: 0, life: 0 })), di: 0, ri: 0,
+    // (11/30) dirty: true = 첫 프레임에 물방울 크기를 0으로 한 번 올림 (안 하면 처음 물방울이 튈 때까지 기본 크기 1m 공 48개가 물 띠 가운데에 보임)
+    r: Array.from({ length: RING_N }, () => ({ x: 0, z: 0, life: 0 })), di: 0, ri: 0, dirty: true,
     m: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(),
   }), [])
   useFrame(({ scene }, dt) => {
@@ -234,8 +236,8 @@ export function WadeSplash({ w, len, y }) {
     //   마지막 물방울이 사라진 프레임에 한 번만 더 올려서(크기 0) 화면에서 지움
     const alive = st.d.some((d) => d.life > 0) || st.r.some((r) => r.life > 0)
     if (!alive && !st.dirty) return
-    st.dirty = alive
     const mesh = drops.current
+    st.dirty = alive || !mesh // 첫 프레임엔 물방울 묶음(ref)이 아직 안 붙어 있을 수 있음 → 붙을 때까지 다시
     if (mesh) {
       st.d.forEach((d, i) => {
         if (d.life > 0) {
@@ -624,6 +626,17 @@ function oceanGeometry(O) {
   const flat = new Uint8Array((nx + 1) * (nz + 1)) // 흔들지 않았고, 물 안쪽이며, 불투명한 점 → 큰 칸으로 합쳐도 되는 점
   const c = new THREE.Color()
   const y = O.y ?? 0.05
+  // (11/30 지민 요청: 바다에 들어가면 발이 물 위에 떠 보임) 물가에서 DEEP_RAMP m 들어가며 물 높이가 deep까지 올라감 (땅은 0이라 물 깊이 = 물 높이)
+  //   dry 네모(물보다 낮은 바닥: 선착장·보일러실) 둘레 DRY_RAMP m는 예전 높이(y)로 내려옴. 열린 쪽·강어귀도 이웃 물 높이에 맞춰 내려옴
+  const deep = O.deep ?? y
+  const dry = O.dry ?? []
+  const dryDist = (x, z) => {
+    let d = Infinity
+    for (const [ax, az, bx, bz] of dry) d = Math.min(d, Math.hypot(Math.max(ax - x, 0, x - bx), Math.max(az - z, 0, z - bz)))
+    return d
+  }
+  const hy = new Float32Array((nx + 1) * (nz + 1)) // 물 높이 표 (JmSeaSplash가 캐릭터 발밑 물 높이를 읽음)
+  const wet = new Uint8Array((nx + 1) * (nz + 1))
   for (let j = 0; j <= nz; j++)
     for (let i = 0; i <= nx; i++) {
       const k = j * (nx + 1) + i
@@ -666,9 +679,14 @@ function oceanGeometry(O) {
       }
       if (inS && dOpen < 18) alpha *= Math.max(0, Math.min(1, dOpen / 18)) // 열린 쪽은 기존 바다로 흐려짐
       if (dMouth < 10) alpha *= inS ? Math.max(0, Math.min(1, dMouth / 10)) : 0 // 강어귀는 10m에 걸쳐 물길 물로 넘어감
-      pos.set([x, y + (d < 0 ? -0.01 : 0), z], k * 3)
+      const dd = dryDist(x, z)
+      const ramp = inS ? Math.max(0, Math.min(1, d / DEEP_RAMP, dOpen / 18, dMouth / 10, dd / DRY_RAMP)) : 0
+      const wy = d < 0 ? y - 0.01 : y + (deep - y) * ramp * ramp * (3 - 2 * ramp)
+      pos.set([x, wy, z], k * 3)
       col.set([c.r, c.g, c.b, Math.max(0, alpha)], k * 4)
-      flat[k] = calm && inS && alpha >= 0.999 ? 1 : 0
+      hy[k] = wy
+      wet[k] = inS && alpha > 0.3 ? 1 : 0
+      flat[k] = calm && inS && alpha >= 0.999 && dd > DRY_RAMP ? 1 : 0
     }
   // (11/26 최적화) 바다 한가운데(물가에서 CALM_D m 넘게 떨어진 곳)는 2m 칸 4×4개를 8m 칸 하나로 합침
   //   색이 천천히 바뀌는 곳이라 큰 칸 모서리 색을 이어 칠해도 거의 같고, 높이가 모두 같아 이음매 틈이 없음
@@ -706,8 +724,11 @@ function oceanGeometry(O) {
   g.computeVertexNormals()
   const nrm = g.attributes.normal
   for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, 0, 1, 0)
+  g.userData.water = { x0, z0, S, nx, nz, hy, wet }
   return g
 }
+const DEEP_RAMP = 3
+const DRY_RAMP = 4
 const LAKE_BANK = 3.5
 const CALM_D = 22 // 물가에서 이만큼 떨어진 바다 한가운데는 큰 칸으로 합침 (물거품·얕은 물 색 단계는 20m 안쪽)
 const LAKE_MUD = new THREE.Color('#7d6e52')
@@ -717,7 +738,220 @@ const lakeBank = new THREE.Color()
 const OCEAN_M = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.4, metalness: 0.05, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 })
 export function JmOcean({ item }) {
   const geo = useMemo(() => oceanGeometry(item.ocean), [item.ocean])
-  return <mesh name="jm-ocean" geometry={geo} material={OCEAN_M} frustumCulled={false} renderOrder={1} receiveShadow userData={{ noMerge: true }} />
+  return (
+    <group>
+      <mesh name="jm-ocean" geometry={geo} material={OCEAN_M} frustumCulled={false} renderOrder={1} receiveShadow userData={{ noMerge: true }} />
+      <JmSeaSplash water={geo.userData.water} />
+    </group>
+  )
 }
 
-export const JM_CHANNEL_STYLES = { jmChannelWater: JmChannelWater, jmSeaLake: JmSeaLake, jmOcean: JmOcean }
+// ── 바다 물 튀기기 (11/30 지민 요청: 물에 들어갈 때 물방울, 물에 잠긴 발) ──
+// 캐릭터 발이 바다 물 높이보다 낮으면 '물 속':
+//   들어가는 순간(걸어 들어감·뛰어내림) = 물방울 한 무더기 + 큰 물결 고리 두 개 (떨어지는 속도가 빠를수록 크게)
+//   걸을 때 = 발밑 물방울 + 뒤로 남는 물결 / 서 있을 때 = 다리 둘레에 천천히 퍼지는 작은 물결 (물에 잠긴 느낌)
+// 물 높이는 바다 판을 만들 때 적어 둔 표(water)에서 읽음. 캐릭터 위치는 읽기만 함 (공용 FootSplashes는 SG 해변 전용)
+const SEA_DROP_N = 72
+const SEA_RING_N = 12
+const FOOT = 1.0 // 캐릭터 기준점(몸통 가운데) → 발바닥 높이 차 (11/30 실측 1.0)
+function waterHeight(W, x, z) {
+  const fi = (x - W.x0) / W.S
+  const fj = (z - W.z0) / W.S
+  const i = Math.floor(fi)
+  const j = Math.floor(fj)
+  if (i < 0 || j < 0 || i >= W.nx || j >= W.nz) return null
+  const row = W.nx + 1
+  const k = j * row + i
+  const ni = fi - i < 0.5 ? i : i + 1
+  const nj = fj - j < 0.5 ? j : j + 1
+  if (!W.wet[nj * row + ni]) return null
+  const u = fi - i
+  const v = fj - j
+  return (W.hy[k] * (1 - u) + W.hy[k + 1] * u) * (1 - v) + (W.hy[k + row] * (1 - u) + W.hy[k + row + 1] * u) * v
+}
+function JmSeaSplash({ water }) {
+  const group = useRef(null)
+  const drops = useRef(null)
+  const rings = useRef([])
+  const ringMats = useMemo(() => Array.from({ length: SEA_RING_N }, () => new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })), [])
+  const st = useMemo(() => ({
+    player: null, me: new THREE.Vector3(), last: new THREE.Vector3(), has: false, inWater: false, vy: 0, t: 0, next: 0, nextRing: 0, idle: 0, dirty: true, // dirty: 첫 프레임에 물방울 크기 0으로 (기본 크기 1m 공이 보이지 않게)
+    d: Array.from({ length: SEA_DROP_N }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, y: 0 })),
+    r: Array.from({ length: SEA_RING_N }, () => ({ x: 0, z: 0, y: 0, life: 0, size: 1, speed: 1, alpha: 0.4 })), di: 0, ri: 0,
+    m: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(),
+  }), [])
+  useFrame(({ scene }, dt) => {
+    if (!group.current || !water) return
+    const drop = (x, y, z, speed, spread) => {
+      const d = st.d[st.di++ % SEA_DROP_N]
+      const a = Math.random() * Math.PI * 2
+      const r = spread * (0.5 + Math.random() * 0.5)
+      d.p.set(x + Math.cos(a) * 0.18, y, z + Math.sin(a) * 0.18)
+      d.v.set(Math.cos(a) * r, speed * (0.6 + Math.random() * 0.6), Math.sin(a) * r)
+      d.life = 0.9
+      d.y = y
+    }
+    const ring = (x, y, z, size, speed, alpha) => Object.assign(st.r[st.ri++ % SEA_RING_N], { x, y, z, life: 1, size, speed, alpha })
+    if (!st.player?.parent) st.player = findPlayer(scene)
+    const step = Math.min(dt, 0.05)
+    st.t += step
+    if (st.player) {
+      st.player.getWorldPosition(st.me)
+      group.current.worldToLocal(st.me)
+      const foot = st.me.y - FOOT
+      const wy = waterHeight(water, st.me.x, st.me.z)
+      const moved = st.has ? Math.hypot(st.me.x - st.last.x, st.me.z - st.last.z) : 0
+      if (st.has && step > 0) st.vy = (st.me.y - st.last.y) / step
+      const inWater = wy != null && moved < 3 && foot < wy - 0.03 && foot > wy - 1.5
+      if (inWater && !st.inWater && st.has) {
+        // 물에 들어가는 순간: 떨어지는 속도(뛰어내림)에 맞춰 크게
+        const hit = Math.min(1, Math.max(0.35, -st.vy / 6))
+        const n = Math.round(10 + 16 * hit)
+        for (let k = 0; k < n; k++) drop(st.me.x, wy, st.me.z, 1.6 + 2.2 * hit, 0.7 + 0.9 * hit)
+        ring(st.me.x, wy, st.me.z, 0.5 + 0.6 * hit, 1.1, 0.55)
+        ring(st.me.x, wy, st.me.z, 0.3, 0.7, 0.45)
+        st.next = st.t + 0.15
+      } else if (inWater && moved > 0.015 && st.t > st.next) {
+        // 걸을 때: 발밑 물방울 + 뒤로 남는 물결
+        st.next = st.t + 0.11
+        for (let k = 0; k < 2; k++) drop(st.me.x, wy, st.me.z, 1.1, 0.45)
+        if (st.t > st.nextRing) {
+          st.nextRing = st.t + 0.32
+          ring(st.me.x, wy, st.me.z, 0.35, 0.9, 0.38)
+        }
+        st.idle = 0
+      } else if (inWater && moved <= 0.015) {
+        // 서 있을 때: 다리 둘레 잔물결
+        st.idle += step
+        if (st.idle > 1.3) {
+          st.idle = 0
+          ring(st.me.x, wy, st.me.z, 0.28, 0.45, 0.3)
+        }
+      }
+      st.inWater = inWater
+      st.last.copy(st.me)
+      st.has = true
+    }
+    // 살아 있는 물방울·고리가 없으면 위치 올리기를 건너뜀 (마지막 프레임에 한 번 더 올려 크기 0으로 지움)
+    const alive = st.d.some((d) => d.life > 0) || st.r.some((r) => r.life > 0)
+    if (!alive && !st.dirty) return
+    const mesh = drops.current
+    st.dirty = alive || !mesh // 첫 프레임엔 물방울 묶음(ref)이 아직 안 붙어 있을 수 있음 → 붙을 때까지 다시
+    if (mesh) {
+      st.d.forEach((d, i) => {
+        if (d.life > 0) {
+          d.life -= step
+          d.v.y -= 9.8 * step
+          d.p.addScaledVector(d.v, step)
+          if (d.p.y < d.y) d.life = 0
+        }
+        const sc = d.life > 0 ? 0.035 : 0
+        st.s.set(sc, sc, sc)
+        st.m.compose(d.p, st.q, st.s)
+        mesh.setMatrixAt(i, st.m)
+      })
+      mesh.instanceMatrix.needsUpdate = true
+    }
+    st.r.forEach((r, i) => {
+      const el = rings.current[i]
+      if (!el) return
+      if (r.life > 0) r.life -= step * r.speed
+      el.visible = r.life > 0
+      if (el.visible) {
+        el.position.set(r.x, r.y + 0.015, r.z)
+        el.scale.setScalar(r.size * (0.6 + (1 - r.life) * 1.8))
+        ringMats[i].opacity = r.alpha * r.life
+      }
+    })
+  })
+  return (
+    <group ref={group}>
+      <instancedMesh ref={drops} args={[null, DROP_M, SEA_DROP_N]} frustumCulled={false} renderOrder={3}>
+        <sphereGeometry args={[1, 6, 4]} />
+      </instancedMesh>
+      {ringMats.map((m, i) => (
+        <mesh key={i} ref={(el) => (rings.current[i] = el)} rotation={[-Math.PI / 2, 0, 0]} visible={false} material={m} renderOrder={3}>
+          <ringGeometry args={[0.82, 1, 28]} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+// ── 맵 끝 부표 줄 (11/30 지민 요청: 바다 투명 벽) ──
+// 맵 서쪽·북쪽 끝 벽과 湯灯駅 옆 물 밑 바닥 둘레 벽은 꼭 있어야 하지만(공용 Colliders.jsx·jm_seaLine.jsx) 바다 한가운데라 아무것도 안 보였음
+//   → 벽 0.6m 안쪽에 빨강·하양 부표를 3m마다 띄우고 밧줄로 이음. 부표는 물결 따라 살짝 오르내림 (충돌 없음, 벽은 그대로)
+// item.buoys = { lines: [[[x, z], ...], ...] (아이템 기준 좌표), y: 물 높이, gap: 간격 }
+const BUOY_RED = new THREE.MeshStandardMaterial({ color: '#d2493a', roughness: 0.6 })
+const BUOY_WHITE = new THREE.MeshStandardMaterial({ color: '#f1ece2', roughness: 0.6 })
+const ROPE_M = new THREE.MeshStandardMaterial({ color: '#d8c79a', roughness: 1 })
+export function JmBuoyLine({ item }) {
+  const B = item.buoys
+  const red = useRef(null)
+  const white = useRef(null)
+  const { pts, ropes } = useMemo(() => {
+    const out = []
+    const rope = []
+    const gap = B.gap ?? 3
+    for (const line of B.lines) {
+      const seg = []
+      for (let a = 0; a + 1 < line.length; a++) {
+        const [x0, z0] = line[a]
+        const [x1, z1] = line[a + 1]
+        const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / gap))
+        for (let k = a ? 1 : 0; k <= n; k++) seg.push([x0 + ((x1 - x0) * k) / n, z0 + ((z1 - z0) * k) / n])
+      }
+      seg.forEach((p, i) => {
+        out.push(p)
+        if (i) rope.push([seg[i - 1], p])
+      })
+    }
+    return { pts: out, ropes: rope }
+  }, [B])
+  const ropeGeo = useMemo(() => {
+    const y = (B.y ?? 0.22) + 0.1
+    const geos = ropes.map(([[x0, z0], [x1, z1]]) => {
+      const g = new THREE.CylinderGeometry(0.025, 0.025, Math.hypot(x1 - x0, z1 - z0), 4, 1)
+      g.rotateZ(Math.PI / 2)
+      g.rotateY(-Math.atan2(z1 - z0, x1 - x0))
+      g.translate((x0 + x1) / 2, y, (z0 + z1) / 2)
+      return g
+    })
+    const g = geos.length ? mergeGeometries(geos) : null
+    geos.forEach((x) => x.dispose())
+    return g
+  }, [ropes, B.y])
+  const st = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(1, 1, 1), p: new THREE.Vector3(), e: new THREE.Euler(), acc: 1 }), [])
+  useFrame(({ clock }, dt) => {
+    st.acc += dt
+    if (st.acc < 1 / 20) return // 초당 20번이면 충분
+    st.acc = 0
+    const t = clock.elapsedTime
+    const y = B.y ?? 0.22
+    let ri = 0
+    let wi = 0
+    pts.forEach(([x, z], i) => {
+      st.e.set(Math.sin(t * 1.1 + i) * 0.08, 0, Math.cos(t * 0.9 + i) * 0.08)
+      st.q.setFromEuler(st.e)
+      st.p.set(x, y + 0.05 + Math.sin(t * 1.3 + x * 0.21 + z * 0.17) * 0.035, z)
+      st.m.compose(st.p, st.q, st.s)
+      if (i % 2) white.current?.setMatrixAt(wi++, st.m)
+      else red.current?.setMatrixAt(ri++, st.m)
+    })
+    if (red.current) red.current.instanceMatrix.needsUpdate = true
+    if (white.current) white.current.instanceMatrix.needsUpdate = true
+  })
+  return (
+    <group>
+      <instancedMesh ref={red} args={[null, BUOY_RED, Math.ceil(pts.length / 2)]} frustumCulled={false}>
+        <sphereGeometry args={[0.24, 10, 7]} />
+      </instancedMesh>
+      <instancedMesh ref={white} args={[null, BUOY_WHITE, Math.max(1, Math.floor(pts.length / 2))]} frustumCulled={false}>
+        <sphereGeometry args={[0.24, 10, 7]} />
+      </instancedMesh>
+      {ropeGeo && <mesh geometry={ropeGeo} material={ROPE_M} userData={{ noMerge: true }} />}
+    </group>
+  )
+}
+
+export const JM_CHANNEL_STYLES = { jmChannelWater: JmChannelWater, jmSeaLake: JmSeaLake, jmOcean: JmOcean, jmBuoyLine: JmBuoyLine }

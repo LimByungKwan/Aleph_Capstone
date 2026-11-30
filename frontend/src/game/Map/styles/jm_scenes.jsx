@@ -828,73 +828,244 @@ export function MossForest({ w, d, pond }) {
 
 // ── ⑥ 여름 숲 속 작은 신사 ─────────────────────
 // stair: { z0, z1, h, w, top }. 계단 디딤판은 생성 스크립트 겉모습(C)
+// (11/30 다시 만듦) 진짜 도리이(휜 가사기·검은 띠·누키·편액) · 박공 사당 + 홍백 방울 줄·새전함 · 돌 참배길 + 여우상 한 쌍
+// 사당 앞 정체불명 회색 돌판 제거 · 위 마당 둘레 여름 숲(뒤 바다·난간·줄 조명 가림) · 계단 위 초록 터널 · 햇살 알갱이 · 과자 노점 천막·발
+// 충돌 상자(생성 스크립트) 자리는 그대로: 도리이 기둥 (±1.3, -4.2) · 사당 (0, -10.6) 2.2×1.8 · 계단 옆 줄기 · 벤치 (-3.2, -6.2)
+const SUMMER_LEAF = ['#3f7a34', '#4f8a3a', '#5f9a44', '#356e30']
+const FOX_STONE = mat('#d8d2c4', { roughness: 0.95, flat: true })
+const TORII_BLACK = mat('#2a1a12', { roughness: 0.8 })
+const NOREN = mat('#f4efe4', { roughness: 0.9, double: true })
+const BELL_GOLD = mat('#d4a83e', { roughness: 0.35, metalness: 0.5 })
+const ROPE_RED = mat('#c0392b', { roughness: 0.8 })
+const ROPE_WHITE = mat('#f6f2ea', { roughness: 0.8 })
+const SUN_MOTE = mat('#fff6c0', { emissive: '#ffe88a', emissiveIntensity: 1.4 })
+
+// 도리이 (기둥 사이 2.6, 높이 3): 기둥 + 검은 받침 + 누키(가로 꿴 보) + 가운데 받침대·편액 + 시마키 + 끝이 들린 가사기
+function Torii() {
+  return (
+    <group>
+      {[-1, 1].map((s) => (
+        <group key={s} position={[s * 1.3, 0, 0]}>
+          <Cyl p={[0, 1.5, 0]} rad={0.13} h={3} m={SHRINE_RED} />
+          <Cyl p={[0, 0.15, 0]} rad={0.17} h={0.3} m={TORII_BLACK} />
+          <Cyl p={[0, 2.82, 0]} rad={0.15} h={0.1} m={TORII_BLACK} />
+        </group>
+      ))}
+      <Box p={[0, 2.45, 0]} s={[3.5, 0.13, 0.14]} m={SHRINE_RED} />
+      <Box p={[0, 2.75, 0]} s={[0.1, 0.48, 0.1]} m={SHRINE_RED} />
+      <Box p={[0, 2.75, 0.07]} s={[0.36, 0.5, 0.04]} m={TORII_BLACK} />
+      <Box p={[0, 2.75, 0.09]} s={[0.26, 0.38, 0.01]} c="#d9b45e" />
+      {/* 시마키(빨간 아래 보) + 가사기(검은 위 보, 양 끝이 위로 휨) */}
+      <Box p={[0, 2.98, 0]} s={[3.6, 0.14, 0.24]} m={SHRINE_RED} />
+      <Box p={[0, 3.1, 0]} s={[2.6, 0.1, 0.32]} m={TORII_BLACK} />
+      {[-1, 1].map((s) => (
+        <group key={s} position={[s * 1.3, 3.1, 0]} rotation={[0, 0, s * 0.16]}>
+          <Box p={[s * 0.5, 0, 0]} s={[1.0, 0.1, 0.32]} m={TORII_BLACK} />
+        </group>
+      ))}
+    </group>
+  )
+}
+
+// 여우상 (돌 받침 위에 앉은 모습, 앞 = +z) + 빨간 턱받이
+function FoxStatue() {
+  return (
+    <group>
+      <Box p={[0, 0.25, 0]} s={[0.55, 0.5, 0.55]} m={ROCK} />
+      <Box p={[0, 0.53, 0]} s={[0.48, 0.06, 0.48]} m={ROCK_MOSS} />
+      <mesh material={FOX_STONE} position={[0, 0.82, -0.04]} scale={[0.17, 0.27, 0.19]}>
+        <sphereGeometry args={[1, 10, 8]} />
+      </mesh>
+      <mesh material={FOX_STONE} position={[0, 1.12, 0.04]} scale={[0.12, 0.11, 0.12]}>
+        <sphereGeometry args={[1, 10, 8]} />
+      </mesh>
+      <mesh material={FOX_STONE} position={[0, 1.1, 0.16]} rotation={[Math.PI / 2, 0, 0]} scale={[0.05, 0.13, 0.05]}>
+        <coneGeometry args={[1, 1, 6]} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} material={FOX_STONE} position={[s * 0.06, 1.25, 0.02]} rotation={[0, 0, -s * 0.2]} scale={[0.04, 0.12, 0.03]}>
+          <coneGeometry args={[1, 1, 4]} />
+        </mesh>
+      ))}
+      <mesh material={FOX_STONE} position={[0.05, 0.95, -0.2]} rotation={[-0.5, 0, -0.15]} scale={[0.07, 0.4, 0.07]}>
+        <coneGeometry args={[1, 1, 6]} />
+      </mesh>
+      <Box p={[0, 0.98, 0.12]} s={[0.2, 0.1, 0.03]} m={ROPE_RED} />
+    </group>
+  )
+}
+
 export function NatsumeShrine({ w, d, stair }) {
   const { z0, z1, h, w: sw, top } = stair
   const len = z0 - z1
   const yAt = (z) => (z >= z0 ? 0 : z <= z1 ? h : (h * (z0 - z)) / len)
   const tz = z1 - top / 2
+  // 계단 위 초록 터널: 양옆 줄기에서 계단 쪽으로 드리운 잎 덩어리
+  const arch = useMemo(() => {
+    const out = []
+    for (const s of [-1, 1]) {
+      for (let k = 0; k < 3; k++) {
+        const z = z0 - 2 - k * 4.6
+        const y = yAt(z) + 4.6 + k * 0.3
+        out.push({ p: [s * (sw / 2 + 0.7), y, z], s: [2.0, 1.3, 2.4], c: SUMMER_LEAF[(k + (s > 0 ? 1 : 0)) % 4] })
+        out.push({ p: [s * (sw / 2 + 2.4), y + 1.2, z + 0.8], s: [2.6, 1.8, 2.6], c: SUMMER_LEAF[(k + 2) % 4] })
+        out.push({ p: [s * (sw / 2 + 3.4), y - 0.4, z - 1.2], s: [2.2, 1.6, 2.2], c: SUMMER_LEAF[(k + 3) % 4] })
+      }
+    }
+    return out
+  }, [z0, sw])
+  // 계단 아래쪽 양옆 덤불 (땅 높이)
+  const bushes = useMemo(() => range(10).map((i) => ({ p: [(i % 2 ? 1 : -1) * (sw / 2 + 1.0 + rnd(i + 2000) * 1.4), 0.6, z0 + 0.5 - (i >> 1) * 1.3], s: [1.0 + rnd(i + 2010) * 0.4, 0.8, 1.0 + rnd(i + 2020) * 0.4], c: SUMMER_LEAF[i % 4] })), [z0, sw])
+  // 위 마당 숲 벽: 단 옆·뒤 땅에서 자란 큰 여름 나무(잎이 마당 위로 솟음) + 마당 가장자리 덤불
+  const plazaForest = useMemo(() => {
+    const trunks = []
+    const blobs = []
+    const tree = (x, z, hh, salt) => {
+      trunks.push({ p: [x, hh * 0.35, z], s: [0.3, hh * 0.7, 0.3], c: '#4a3a2c' })
+      blobs.push({ p: [x, hh * 0.78, z], s: [2.8, 2.2, 2.8], c: SUMMER_LEAF[salt % 4] }, { p: [x + 0.9, hh * 0.92, z - 0.6], s: [2.2, 1.8, 2.2], c: SUMMER_LEAF[(salt + 1) % 4] }, { p: [x - 0.8, hh * 0.68, z + 0.5], s: [2.0, 1.6, 2.0], c: SUMMER_LEAF[(salt + 2) % 4] })
+    }
+    const back = z1 - top - 1.4
+    for (let i = 0; i < 5; i++) tree(-5.2 + i * 2.6, back - rnd(i + 2100) * 0.8, 11 + rnd(i + 2110) * 2, i)
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) tree(s * (7.3 + rnd(i + 2120) * 0.6), z1 - 1.5 - i * 2.8, 10.5 + rnd(i + 2130) * 2, i + (s > 0 ? 5 : 9))
+    // 마당 가장자리 덤불 (눈높이에서 바다·난간·줄 조명을 가림) — 앞(계단 쪽)은 비움
+    for (let i = 0; i < 18; i++) {
+      const t = i / 17
+      let x
+      let z
+      if (i < 6) {
+        x = -5.4
+        z = z1 - 1.0 - t * 3 * (top - 1.5)
+      } else if (i < 12) {
+        x = -5.0 + ((i - 6) / 5) * 10
+        z = z1 - top + 0.5
+      } else {
+        x = 5.4
+        z = z1 - 1.0 - ((i - 12) / 5) * (top - 1.5)
+      }
+      if (i < 6) z = z1 - 1.0 - (i / 5) * (top - 1.5)
+      if (Math.hypot(x - 3.5, z - -9) < 1.6) continue // 과자 노점 자리
+      const sz = 1.0 + rnd(i + 2200) * 0.5
+      blobs.push({ p: [x, h + sz * 0.7, z], s: [sz * 1.2, sz, sz * 1.2], c: SUMMER_LEAF[i % 4] })
+    }
+    return { trunks, blobs }
+  }, [z1, top, h])
+  // 돌 참배길: 계단 끝 → 도리이 → 사당 앞
+  const path = useMemo(() => range(8).map((i) => ({ p: [(i % 2 ? 0.08 : -0.08), 0.04, z1 - 0.6 - i * 0.82], s: [1.15 + rnd(i + 2300) * 0.2, 0.06, 0.55], r: [0, (rnd(i + 2310) - 0.5) * 0.1, 0], c: i % 3 ? '#a8a294' : '#9a968c' })), [z1])
+  // 햇살 알갱이 (천천히 떠다님)
+  const motes = useRef(null)
+  const moteSeeds = useMemo(() => range(26).map((i) => ({ x: (rnd(i + 2400) - 0.5) * 9, z: z0 - rnd(i + 2410) * (len + top), p: rnd(i + 2420) * 6.28, yy: 1 + rnd(i + 2430) * 3 })), [z0, len, top])
+  const moteTmp = useMemo(() => new THREE.Object3D(), [])
+  useFrame(({ clock }) => {
+    const m = motes.current
+    if (!m) return
+    const t = clock.elapsedTime
+    moteSeeds.forEach((f, i) => {
+      moteTmp.position.set(f.x + Math.sin(t * 0.3 + f.p) * 0.6, yAt(f.z) + f.yy + Math.sin(t * 0.6 + f.p) * 0.3, f.z + Math.cos(t * 0.25 + f.p) * 0.6)
+      moteTmp.scale.setScalar(0.025 + 0.02 * Math.max(0, Math.sin(t * 1.4 + f.p)))
+      moteTmp.updateMatrix()
+      m.setMatrixAt(i, moteTmp.matrix)
+    })
+    m.instanceMatrix.needsUpdate = true
+  })
   return (
     <group>
       <ScenePad w={w} d={d} color="#5a7f3a" />
-      {/* 계단 양옆 우거진 여름 나무 (판정 = 줄기) */}
+      {/* 계단 양옆 여름 나무 (판정 = 줄기, 자리 그대로) + 계단 위로 드리운 초록 터널 + 아래 덤불 */}
       {[-1, 1].map((s) => [0, 1, 2].map((k) => {
         const z = z0 - 2 - k * 4.6
-        // (11/26 점검) 계단 높이만큼 공중에 떠 있던 나무 → 땅에서 자라게, 대신 그만큼 키를 키움
-        return <Tree key={`${s}${k}`} p={[s * (sw / 2 + 2.4), 0, z]} h={9 + k + yAt(z) * 0.8} r={0.32} crown={3} leaf={LEAF_SUMMER} s={k * 7 + (s > 0 ? 3 : 0)} />
+        return <Cyl key={`${s}${k}`} p={[s * (sw / 2 + 2.4), (yAt(z) + 6) / 2, z]} rad={0.32} h={yAt(z) + 6} m={BARK} />
       }))}
+      <Instances geometry={GEO.ico} material={TUFT_MAT} items={arch} />
+      <Instances geometry={GEO.ico} material={TUFT_MAT} items={bushes} />
       {[-1, 1].map((s) => (
         <Boulder key={s} p={[s * (sw / 2 + 0.6), 0.2, z0 - 0.5]} s={0.6} moss seed={s + 10} />
       ))}
-      {/* 위 마당: 작은 붉은 도리이 → 사당 (방울 줄, 새전함) + 옆 과자 노점 */}
+      {/* 위 마당 둘레 여름 숲 (나무는 단 옆·뒤 땅에서, 덤불은 마당 가장자리) */}
+      <Instances geometry={GEO.cyl8} material={TUFT_MAT} items={plazaForest.trunks} />
+      <Instances geometry={GEO.ico} material={TUFT_MAT} items={plazaForest.blobs} />
       <group position={[0, h, 0]}>
-        {/* (11/26 점검) 위 마당 풀밭은 단 가운데(tz)에 — 전엔 z 0에 있어 절반이 계단 위로 떠 삐져나왔음 */}
+        {/* (11/26 점검) 위 마당 풀밭은 단 가운데(tz)에 */}
         <ScenePad w={11} d={top} color="#6a8a4a" inset={0.4} z={tz} />
+        <Instances geometry={GEO.box} material={TUFT_MAT} items={path} />
         <group position={[0, 0, -4.2]}>
-          {[-1, 1].map((s) => (
-            <Cyl key={s} p={[s * 1.3, 1.5, 0]} rad={0.13} h={3} m={SHRINE_RED} />
-          ))}
-          <Box p={[0, 3.0, 0]} s={[3.6, 0.18, 0.24]} m={SHRINE_RED} />
-          <Box p={[0, 2.55, 0]} s={[3.0, 0.12, 0.14]} m={SHRINE_RED} />
-          <Box p={[0, 3.14, 0]} s={[3.9, 0.08, 0.3]} c="#2a1a12" />
+          <Torii />
         </group>
-        <group position={[0, 0, tz + 0.5 - 0]}>
-          <Box p={[0, 0.25, -5.6 + 5.6]} s={[2.4, 0.5, 2]} m={ROCK} />
-        </group>
+        {/* 사당: ② 바위 사당을 1.8배로 (판정 2.2×1.8 안) + 홍백 방울 줄·큰 방울 + 새전함 */}
         <group position={[0, 0, -10.6]}>
-          <Box p={[0, 0.3, 0]} s={[2.2, 0.6, 1.8]} m={ROCK} />
-          <Box p={[0, 1.15, 0]} s={[1.6, 1.1, 1.3]} m={SHRINE_WOOD} />
-          <mesh position={[0, 1.7, 0]} geometry={hipRoofGeometry(2.4, 2.0, 0.7, 0.08)}>
-            <meshStandardMaterial color="#5e615f" flatShading side={THREE.DoubleSide} />
-          </mesh>
-          <Cyl p={[0, 1.6, 0.85]} rad={0.015} h={1.0} c="#a24a36" />
-          <Ball p={[0, 2.05, 0.85]} rad={0.12} c="#d4a83e" />
-          <Box p={[0, 0.85, 1.1]} s={[0.9, 0.5, 0.45]} c="#5a3d2a" />
-          {range(5).map((i) => (
-            <Box key={i} p={[-0.36 + i * 0.18, 1.11, 1.1]} s={[0.04, 0.02, 0.4]} c="#2a1a12" />
-          ))}
+          <group scale={1.8}>
+            <Hokora />
+          </group>
+          <group position={[0, 0, 0.95]}>
+            <mesh material={BELL_GOLD} position={[0, 2.08, 0]} scale={[0.13, 0.12, 0.13]}>
+              <sphereGeometry args={[1, 12, 10]} />
+            </mesh>
+            {range(6).map((i) => (
+              <Cyl key={i} p={[0, 1.92 - i * 0.16, 0]} rad={0.028} h={0.15} m={i % 2 ? ROPE_WHITE : ROPE_RED} r={[0, 0, (i % 2 ? 1 : -1) * 0.06]} />
+            ))}
+          </group>
+          <group position={[0, 0, 1.35]}>
+            <Box p={[0, 0.3, 0]} s={[0.9, 0.6, 0.45]} c="#5a3d2a" />
+            <Box p={[0, 0.61, 0]} s={[0.94, 0.03, 0.49]} c="#3e2a1c" />
+            {range(6).map((i) => (
+              <Box key={i} p={[-0.35 + i * 0.14, 0.63, 0]} s={[0.04, 0.025, 0.42]} c="#2a1a12" />
+            ))}
+            <Box p={[0, 0.38, 0.23]} s={[0.4, 0.14, 0.01]} c="#d9b45e" />
+          </group>
         </group>
+        {/* 여우상 한 쌍 (참배길 양옆, 길 쪽으로 살짝) */}
         {[-1, 1].map((s) => (
-          <StoneLantern key={s} p={[s * 2.4, 0, -7.4]} glow={false} />
+          <group key={s} position={[s * 1.55, 0, -8.6]} rotation={[0, -s * 0.35, 0]}>
+            <FoxStatue />
+          </group>
         ))}
-        {/* 과자 노점 (쿠폰 가게 자리) */}
+        {[-1, 1].map((s) => (
+          <StoneLantern key={s} p={[s * 2.4, 0, -7.0]} glow={false} />
+        ))}
+        {/* 과자 노점 (쿠폰 가게 자리): 판매대 + 빨간 천막 + 흰 발 + 과자 접시 + 깃발 */}
         <group position={[3.5, 0, -9]} rotation={[0, -0.6, 0]}>
           <Box p={[0, 0.5, 0]} s={[1.8, 1.0, 0.8]} c="#7a5634" />
-          {[-0.8, 0.8].map((x) => (
-            <Cyl key={x} p={[x, 1.3, -0.3]} rad={0.05} h={2.6} c="#5a3d2a" />
+          <Box p={[0, 1.02, 0.02]} s={[1.9, 0.05, 0.86]} c="#5a3d2a" />
+          {[-0.85, 0.85].map((x) => (
+            <Cyl key={x} p={[x, 1.3, -0.35]} rad={0.05} h={2.6} c="#5a3d2a" />
           ))}
-          <Box p={[0, 2.6, -0.1]} s={[2.0, 0.08, 1.2]} c="#a24a36" />
-          <mesh position={[0, 2.1, 0.32]}>
-            <planeGeometry args={[1.6, 0.7]} />
-            <GlowMaterial glow={0.4} map={getJpSignTexture('妖の菓子屋', '#f2ead8', '#2a1a10', 1.6 / 0.7)} side={THREE.DoubleSide} />
+          {[-0.85, 0.85].map((x) => (
+            <Cyl key={`f${x}`} p={[x, 1.15, 0.38]} rad={0.04} h={2.3} c="#5a3d2a" />
+          ))}
+          <mesh material={ROPE_RED} position={[0, 2.42, 0.05]} rotation={[0.28, 0, 0]} scale={[2.1, 0.06, 1.35]}>
+            <boxGeometry args={[1, 1, 1]} />
           </mesh>
-          {range(5).map((i) => (
-            <mesh key={i} position={[-0.6 + i * 0.3, 1.08, 0.1]} scale={[0.12, 0.08, 0.12]}>
-              <sphereGeometry args={[1, 8, 6]} />
-              <meshStandardMaterial color={i % 2 ? '#f2ead8' : '#c88a5a'} />
+          {range(4).map((i) => (
+            <mesh key={i} material={NOREN} position={[-0.72 + i * 0.48, 1.95, 0.62]} scale={[0.44, 0.6, 1]}>
+              <planeGeometry args={[1, 1]} />
             </mesh>
           ))}
+          <mesh position={[0, 2.62, -0.35]}>
+            <planeGeometry args={[1.6, 0.5]} />
+            <GlowMaterial glow={0.4} map={getJpSignTexture('妖の菓子屋', '#f2ead8', '#2a1a10', 1.6 / 0.5)} side={THREE.DoubleSide} />
+          </mesh>
+          {[-0.55, 0, 0.55].map((x, j) => (
+            <group key={x} position={[x, 1.06, 0.1]}>
+              <Cyl p={[0, 0, 0]} rad={0.2} h={0.02} c="#f6f2ea" />
+              {range(3).map((i) => (
+                <mesh key={i} position={[(i - 1) * 0.1, 0.06, (i % 2) * 0.05]} scale={[0.06, 0.05, 0.06]}>
+                  <sphereGeometry args={[1, 8, 6]} />
+                  <meshStandardMaterial color={['#c88a5a', '#f2ead8', '#e8a0b0'][(i + j) % 3]} />
+                </mesh>
+              ))}
+            </group>
+          ))}
+          <group position={[1.15, 0, 0.3]}>
+            <Cyl p={[0, 1.4, 0]} rad={0.03} h={2.8} c="#5a3d2a" />
+            <mesh material={NOREN} position={[0.17, 1.9, 0]} scale={[0.3, 1.3, 1]}>
+              <planeGeometry args={[1, 1]} />
+            </mesh>
+            <Box p={[0.17, 2.6, 0]} s={[0.36, 0.03, 0.03]} c="#5a3d2a" />
+          </group>
         </group>
       </group>
+      <instancedMesh ref={motes} args={[null, SUN_MOTE, moteSeeds.length]} frustumCulled={false}>
+        <sphereGeometry args={[1, 6, 4]} />
+      </instancedMesh>
     </group>
   )
 }
