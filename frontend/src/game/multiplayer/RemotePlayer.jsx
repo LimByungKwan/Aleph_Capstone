@@ -19,6 +19,7 @@ import { createWavePose } from '../Player/wavePose.js'
 import { useRealtimeStore } from './realtimeStore.js'
 import { useRemoteSeats } from '../../components/movieZone/hjSync.js' // [혜진] 다른 사람이 앉아 있으면 앉은 자세로
 import { findSeatById } from '../../components/movieZone/rideSeats.js' // [혜진] 탈것 좌석에 앉은 사람은 그 좌석에 붙여 그림
+import { liftRideY } from '../Map/styles/bk_liftSync.js' // [병관] 엘리베이터 탄 사람은 내 화면 발판 높이에 붙여 그림
 
 // [지민] 다른 사람 캐릭터 1명
 // - 위치는 서버에서 0.1초마다 오므로, 그 사이를 부드럽게 따라가게(보간) 그림 → 뚝뚝 끊겨 보이지 않음
@@ -104,8 +105,10 @@ function RemoteModel({ id, character }) {
     const state = useRealtimeStore.getState().peers[id]?.state
     if (!current || !state) return
     const dt = Math.min(delta, 0.05)
-    const [, , , , speed, onGround] = state
-    const inAir = !onGround
+    // [병관] 엘리베이터 운행 중이면 서 있는 자세 (타고 있는 동안 공중 판정·속도 때문에 점프·걷기 자세가 나오지 않게)
+    const riding = liftRideY(state[0], state[1], state[2]) != null
+    const speed = riding ? 0 : state[4]
+    const inAir = !riding && !state[5]
     if (inAir && !airborne.current) current.Jump?.reset().play()
     airborne.current = inAir
     const walk = MathUtils.smoothstep(speed, 0.08, 0.65)
@@ -162,7 +165,10 @@ export default function RemotePlayer({ id, name, characterId, playerRef }) {
     const rigidBody = body.current
     const state = useRealtimeStore.getState().peers[id]?.state
     if (!rigidBody || !state) return
-    const [x, y, z] = state
+    const [x, networkY, z] = state
+    // [병관] 엘리베이터 운행 중: 높이는 내 화면 발판에 바로 붙임 (따라가기 지연 없이) → 파묻히거나 뜨지 않음
+    const rideY = liftRideY(x, networkY, z)
+    const y = rideY ?? networkY
     const position = rigidBody.translation()
     if (Math.abs(position.x - x) + Math.abs(position.y - y) + Math.abs(position.z - z) > TELEPORT) {
       const destination = { x, y, z }
@@ -173,7 +179,7 @@ export default function RemotePlayer({ id, name, characterId, playerRef }) {
     }
     rigidBody.setNextKinematicTranslation({
       x: MathUtils.damp(position.x, x, FOLLOW, world.timestep),
-      y: MathUtils.damp(position.y, y, FOLLOW, world.timestep),
+      y: rideY ?? MathUtils.damp(position.y, y, FOLLOW, world.timestep),
       z: MathUtils.damp(position.z, z, FOLLOW, world.timestep),
     })
   })
