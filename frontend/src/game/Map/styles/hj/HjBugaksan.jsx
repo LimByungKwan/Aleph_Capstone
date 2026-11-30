@@ -477,6 +477,44 @@ const OBS_RAILS = (() => {
   return list
 })()
 
+// [11/30] 등산로 난간 충돌 벽: 난간 사이로 빠져 비탈 아래로 떨어지지 않게 (보이는 난간과 같은 기둥 자리·높이)
+//  기둥(1.5m마다 · 꺾이는 곳마다) 사이를 계단 양옆에 얇은 벽으로 이어요. 계단 가운데 길(폭 약 1.85m)은 그대로
+const RAIL_WALLS = (() => {
+  const P = TRAIL.pts
+  const usable = (q) => Math.hypot(q.x - OBS.x, q.z - OBS.z) >= OBS.r + 0.4
+  const right = P.map((q, i) => {
+    const a = P[Math.max(0, i - 1)]
+    const b = P[Math.min(P.length - 1, i + 1)]
+    const dx = b.x - a.x
+    const dz = b.z - a.z
+    const l = Math.hypot(dx, dz) || 1
+    return [dz / l, -dx / l]
+  })
+  const posts = []
+  P.forEach((q, i) => {
+    if (!usable(q)) return
+    const turn = i > 0 && i < P.length - 1 && Math.abs(P[i + 1].yaw - q.yaw) > 0.02
+    const prev = posts[posts.length - 1]
+    const edge = i === 0 || !usable(P[i - 1]) || i === P.length - 1 || !usable(P[i + 1])
+    if (edge || turn || prev === undefined || i - prev >= 6) posts.push(i)
+  })
+  const out = []
+  for (const side of [-1, 1]) {
+    const at = (i) => [P[i].x + right[i][0] * side * 1.0, P[i].y, P[i].z + right[i][1] * side * 1.0]
+    posts.forEach((i, n) => {
+      const j = posts[n + 1]
+      if (j === undefined || j - i > 8) return
+      const a = at(i)
+      const b = at(j)
+      const len = Math.hypot(b[0] - a[0], b[2] - a[2])
+      const y0 = Math.min(a[1], b[1]) - 0.3
+      const y1 = Math.max(a[1], b[1]) + 1.15
+      out.push({ p: [(a[0] + b[0]) / 2, (y0 + y1) / 2, (a[2] + b[2]) / 2], half: [0.08, (y1 - y0) / 2, len / 2 + 0.06], yaw: Math.atan2(b[0] - a[0], b[2] - a[2]) })
+    })
+  }
+  return out
+})()
+
 export function HjBugaksanCollider({ item }) {
   const trimesh = useMemo(() => [passMesh.positions, passMesh.indices], [])
   return (
@@ -490,6 +528,10 @@ export function HjBugaksanCollider({ item }) {
         const bottom = Math.min(p.ground, p.y) - 0.35
         return <CuboidCollider key={`t${i}`} args={[0.9, (p.y - bottom) / 2, TRAIL_STEP / 2 + 0.02]} position={[p.x, (p.y + bottom) / 2, p.z]} rotation={[0, p.yaw, 0]} />
       })}
+      {/* 등산로 난간 (넘어가 떨어지지 않게) */}
+      {RAIL_WALLS.map((w, i) => (
+        <CuboidCollider key={`rw${i}`} args={w.half} position={w.p} rotation={[0, w.yaw, 0]} />
+      ))}
       {/* 전망대 나무 마루 바닥 (땅이 마루보다 낮은 가장자리에서도 서 있게) */}
       <CylinderCollider args={[0.1, OBS.r + 0.2]} position={[OBS.x, TRAIL.top - 0.08, OBS.z]} />
       {/* 정자: 마루 · 계단 3칸 · 기둥 · 난간 (들어오는 칸만 비움) */}
