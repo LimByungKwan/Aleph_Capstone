@@ -47,7 +47,9 @@ const DEFAULTS = {
   allowGuests: true, // 배포 서버(index.js)는 false. 기본값 true는 손님으로 붙는 다른 기능 테스트(bk_*.test.js)용
   heartbeatMs: 30_000, // 응답 없는 연결(와이파이 끊김 등) 정리 + Render가 연결을 끊지 않게 유지
   maxMessagesPerSecond: 40, // 화면은 10번/초 보냄. 4배 넘게 보내면 비정상으로 보고 끊음
-  maxPayloadBytes: 1024,
+  // 메시지 1개 최대 크기. 첫 인사(hello)에 로그인 토큰(JWT)이 들어가 1KB를 넘는 계정이 있음
+  //   (11/30 지민_테스트 hello 1.1KB → 1024에서 1009로 끊겨 멀티에 못 들어옴) → 넉넉히 4KB. 다른 메시지는 수백 바이트
+  maxPayloadBytes: 4096,
   // [혜진 11/30] 계정당 멀티 연결 1개 (true: 같은 계정이 새 창으로 들어오면 이전 창을 4002로 끊음)
   //   false: 같은 계정의 여러 창(탭·로컬+배포)이 모두 멀티에 남아 서로 보여요 (시연·테스트용). 배포 서버(index.js)는 false
   //   다른 기기 로그인을 끊는 정책(4001 · DB session_ok)은 이 값과 상관없이 그대로예요

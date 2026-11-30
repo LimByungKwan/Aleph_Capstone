@@ -124,6 +124,19 @@ describe('배포 설정(allowGuests: false): 로그인한 계정만 접속', () 
     user.ws.close()
     await user.closed
   })
+
+  test('hello가 1KB를 넘어도(긴 로그인 토큰) 1009로 끊지 않고 들어옴 — 11/30 지민_테스트 사례', async () => {
+    const ws = new WebSocket(wsUrl, { origin: ORIGIN })
+    const closed = new Promise((resolve) => ws.once('close', (code) => resolve(code)))
+    const welcome = new Promise((resolve) => ws.on('message', (raw) => JSON.parse(raw.toString()).t === 'welcome' && resolve(true)))
+    await new Promise((r) => ws.once('open', r))
+    const msg = JSON.stringify({ t: 'hello', token: GOOD, pad: 'x'.repeat(1200) }) // 실제로 1.1KB였던 hello보다 큼
+    assert.ok(msg.length > 1024)
+    ws.send(msg)
+    assert.equal(await welcome, true)
+    ws.close()
+    await closed
+  })
 })
 
 describe('멀티 접속', () => {
