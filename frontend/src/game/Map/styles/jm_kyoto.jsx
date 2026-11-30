@@ -925,6 +925,15 @@ const GLOBE = mat('#fffaf0', { emissive: '#ffe9b8', emissiveIntensity: 1.2, roug
 const CAGE = mat('#2f2f2f', { roughness: 0.5 })
 const BRIDGE_LAMP_GAP = 7.4
 const BRIDGE_SEG = 36
+// (11/30 명장면 ⑤ 디테일) 바깥 큰 다리에서만 쓰는 것 — 여관 안 다리(lamps: false, depth 0)는 그대로
+//   옆판을 붉게 · 다리 밑 아치 들보 + 가로보 + X자 버팀목 · 교각 = 돌 받침 + 붉은 나무 기둥 다발 · 기둥머리 보주 · 엄지기둥 · 등 빛 번짐 · 물 위 김
+const UNDER_RED = mat('#8a3f2c', { flat: true, roughness: 0.8 })
+const UNDER_TINT = mat('#ffffff', { flat: true, roughness: 1 }) // 인스턴스 색을 곱함 (짙은 나무 · 돌 받침)
+const GIBOSHI = mat('#c9a245', { roughness: 0.35, metalness: 0.5 })
+const LAMP_HALO = new THREE.MeshBasicMaterial({ color: '#ffe9b8', transparent: true, opacity: 0.16, depthWrite: false })
+const BRIDGE_MIST = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide })
+// 다리 밑 아치 들보 높이: 가운데는 바닥판 바로 밑, 양 끝으로 갈수록 내려감
+const girderY = (arch, len, z) => archHeight(arch, len, z) - 0.9 - 1.8 * (1 - Math.sin((Math.PI * (z + len / 2)) / len))
 
 export const archHeight = (arch, len, z) => arch * Math.sin((Math.PI * (z + len / 2)) / len)
 
@@ -986,14 +995,112 @@ export function JmGrandBridge({ item }) {
     return { deck, lines, reds, under }
   }, [w, len, half, arch, item.underBottom])
   const lamps = showLamps ? Math.max(2, Math.round(len / BRIDGE_LAMP_GAP) + 1) : 0
+  const outdoor = showLamps && depth > 2 // 바깥 큰 다리 (명장면 ⑤)
+  const dress = useMemo(() => {
+    if (!outdoor) return null
+    const gy = (z) => girderY(arch, len, z)
+    const reds = []
+    const woods = []
+    const posts = []
+    const gold = []
+    const cones = []
+    const seg = len / BRIDGE_SEG
+    const panelBottom = item.underBottom ?? -0.75
+    // 1) 아치 들보: 바깥 2줄(붉게) + 안쪽 2줄(짙은 나무), 곡선을 짧은 토막으로
+    for (let i = 0; i < BRIDGE_SEG; i++) {
+      const z0 = -len / 2 + i * seg
+      const z1 = z0 + seg
+      const y0 = gy(z0)
+      const y1 = gy(z1)
+      const L = Math.hypot(seg, y1 - y0) + 0.03
+      const r = [-Math.atan2(y1 - y0, seg), 0, 0]
+      for (const side of [-1, 1]) {
+        reds.push({ p: [side * (half - 0.3), (y0 + y1) / 2, (z0 + z1) / 2], r, s: [0.34, 0.46, L] })
+        woods.push({ p: [side * (half * 0.35), (y0 + y1) / 2 + 0.05, (z0 + z1) / 2], r, s: [0.26, 0.36, L] })
+      }
+    }
+    // 2) 가로보 + 들보와 옆판 사이 세로 기둥·X자 버팀목 (틈이 넉넉한 곳만)
+    for (let z = -len / 2 + 1.2; z < len / 2 - 0.6; z += 2.4) {
+      const y = gy(z)
+      woods.push({ p: [0, y + 0.05, z], s: [w - 0.7, 0.22, 0.22] })
+      const top = panelBottom
+      const bottom = y + 0.23
+      const gap = top - bottom
+      if (gap < 0.6) continue
+      for (const side of [-1, 1]) {
+        const x = side * (half - 0.3)
+        reds.push({ p: [x, (top + bottom) / 2, z], s: [0.18, gap, 0.18] })
+        const dl = Math.hypot(2.2, gap)
+        const ang = Math.atan2(gap, 2.2)
+        woods.push({ p: [x, (top + bottom) / 2, z], r: [ang, 0, 0], s: [0.1, 0.12, dl] }, { p: [x, (top + bottom) / 2, z], r: [-ang, 0, 0], s: [0.1, 0.12, dl] })
+      }
+    }
+    // 3) 교각: 돌 받침 + 붉은 나무 기둥 3개 다발 + 위 받침보 (충돌 상자 0.9×0.9 자리 안)
+    for (const z of piers) {
+      const topY = gy(z) - 0.2
+      const footY = -depth
+      for (const side of [-1, 1]) {
+        const x = side * (half - 0.7)
+        woods.push({ p: [x, footY + 0.6, z], s: [1.3, 1.2, 1.3], c: '#8f897f' })
+        for (const [dx, dz] of [[-0.24, -0.18], [0.24, -0.18], [0, 0.24]]) {
+          const h = topY - (footY + 1.2)
+          posts.push({ p: [x + dx, footY + 1.2 + h / 2, z + dz], s: [0.13, h, 0.13] })
+        }
+        reds.push({ p: [x, topY - 0.05, z], s: [0.95, 0.22, 0.95] })
+      }
+      reds.push({ p: [0, topY + 0.12, z], s: [w - 0.4, 0.3, 0.45] })
+    }
+    // 4) 기둥머리 보주(기보시): 난간 기둥 세 개마다
+    const postCount = Math.round(len / 1.5)
+    for (const side of [-1, 1]) {
+      for (let k = 3; k <= postCount - 3; k += 3) {
+        const z = -len / 2 + (k * len) / postCount
+        const y = archHeight(arch, len, z)
+        gold.push({ p: [side * (half - 0.12), y + 1.27, z], s: [0.13, 0.14, 0.13] })
+        cones.push({ p: [side * (half - 0.12), y + 1.45, z], s: [0.05, 0.14, 0.05] })
+      }
+    }
+    return { reds, woods: woods.map((it) => (it.c ? it : { ...it, c: '#5b4232' })), posts, gold, cones }
+  }, [outdoor, w, len, half, arch, depth, piers, item.underBottom])
   return (
     <group>
       <Instances geometry={GEO.box} material={deckMat} items={parts.deck} castShadow />
       <Instances geometry={GEO.box} material={mat('#b4aea3')} items={parts.lines} />
       <Instances geometry={GEO.box} material={BRIDGE_RED} items={parts.reds} castShadow />
-      <Instances geometry={GEO.box} material={BRIDGE_UNDER} items={parts.under} />
-      {/* 양 끝 기둥머리 금색 장식 */}
-      {[-1, 1].flatMap((sx) => [-1, 1].map((sz) => <Cyl key={`${sx}${sz}`} p={[sx * (half - 0.12), 1.3, (sz * len) / 2]} rad={0.14} h={0.3} c="#c9a245" />))}
+      <Instances geometry={GEO.box} material={outdoor ? UNDER_RED : BRIDGE_UNDER} items={parts.under} />
+      {dress && (
+        <>
+          <Instances geometry={GEO.box} material={BRIDGE_RED} items={dress.reds} />
+          <Instances geometry={GEO.box} material={UNDER_TINT} items={dress.woods} />
+          <Instances geometry={GEO.cyl8} material={BRIDGE_RED} items={dress.posts} />
+          <Instances geometry={GEO.sphere} material={GIBOSHI} items={dress.gold} />
+          <Instances geometry={GEO.cone} material={GIBOSHI} items={dress.cones} />
+          {/* 양 끝 엄지기둥: 검은 받침 + 굵은 붉은 기둥 + 금색 보주 */}
+          {[-1, 1].flatMap((sx) =>
+            [-1, 1].map((sz) => (
+              <group key={`${sx}${sz}`} position={[sx * (half - 0.12), 0, (sz * len) / 2]}>
+                <Box p={[0, 0.1, 0]} s={[0.5, 0.2, 0.5]} c="#2b2b2b" />
+                <Box p={[0, 0.85, 0]} s={[0.36, 1.3, 0.36]} m={BRIDGE_RED} />
+                <Box p={[0, 1.53, 0]} s={[0.42, 0.06, 0.42]} m={GIBOSHI} />
+                <mesh material={GIBOSHI} position={[0, 1.7, 0]} scale={[0.19, 0.2, 0.19]}>
+                  <sphereGeometry args={[1, 12, 10]} />
+                </mesh>
+                <mesh material={GIBOSHI} position={[0, 1.95, 0]} scale={[0.06, 0.18, 0.06]}>
+                  <coneGeometry args={[1, 1, 8]} />
+                </mesh>
+              </group>
+            )),
+          )}
+          {/* 물 위 김 (다리 밑과 온천장 쪽 끝) */}
+          {[[0, -depth + 0.7, -3, 9, 4], [-1.5, -depth + 1.3, 6, 7, 3], [1, -depth + 1.0, -len / 2 + 1, 6, 3], [0, -depth + 2.2, -len / 2 - 1, 8, 3.5]].map(([x, y, z, rx, rz], i) => (
+            <mesh key={i} material={BRIDGE_MIST} position={[x, y, z]} rotation={[-Math.PI / 2, 0, i]} scale={[rx, rz, 1]}>
+              <circleGeometry args={[1, 24]} />
+            </mesh>
+          ))}
+        </>
+      )}
+      {/* 양 끝 기둥머리 금색 장식 (바깥 큰 다리는 엄지기둥이 대신함) */}
+      {!dress && [-1, 1].flatMap((sx) => [-1, 1].map((sz) => <Cyl key={`${sx}${sz}`} p={[sx * (half - 0.12), 1.3, (sz * len) / 2]} rad={0.14} h={0.3} c="#c9a245" />))}
       {/* 가로등 기둥: 붉은 기둥 + 위쪽 가로대(끝이 살짝 들림) + 안쪽으로 매단 둥근 등 */}
       {range(lamps).flatMap((k) =>
         [-1, 1].map((side) => {
@@ -1008,6 +1115,8 @@ export function JmGrandBridge({ item }) {
               <group position={[-side * 0.85, 4.35, 0]}>
                 <Cyl p={[0, 0.55, 0]} rad={0.02} h={0.3} m={CAGE} />
                 <Ball p={[0, 0, 0]} s={[0.3, 0.38, 0.3]} m={GLOBE} />
+                {/* (11/30) 등 둘레 은은한 빛 번짐 */}
+                {outdoor && <Ball p={[0, 0, 0]} s={[0.62, 0.7, 0.62]} m={LAMP_HALO} />}
                 {[0, Math.PI / 2].map((a) => (
                   <mesh key={a} rotation={[0, a, 0]} scale={[1, 1.27, 1]}>
                     <torusGeometry args={[0.34, 0.015, 4, 20]} />
@@ -1021,8 +1130,8 @@ export function JmGrandBridge({ item }) {
           )
         }),
       )}
-      {/* 교각: 돌기둥 2개 + 붉은 가로 들보 */}
-      {piers.map((z) => (
+      {/* 교각: 돌기둥 2개 + 붉은 가로 들보 (바깥 큰 다리는 위 dress의 기둥 다발이 대신함) */}
+      {!dress && piers.map((z) => (
         <group key={z} position={[0, 0, z]}>
           {[-1, 1].map((side) => (
             <Box key={side} p={[side * (half - 0.7), -depth / 2 - 0.5, 0]} s={[0.9, depth - 1, 0.9]} m={BRIDGE_PIER} />

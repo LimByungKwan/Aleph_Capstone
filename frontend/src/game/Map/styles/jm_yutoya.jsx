@@ -8,6 +8,7 @@ import { JmGrandBridge } from './jm_kyoto.jsx'
 import { WadeSplash } from './jm_water.jsx'
 import { rebuild as rebuildMerged } from './jm_perf.jsx'
 import { HERBS, useYuHerb } from './jm_yuBath.jsx'
+import { JmYuSoak } from './jm_yuSoak.jsx'
 
 // 애니메이션 구역(JM) 큰 여관 「湯灯屋」 (11/25 다시 지음) — 담당: 지민
 // 참고: 지민이 보낸 사진들
@@ -1414,6 +1415,8 @@ function YuHallBaths({ HB, base }) {
   const ph = HB.part?.h ?? 2.4
   return (
     <group position={[0, base, 0]}>
+      {/* (11/30 지민 요청) 탕 안에서 E → 온천 즐기기 (jm_yuSoak.jsx) */}
+      <JmYuSoak HB={HB} />
       {/* (11/26 지민 요청: 사진처럼 칸막이, 신들 기준이라 사람보다 높게) 연두빛 판 + 나무 기둥·갓 */}
       {(HB.part?.segs ?? []).map(([x0, z0, x1, z1], i) => {
         const len = Math.hypot(x1 - x0, z1 - z0)
