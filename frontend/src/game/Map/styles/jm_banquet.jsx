@@ -60,6 +60,41 @@ function playDrum(vol) {
   }
 }
 
+// (11/30 지민 결정: 뒤쪽 큰 연회장 ②) 샤미센 소리: 파일 없이 톱니파 + 빨리 닫히는 저역 필터로 「팅」, 미야코부시 음계 짧은 가락을 누를 때마다 다음 마디로
+const SHAMISEN_PHRASES = [[659.3, 523.3], [493.9, 440], [349.2, 329.6], [440, 493.9], [523.3, 659.3]]
+let shamisenStep = 0
+function playShamisen(vol) {
+  if (vol <= 0.02) return
+  try {
+    audio ??= new (window.AudioContext || window.webkitAudioContext)()
+    if (audio.state === 'suspended') audio.resume()
+    const phrase = SHAMISEN_PHRASES[shamisenStep++ % SHAMISEN_PHRASES.length]
+    phrase.forEach((f0, i) => {
+      const t = audio.currentTime + i * 0.13
+      const f = audio.createBiquadFilter()
+      f.type = 'lowpass'
+      f.frequency.setValueAtTime(3200, t)
+      f.frequency.exponentialRampToValueAtTime(700, t + 0.25)
+      const g = audio.createGain()
+      g.gain.setValueAtTime(0.0001, t)
+      g.gain.exponentialRampToValueAtTime(0.32 * vol, t + 0.006)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7)
+      // 줄이 목에 닿아 지잉 하는 「사와리」 느낌: 살짝 어긋난 두 번째 줄
+      for (const [type, mul] of [['sawtooth', 1], ['triangle', 1.004]]) {
+        const o = audio.createOscillator()
+        o.type = type
+        o.frequency.setValueAtTime(f0 * mul, t)
+        o.connect(f)
+        o.start(t)
+        o.stop(t + 0.75)
+      }
+      f.connect(g).connect(audio.destination)
+    })
+  } catch {
+    // 소리를 못 내는 브라우저면 빛만
+  }
+}
+
 // 손님 신들이 하는 말 (가까이 가면 한 줄)
 const LINES = [
   '오늘 탕물이 유난히 맑구먼.',
@@ -69,6 +104,18 @@ const LINES = [
   '무대의 북, 한 번 쳐 보겠나?',
   '이 집 튀김은 백 년째 같은 맛이지.',
   '엘리베이터는 3층 주인 방까지 간다더군.',
+]
+// (11/30) 뒤쪽 큰 연회장 ② 손님 신들
+const LINES_SHAMISEN = [
+  '샤미센 소리가 나면 잔이 저절로 차오르지.',
+  '뒤쪽 연회장은 조용해서 좋아.',
+  '무대의 샤미센, 한 줄 뜯어 보겠나?',
+  '앞쪽 연회장 북소리가 여기까지 울리는구먼.',
+  '이 생선구이는 오늘 아침 바다에서 왔다네.',
+  '3층 가는 계단은 앞쪽 서쪽 벽을 따라 있지.',
+  '얼굴은 없어도 맛은 잘 안다네.',
+  '북과 샤미센을 같이 치면 그날은 잔치지.',
+  '사람 손님 냄새가 나는구먼. 걱정 말게, 해치지 않아.',
 ]
 
 function kohakuTexture() {
@@ -125,8 +172,7 @@ const Key = ({ k, label }) => (
   </div>
 )
 
-// 북을 친 시각 (초) — 이 화면에서 친 것·다른 사람이 친 것 모두
-const drum = { t: -99 }
+// 북을 친 시각 (초)은 연회장마다 따로 (BanquetInner의 drumT) — (11/30) 연회장 ②가 생겨 한 곳에서 치면 두 곳이 같이 번쩍이던 것을 막음
 
 // (11/27 최적화) NearOnly(합치기)는 바깥에 두고 상태(가까움·말풍선)는 안쪽에만 → 안내가 뜨고 질 때마다 다시 합치지 않게
 export function JmBanquetHall({ item }) {
@@ -160,9 +206,17 @@ function BanquetInner({ item }) {
   const skinTex = useMemo(() => skinTexture(), [])
 
   const [sx0, sz0, sx1, sz1] = F.stage
+  const shamisen = F.instrument === 'shamisen'
+  const hallX0 = F.x0 ?? -3.7 // 상 위 초롱 줄이 시작하는 서쪽 끝
+  const drumT = useRef(-99)
+  const strings = useRef(null)
+  const bachi = useRef(null)
+  const musician = useRef(null)
   const hit = (remote) => {
-    drum.t = performance.now() / 1000
-    playDrum(remote ? Math.max(0, 1 - distRef.current / 40) : 1)
+    drumT.current = performance.now() / 1000
+    const vol = remote ? Math.max(0, 1 - distRef.current / 40) : 1
+    if (shamisen) playShamisen(vol)
+    else playDrum(vol)
     if (!remote) sendJm({ t: 'jm.drum.hit', id: item.id })
   }
   const hitRef = useRef(hit)
@@ -209,14 +263,18 @@ function BanquetInner({ item }) {
   }, [F, y])
   const lanterns = useMemo(() => {
     const out = []
-    for (const z of F.rows) for (let x = -3.2; x < sx0 - 0.5; x += 2.4) out.push({ p: [x, y + 3.55, z], red: out.length % 2 === 1 })
+    for (const z of F.rows) for (let x = hallX0 + 0.5; x < sx0 - 0.5; x += 2.4) out.push({ p: [x, y + 3.55, z], red: out.length % 2 === 1 })
     return out
-  }, [F, y, sx0])
+  }, [F, y, sx0, hallX0])
 
   useFrame(({ clock }) => {
     const now = performance.now() / 1000
-    const since = now - drum.t
+    const since = now - drumT.current
     const flash = since < 3 ? Math.exp(-since * 2.2) : 0
+    // 샤미센: 줄 떨림 + 채(바치) 내려침 + 연주하는 손님 신이 살짝 들썩
+    if (strings.current) strings.current.scale.x = 1 + (since < 0.9 ? Math.sin(since * 90) * Math.exp(-since * 5) * 1.5 : 0)
+    if (bachi.current) bachi.current.rotation.x = since < 0.35 ? Math.sin((since / 0.35) * Math.PI) * 0.9 : 0
+    if (musician.current) musician.current.position.y = since < 0.6 ? Math.sin((since / 0.6) * Math.PI) * 0.05 : 0
     lantern.emissiveIntensity = 0.8 + flash * 2.6
     lanternRed.emissiveIntensity = 0.6 + flash * 2.2
     if (skin.current) skin.current.scale.setScalar(1 + (since < 0.5 ? Math.sin(since * 40) * Math.exp(-since * 8) * 0.06 : 0))
@@ -259,7 +317,7 @@ function BanquetInner({ item }) {
   })
 
   const B = F.balcony
-  const front = F.door.z + 0.15
+  const front = F.door ? F.door.z + 0.15 : 0
   return (
     // 무대·상·방석 등 안 움직이는 부품은 바깥 NearOnly가 재질별로 합쳐 그림. 움직이는 것은 userData.noMerge
     <group ref={group}>
@@ -283,8 +341,35 @@ function BanquetInner({ item }) {
           </mesh>
         )
       })}
+      {/* ── (11/30) 연회장 ②: 샤미센 타는 손님 신 (서쪽을 봄, 무릎 꿇고 앉음) ── */}
+      {shamisen && (
+        <group position={[F.drum[0], top, F.drum[1]]}>
+          <Box p={[0.05, 0.04, 0]} s={[0.9, 0.08, 0.8]} c="#7d3b44" />
+          <group ref={musician} userData={{ noMerge: true }}>
+            <Ball p={[0.1, 0.62, 0]} s={[0.55, 0.62, 0.5]} m={ghostMat} />
+            <Ball p={[0.08, 1.42, 0]} rad={0.32} m={ghostMat} />
+            {/* 몸통(네모 울림통, 흰 가죽) + 비스듬한 목 + 줄 3개 */}
+            <Box p={[-0.42, 0.62, 0.16]} s={[0.1, 0.26, 0.24]} c="#3a2216" />
+            <mesh position={[-0.475, 0.62, 0.16]} rotation={[0, -Math.PI / 2, 0]}>
+              <planeGeometry args={[0.2, 0.22]} />
+              <meshStandardMaterial color="#efe6d2" roughness={0.6} />
+            </mesh>
+            <group position={[-0.45, 1.0, -0.15]} rotation={[-0.7, 0, 0]}>
+              <Box p={[0, 0, 0]} s={[0.045, 0.95, 0.045]} c="#2b1a12" />
+              <Box p={[0, 0.5, 0]} s={[0.06, 0.12, 0.06]} c="#2b1a12" />
+              {[-1, 0, 1].map((k) => <Box key={k} p={[0.035, 0.53, k * 0.022]} s={[0.12, 0.016, 0.016]} c="#e9dcc0" />)}
+              <group ref={strings} userData={{ noMerge: true }}>
+                {[-1, 0, 1].map((k) => <Box key={k} p={[-0.03, -0.12, k * 0.012]} s={[0.006, 1.22, 0.006]} c="#f3ead2" />)}
+              </group>
+            </group>
+            <group ref={bachi} position={[-0.5, 0.82, 0.2]} userData={{ noMerge: true }}>
+              <Box p={[0, -0.06, 0]} s={[0.02, 0.14, 0.16]} c="#e8d7a8" />
+            </group>
+          </group>
+        </group>
+      )}
       {/* ── 큰 북 (서쪽을 봄) ── */}
-      <group position={[F.drum[0], top, F.drum[1]]}>
+      {!shamisen && <group position={[F.drum[0], top, F.drum[1]]}>
         {[-0.45, 0.45].map((z) => (
           <group key={z}>
             <Box p={[0, 0.45, z]} s={[0.14, 0.9, 0.14]} c="#2b1a12" r={[0, 0, 0.35]} />
@@ -300,10 +385,10 @@ function BanquetInner({ item }) {
         <group ref={sticks} position={[-0.9, 1.35, 0]} userData={{ noMerge: true }}>
           {[-0.18, 0.18].map((z) => <Cyl key={z} p={[0.1, 0.25, z]} rad={0.03} h={0.6} c="#d8c39a" r={[0, 0, -0.5]} />)}
         </group>
-      </group>
+      </group>}
       {near && (
         <Html position={[F.drum[0] - 0.6, top + 2.4, F.drum[1]]} zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
-          <Key k="E" label="큰 북 치기" />
+          <Key k="E" label={shamisen ? '샤미센 뜯기' : '큰 북 치기'} />
         </Html>
       )}
       {/* ── 연회 상 두 줄 ── */}
@@ -321,7 +406,7 @@ function BanquetInner({ item }) {
       <Instances geometry={GEO.box} material={mat('#d8c39a')} items={set.sticksA} />
       <Instances geometry={GEO.cyl} material={mat('#efe9dc', { roughness: 0.3 })} items={set.bottles} />
       {/* 상 위 초롱 줄 (북을 치면 번쩍) */}
-      {F.rows.map((z) => <Box key={`cord${z}`} p={[(sx0 - 3.7) / 2, y + 3.95, z]} s={[sx0 + 3.7, 0.02, 0.02]} c="#2b1a12" />)}
+      {F.rows.map((z) => <Box key={`cord${z}`} p={[(sx0 + hallX0) / 2, y + 3.95, z]} s={[sx0 - hallX0, 0.02, 0.02]} c="#2b1a12" />)}
       <group userData={{ noMerge: true }}>{lanterns.map((l, i) => <Ball key={i} p={l.p} s={[0.3, 0.38, 0.3]} m={l.red ? lanternRed : lantern} />)}</group>
       {/* ── 손님 신들 ── */}
       {F.ghosts.map(([gx, gz, face, sc], i) => (
@@ -332,13 +417,13 @@ function BanquetInner({ item }) {
           </group>
           {talk === i && (
             <Html position={[0, 2.1 * sc, 0]} zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
-              <Bubble text={LINES[i % LINES.length]} sub="손님 신" />
+              <Bubble text={(shamisen ? LINES_SHAMISEN : LINES)[i % (shamisen ? LINES_SHAMISEN : LINES).length]} sub="손님 신" />
             </Html>
           )}
         </group>
       ))}
-      {/* ── 바다 쪽 발코니 (1층 처마 위) ── */}
-      <group position={[0, y, 0]}>
+      {/* ── 바다 쪽 발코니 (1층 처마 위) — 연회장 ①만 ── */}
+      {B && F.door && <group position={[0, y, 0]}>
         <Box p={[(B.x0 + B.x1) / 2, -0.06, front + B.d / 2 - 0.15]} s={[B.x1 - B.x0, 0.12, B.d]} c="#5a3a24" />
         <Box p={[(B.x0 + B.x1) / 2, 1.05, front + B.d - 0.2]} s={[B.x1 - B.x0, 0.1, 0.1]} c="#a2513a" />
         {[B.x0, B.x1].map((x) => <Box key={x} p={[x, 1.05, front + B.d / 2 - 0.15]} s={[0.1, 0.1, B.d]} c="#a2513a" />)}
@@ -346,7 +431,7 @@ function BanquetInner({ item }) {
         {/* 문틀 (바깥) */}
         <Box p={[(F.door.x0 + F.door.x1) / 2, F.door.h + 0.08, front + 0.02]} s={[F.door.x1 - F.door.x0 + 0.3, 0.16, 0.1]} c="#2b1a12" />
         {[F.door.x0, F.door.x1].map((x) => <Box key={x} p={[x, F.door.h / 2, front + 0.02]} s={[0.16, F.door.h, 0.1]} c="#2b1a12" />)}
-      </group>
+      </group>}
     </group>
   )
 }

@@ -46,9 +46,16 @@ export function createJmLifts({ broadcast, send, now = () => Date.now(), options
 
   // (11/27) 온천장 2층 연회장 큰 북: 누가 치면 다른 사람 화면에서도 소리·초롱 번쩍 (상태 없이 그대로 전달, 한 사람당 0.25초에 한 번)
   const drumLast = new WeakMap()
-  // (11/27) 온천장 1층 누각 약탕 패: 누가 바꾸면 모두에게 + 늦게 온 사람에게도 지금 탕 (0 ~ 4, 한 사람당 0.25초에 한 번)
-  const herbs = new Map()
+  // (11/27) 온천장 약탕 패: 누가 바꾸면 모두에게 + 늦게 온 사람에게도 지금 탕 (한 사람당 0.25초에 한 번)
+  // (11/30 지민 결정) 2층 누각 매점에서 코인으로 사는 패(1 ~ 4)로 바뀜 → 3분(herbMs) 동안만, 끝나면 서버가 모두를 맑은 탕(0)으로 돌림
+  //   화면 → 서버: { t:'jm.bath.herb', id, i }  (i = 1 ~ 4, 다시 사면 3분이 새로 시작)
+  //   서버 → 다른 사람: { t:'jm.bath.herb', id, i, left }  / 끝났을 때 모두에게 { ..., i: 0, left: 0 }
+  //   서버 → 새로 들어온 사람: { t:'jm.bath.herbState', id, i, left }  (패가 걸려 있을 때만)
+  //   코인은 화면(브라우저 지갑)에서 씀 — 서버는 돈을 모름 (지갑이 localStorage라 서버 검증 대상이 아님)
+  const herbMs = options.herbMs ?? 180000
+  const herbs = new Map() // id → { i, until, timer }
   const herbLast = new WeakMap()
+  const herbLeft = (h) => Math.max(0, Math.round((h.until - now()) / timeScale))
 
   return {
     handle(ws, peer, msg) {
@@ -63,9 +70,18 @@ export function createJmLifts({ broadcast, send, now = () => Date.now(), options
         const t = now()
         if (t - (herbLast.get(ws) ?? 0) < 250) return true
         herbLast.set(ws, t)
-        if (typeof msg.id === 'string' && msg.id.length <= 40 && Number.isInteger(msg.i) && msg.i >= 0 && msg.i <= 4 && (herbs.has(msg.id) || herbs.size < 8)) {
-          herbs.set(msg.id, msg.i)
-          broadcast({ t: 'jm.bath.herb', id: msg.id, i: msg.i }, ws)
+        if (typeof msg.id === 'string' && msg.id.length <= 40 && Number.isInteger(msg.i) && msg.i >= 1 && msg.i <= 4 && (herbs.has(msg.id) || herbs.size < 8)) {
+          const id = msg.id
+          const old = herbs.get(id)
+          clearTimeout(old?.timer)
+          const ms = Math.round(herbMs * timeScale)
+          const h = { i: msg.i, until: now() + ms, timer: null }
+          h.timer = setTimeout(() => {
+            herbs.delete(id)
+            broadcast({ t: 'jm.bath.herb', id, i: 0, left: 0 })
+          }, ms)
+          herbs.set(id, h)
+          broadcast({ t: 'jm.bath.herb', id, i: msg.i, left: herbLeft(h) }, ws)
         }
         return true
       }
@@ -84,7 +100,7 @@ export function createJmLifts({ broadcast, send, now = () => Date.now(), options
     },
     /** 새로 들어온 사람에게 지금 칸 상태 */
     welcome(ws) {
-      for (const [id, i] of herbs) send(ws, { t: 'jm.bath.herbState', id, i })
+      for (const [id, h] of herbs) send(ws, { t: 'jm.bath.herbState', id, i: h.i, left: herbLeft(h) })
       // (11/27 코드 리뷰) 아직 아무도 안 탄 엘리베이터도 1층 상태를 보냄 → 혼자 모드로 다른 층에 있던 화면이 서버 층으로 맞춤
       for (const id of Object.keys(table)) get(id)
       for (const [id, lift] of lifts) {
@@ -94,6 +110,7 @@ export function createJmLifts({ broadcast, send, now = () => Date.now(), options
     },
     close() {
       for (const lift of lifts.values()) clearTimeout(lift.timer)
+      for (const h of herbs.values()) clearTimeout(h.timer)
     },
   }
 }
