@@ -397,7 +397,11 @@ function Elevator({ tower, playerRef }) {
   const P = LIFT_PAUSE
   const M = Math.max(1.5, Math.abs(levels[1] - levels[0]) / LIFT_AVG_SPEED)
   const TOTAL = 2 * D + 2 * P + M
-  const send = (t, extra = {}) => sendLift({ t, towerId: tower.id, ...extra })
+  // at: 이 화면이 알고 있는 층 (서버가 다시 켜져 엘리베이터 상태를 잊었을 때 이 층에서 시작하게)
+  const send = (t, extra = {}) => {
+    const s = state.current
+    sendLift({ t, towerId: tower.id, at: s.trip ? s.trip.to : s.at, ...extra })
+  }
 
   // 알림 받기 (멀티: 서버가 모두에게 / 혼자: 이 화면의 같은 규칙) → 모든 화면이 같은 장면
   useEffect(
