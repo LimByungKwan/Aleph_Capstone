@@ -90,6 +90,7 @@ export function HjSteamTrain({ item }) {
   const seats = useMemo(() => [...coachSeats(), ...loungeSeats()], [])
   const vehicle = useMemo(() => ({ id: item.id, label: '기차', stopped: true, w: CAR_W, l: 46, reach: 3.6, seats: [] }), [item.id])
   useEffect(() => (item.ride === false ? undefined : registerVehicle(vehicle)), [vehicle, item.ride])
+  // [11/30] 탈것 자리를 카메라보다 먼저 옮겨요 (1인칭 떨림 방지)
   useFrame(({ clock }) => {
     if (!ref.current) return
     // 터널에서 나와 22초 → 역 정차 16초 → 22초 달려 반대편 터널로 → 8초 뒤 다시
@@ -141,7 +142,7 @@ export function HjSteamTrain({ item }) {
       p.position.z = 10.2 - u * 1.4
       p.scale.setScalar(stopped ? 0.18 + u * 0.25 : 0.4 + u * 0.8)
     })
-  })
+  }, -2)
   const people = seats.filter((s) => s.taken)
   const inCoach = (s) => s.id.startsWith('c')
   return (

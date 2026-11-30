@@ -270,7 +270,8 @@ export function HjTramExhibit({ item }) {
   // 멈춰 선 전시 전차도 E로 빈자리에 앉을 수 있어요 (내리면 뒤쪽 문 앞)
   const vehicle = useMemo(() => ({ id: item.id, label: '전차', stopped: true, w, l, seats: [] }), [item.id, w, l])
   useEffect(() => registerVehicle(vehicle), [vehicle])
-  useFrame(() => updateVehicleWorld(vehicle, ref.current, seats, [0, 0.1, -l / 2 - 1.2]))
+  // [11/30] 탈것 자리를 카메라보다 먼저 옮겨요 (1인칭 떨림 방지)
+  useFrame(() => updateVehicleWorld(vehicle, ref.current, seats, [0, 0.1, -l / 2 - 1.2]), -2)
   return (
     <group ref={ref} scale={[sw / w, sh / h, sl / l]}>
       {/* 짧은 선로 */}

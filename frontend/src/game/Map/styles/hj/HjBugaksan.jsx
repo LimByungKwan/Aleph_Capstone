@@ -764,6 +764,8 @@ export function HjBugaksan() {
     // 고갯길 석등 (양쪽 석축 앞, 6m마다)
     for (let z = 5; z < BUGAK_DEPTH - 4; z += 7) {
       for (const x of [PASS.x0 + 0.7, PASS.x1 - 0.7]) {
+        // [11/30] 등산로 들머리(동쪽 석축이 비는 z 10.6~13.4) 앞 석등은 빼요 — 계단 입구를 가로막았어요
+        if (x > PASS.x1 - 1 && z > 9.6 && z < 14.4) continue
         lanterns.push({ p: [x, 0.35, z], s: [0.45, 0.7, 0.45], c: '#a9a294' })
         lanterns.push({ p: [x, 0.95, z], s: [0.55, 0.5, 0.55], c: '#c9c2b2' })
         lanterns.push({ p: [x, 1.32, z], s: [0.8, 0.18, 0.8], c: '#8f877a' })
@@ -831,7 +833,7 @@ export function HjBugaksan() {
       <Instances geometry={GEO.box} material={STONE_P} items={model.steps} />
       <Instances geometry={GEO.box} material={STONE_P} items={model.curbs} />
       <Instances geometry={GEO.box} material={STONE_P} items={model.posts} />
-      <TrailSign position={[PASS.x1 - 0.4, 1.35, 10.2]} rotation={-Math.PI / 2} text="⛰ 북악산 등산로 → 정상 전망대" />
+      <TrailSign position={[PASS.x1 - 0.4, 1.35, 8.9]} rotation={-Math.PI / 2} text="⛰ 북악산 등산로 → 정상 전망대" />
       {/* 정상 전망대: 팔각 나무 마루 + 난간 + 망원경 + 안내판, 가운데 팔각정 */}
       <ObservationDeck />
       <Pavilion />
