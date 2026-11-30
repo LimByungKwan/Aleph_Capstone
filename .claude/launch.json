@@ -17,9 +17,35 @@
       "port": 5173
     },
     {
+      "name": "frontend-mock",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "frontend",
+        "run",
+        "dev",
+        "--",
+        "--mode",
+        "mock",
+        "--port",
+        "5185",
+        "--strictPort"
+      ],
+      "port": 5185
+    },
+    {
       "name": "frontend-preview",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "frontend", "run", "preview", "--", "--port", "4173", "--strictPort"],
+      "runtimeArgs": [
+        "--prefix",
+        "frontend",
+        "run",
+        "preview",
+        "--",
+        "--port",
+        "4173",
+        "--strictPort"
+      ],
       "port": 4173
     },
     {
@@ -70,6 +96,44 @@
         "set VITE_API_URL=https://scenewalk-api.onrender.com&& npm --prefix frontend run dev -- --port 5180 --strictPort"
       ],
       "port": 5180
+    },
+    {
+      "name": "jmsea-fake-server",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:/Users/yoo60/AppData/Local/Temp/claude/83802cad173efdf9/c4ff6905-cf4a-48b6-b861-1271e1c4225c/scratchpad/jmsea-fake-server.mjs"
+      ],
+      "port": 4120,
+      "autoPort": false
+    },
+    {
+      "name": "frontend-jmsea-multi",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set VITE_API_URL=http://localhost:4120&& npm --prefix frontend run dev -- --port 5179 --strictPort"
+      ],
+      "port": 5179,
+      "autoPort": false
+    },
+    {
+      "name": "frontend-mock-nohmr",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "frontend",
+        "run",
+        "dev",
+        "--",
+        "--mode",
+        "mock",
+        "--config",
+        "C:/Users/yoo60/AppData/Local/Temp/claude/83802cad173efdf9/c4ff6905-cf4a-48b6-b861-1271e1c4225c/scratchpad/vite.nohmr.mjs",
+        "--port",
+        "5191",
+        "--strictPort"
+      ],
+      "port": 5191
     }
   ]
 }
