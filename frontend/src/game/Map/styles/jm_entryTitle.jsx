@@ -250,7 +250,11 @@ const CSS = `
 .jm-et__dark.is-on { opacity: 1; }
 .jm-et__flash { position: absolute; inset: 0; background: #fff8e6; opacity: 0; animation: jm-et-flash 1.6s ease-out; }
 .jm-et__title { position: absolute; left: 4%; top: max(210px, 26%); display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 6px;
-  animation: jm-et-out 0.9s ease-in 5s forwards; }
+  z-index: 1; animation: jm-et-out 0.9s ease-in 5s forwards; }
+/* 11/30 지민: 물·지도판 같은 복잡한 배경 위에서 글씨가 묻힘 → 글씨 뒤에 가장자리가 흐린 크림색 종이 판 */
+.jm-et__title::before { content: ''; position: absolute; inset: -14px -16px; z-index: -1; border-radius: 12px;
+  background: rgba(255,248,230,0.8); box-shadow: 0 0 22px 12px rgba(255,248,230,0.6);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); opacity: 0; animation: jm-et-fade 0.5s ease 0.2s forwards; }
 .jm-et__main { writing-mode: vertical-rl; font-family: 'Noto Serif KR', 'Nanum Myeongjo', 'Batang', 'AppleMyungjo', serif; font-weight: 700;
   font-size: clamp(24px, min(4.2vw, 5.4vh), 48px); line-height: 1.05; color: #1f1a14; letter-spacing: 0.08em;
   text-shadow: 0 0 18px rgba(255,248,230,0.9), 0 0 4px rgba(255,248,230,0.9); }
@@ -258,7 +262,7 @@ const CSS = `
   animation: jm-et-brush 0.55s cubic-bezier(.3,.7,.4,1) forwards; }
 .jm-et__main .jm-et__gap { display: inline-block; height: 0.45em; animation: none; opacity: 0; }
 .jm-et__col { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-top: 2.4em; margin-left: 4px; }
-.jm-et__sub { writing-mode: vertical-rl; font-family: 'Noto Serif KR', serif; font-size: 15px; letter-spacing: 0.35em; color: #3a2f24;
+.jm-et__sub { writing-mode: vertical-rl; font-family: 'Noto Serif KR', serif; font-size: 16px; font-weight: 700; letter-spacing: 0.3em; color: #2a2018;
   text-shadow: 0 0 10px rgba(255,248,230,0.95); opacity: 0; animation: jm-et-fade 0.8s ease 3.3s forwards; }
 .jm-et__seal { position: relative; width: clamp(44px, 6vh, 58px); aspect-ratio: 1; background: rgba(255,248,230,0.72); border-radius: 4px;
   opacity: 0; animation: jm-et-seal 0.32s cubic-bezier(.5,0,.75,0) 2.8s forwards, jm-et-shake 0.25s linear 3.1s; }
@@ -272,7 +276,7 @@ const CSS = `
 @keyframes jm-et-ink { 0% { opacity: 0.9; transform: translate(0, 0) } 100% { opacity: 0; transform: translate(var(--x), var(--y)) } }
 @keyframes jm-et-out { to { opacity: 0; transform: translateY(-8px) } }
 @media (prefers-reduced-motion: reduce) {
-  .jm-et__main span, .jm-et__sub, .jm-et__seal, .jm-et__ink { animation-duration: 0.01s; animation-delay: 0s !important; }
+  .jm-et__main span, .jm-et__sub, .jm-et__seal, .jm-et__ink, .jm-et__title::before { animation-duration: 0.01s; animation-delay: 0s !important; }
   .jm-et__flash { display: none; }
 }
 `
