@@ -286,6 +286,14 @@ function drawRoads(ctx, roads) {
   }
 }
 
+// 공연장 안내판에 돔 안쪽의 길과 건물 배치를 그립니다.
+export function drawKpopSignMap(ctx) {
+  drawRoads(ctx, layout.roads.filter(({ zone }) => zone === 'SG'))
+  for (const item of layout.buildings.filter(({ zone }) => zone === 'SG')) {
+    drawItem(ctx, item, (w, d) => roof(ctx, w, d, item.style === 'stage' ? '#70549a' : ROOF, true))
+  }
+}
+
 function drawMarkings(ctx) {
   for (const mark of layout.markings) {
     if (mark.type === 'line') {

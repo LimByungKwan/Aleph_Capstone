@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import Scene from './game/Scene.jsx'
 import UiRoot from './components/movieZone/UiRoot.jsx'
 import AdminLauncher from './components/admin/AdminLauncher.jsx'
-import { AuditionInteraction, CheerInteraction, StudioInteraction } from './components/sg/SgInteractionUi.jsx'
+import { AuditionInteraction, CheerInteraction, KpopPlacesInteraction, StudioInteraction } from './components/sg/SgInteractionUi.jsx'
 import KpopGuide from './components/sg/KpopGuide.jsx'
 import KeyHints from './components/sg/KeyHints.jsx'
 import ClockTowerMap from './components/sg/ClockTowerMap.jsx'
@@ -59,6 +59,7 @@ export default function App() {
       <StudioInteraction />
       <AdminLauncher />
       <CheerInteraction />
+      <KpopPlacesInteraction />
       <AuditionInteraction />
       <KpopGuide />
       <KeyHints />
