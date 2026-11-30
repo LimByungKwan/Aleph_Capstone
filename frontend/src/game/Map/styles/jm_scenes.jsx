@@ -534,44 +534,256 @@ export function WisteriaPath({ w, d }) {
 }
 
 // ── ④ 이끼 숲과 신령의 연못 ─────────────────────
-const POND = new THREE.MeshStandardMaterial({ color: '#3d6f6a', roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.9 })
-const MIST = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide })
-const SHAFT = new THREE.MeshBasicMaterial({ color: '#fff6d8', transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide })
+// (11/30 다시 만듦) 탁 트인 풀밭에 연못 하나였음 → 둘레를 고목·삼나무로 막고 머리 위 잎 지붕으로 어둑한 숲
+// 거목: 아래로 넓어지는 줄기 + 지느러미 판근 + 타고 오르는 이끼 + 늘어진 이끼 줄기
+// 연못: 물 안에 박혀 있던 바위를 치우고 물가에만 이끼 바위·갈대, 물 위 수련잎·흰 꽃 / 가운데 섬: 굽은 작은 고목
+// 가는 빛줄기 + 떠다니는 빛 알갱이 · 바닥 고사리(잎 여러 장)·버섯·쓰러진 이끼 통나무
+// 거목 자리·굵기, 연못 막이는 생성 스크립트 판정(jm_scene4_giant_*, jm_scene4_pond)과 같게 둠. 입구(골목 아치) = 로컬 x ≈ 2, +z 끝
+const POND = new THREE.MeshStandardMaterial({ color: '#2f6a66', roughness: 0.1, metalness: 0.25, transparent: true, opacity: 0.88 })
+const MIST = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.06, depthWrite: false, side: THREE.DoubleSide })
+const SHAFT = new THREE.MeshBasicMaterial({ color: '#fff6d8', transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide })
+const MOTE_MAT = mat('#fffbe0', { emissive: '#fff2b0', emissiveIntensity: 1.6 })
+const MOSS_HANG = mat('#8fb85a', { roughness: 1, flat: true })
+const FOREST_ENTRY_X = 2
+const GIANTS = [[-9, -6], [10.5, 5], [-11, 6]]
+
+// 판근 한 장: 줄기 옆에서 땅으로 휘어 내려가는 지느러미 (두께 0.28, 로컬 +x = 바깥)
+function buttressGeometry(reach = 1.9, ht = 2.4) {
+  const s = new THREE.Shape()
+  s.moveTo(0, 0)
+  s.lineTo(reach, 0)
+  s.quadraticCurveTo(reach * 0.25, ht * 0.15, 0, ht)
+  s.lineTo(0, 0)
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.28, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 1, curveSegments: 8 })
+  g.translate(0, 0, -0.14)
+  return g
+}
+
+function GiantTree({ seed }) {
+  const geo = useMemo(() => ({ fin: buttressGeometry(), finSmall: buttressGeometry(1.3, 1.7) }), [])
+  useEffect(() => () => Object.values(geo).forEach((g) => g.dispose()), [geo])
+  const hangs = useMemo(
+    () =>
+      range(16).map((i) => {
+        const a = rnd(seed * 31 + i) * Math.PI * 2
+        const r = 1.6 + rnd(seed * 37 + i) * 2.4
+        const len = 0.8 + rnd(seed * 41 + i) * 1.4
+        return { p: [Math.cos(a) * r, 9.2 - len / 2 + rnd(seed * 43 + i) * 0.8, Math.sin(a) * r], s: [0.07, len, 0.07], r: [Math.PI, 0, 0] }
+      }),
+    [seed],
+  )
+  return (
+    <group>
+      {/* 줄기: 아래로 넓어짐 (판정 반지름 1.2 안) */}
+      <mesh position={[0, 6, 0]} material={BARK_OLD}>
+        <cylinderGeometry args={[0.85, 1.2, 12, 14]} />
+      </mesh>
+      {/* 판근 6장 (큰 것·작은 것 번갈아) */}
+      {range(6).map((k) => {
+        const a = (k / 6) * Math.PI * 2 + seed
+        return (
+          <group key={k} position={[Math.cos(a) * 0.9, 0, Math.sin(a) * 0.9]} rotation={[0, -a, 0]}>
+            <mesh geometry={k % 2 ? geo.finSmall : geo.fin} material={k % 3 === 0 ? MOSS : BARK_OLD} />
+          </group>
+        )
+      })}
+      {/* 타고 오르는 이끼 (줄기 둘레 일부를 감싼 얇은 껍질) */}
+      {range(5).map((k) => (
+        <mesh key={k} material={MOSS} position={[0, 1.4 + k * 1.7, 0]} rotation={[0, seed + k * 1.3, 0]}>
+          <cylinderGeometry args={[1.2 - (k * 0.07 + 0.05) + 0.06, 1.2 - k * 0.07 + 0.06, 1.2 + (k % 2) * 0.6, 14, 1, true, 0, Math.PI * (0.7 + (k % 3) * 0.25)]} />
+        </mesh>
+      ))}
+      {/* 굵은 가지 2개 */}
+      {[0.6, 3.6].map((a, i) => (
+        <group key={i} position={[0, 8.6 + i * 0.8, 0]} rotation={[0, -a - seed, 0]}>
+          <mesh material={BARK_OLD} position={[1.4, 0.6, 0]} rotation={[0, 0, -1.05]} scale={[0.32, 3.2, 0.32]}>
+            <cylinderGeometry args={[0.65, 1, 1, 8]} />
+          </mesh>
+        </group>
+      ))}
+      {/* 늘어진 이끼 줄기 */}
+      <Instances geometry={GEO.cone} material={MOSS_HANG} items={hangs} />
+      {range(6).map((k) => (
+        <mesh key={k} geometry={GEO.ico} material={k % 2 ? LEAF_DEEP : LEAF} position={[(rnd(seed * 10 + k) - 0.5) * 7, 11 + rnd(seed * 10 + k + 5) * 3, (rnd(seed * 10 + k + 9) - 0.5) * 7]} scale={2.8 + rnd(k + seed) * 1.3} />
+      ))}
+    </group>
+  )
+}
+
 export function MossForest({ w, d, pond }) {
-  const giants = [[-9, -6], [10.5, 5], [-11, 6]]
-  const ferns = useMemo(() => range(70).map((i) => {
-    const x = (rnd(i + 900) - 0.5) * (w - 3)
-    const z = (rnd(i + 950) - 0.5) * (d - 3)
-    if (Math.hypot((x - pond.x) / pond.rx, (z - pond.z) / pond.rz) < 1.15) return null
-    return { p: [x, 0.25, z], s: [0.45, 0.3, 0.45], r: [0, rnd(i) * 6, 0] }
-  }).filter(Boolean), [w, d, pond])
+  const inPond = (x, z, k = 1) => Math.hypot((x - pond.x) / (pond.rx * k), (z - pond.z) / (pond.rz * k)) < 1
+  const nearGiant = (x, z, r) => GIANTS.some(([gx, gz]) => Math.hypot(x - gx, z - gz) < r)
+  const inEntry = (x, z) => z > d / 2 - 7 && Math.abs(x - FOREST_ENTRY_X) < 3
+  // 숲 벽: 둘레 두 줄 (삼나무 + 활엽 덩어리). 입구 앞은 비움
+  const forest = useMemo(() => {
+    const trunks = []
+    const cones = []
+    const blobs = []
+    const ring = (n, inset, salt) => {
+      for (let i = 0; i < n; i++) {
+        const t = i / n
+        const side = Math.floor(t * 4)
+        const u = (t * 4) % 1
+        const hx = w / 2 - inset
+        const hz = d / 2 - inset
+        const p = [[-hx + u * 2 * hx, -hz], [hx, -hz + u * 2 * hz], [hx - u * 2 * hx, hz], [-hx, hz - u * 2 * hz]][side]
+        const x = p[0] + (rnd(i + salt) - 0.5) * 1.2
+        const z = p[1] + (rnd(i * 3 + salt) - 0.5) * 1.2
+        if (inEntry(x, z) || nearGiant(x, z, 2.6)) continue
+        const h = 7 + rnd(i * 7 + salt) * 5
+        trunks.push({ p: [x, h * 0.35, z], s: [0.28, h * 0.7, 0.28], c: '#4a3a2c' })
+        if (i % 3 === 0) {
+          blobs.push({ p: [x, h * 0.75, z], s: [2.6, 2.0, 2.6], c: '#2f5a2c' }, { p: [x + 0.8, h * 0.9, z - 0.5], s: [2.0, 1.6, 2.0], c: '#3f6e34' })
+        } else {
+          for (let k = 0; k < 3; k++) cones.push({ p: [x, h * (0.48 + k * 0.17), z], s: [1.9 - k * 0.45, 2.4, 1.9 - k * 0.45], c: k % 2 ? '#2a4a2c' : '#1f3d26' })
+        }
+      }
+    }
+    ring(34, 0.9, 11)
+    ring(26, 2.7, 57)
+    // 눈높이 덤불 줄: 나무 밑동 사이로 보이던 뒤쪽 난간·줄 조명을 가림 (11/30 화면 확인)
+    const perim = 2 * (w + d) - 8
+    for (let i = 0; i < 60; i++) {
+      const t = i / 60
+      const side = Math.floor(t * 4)
+      const u = (t * 4) % 1
+      const hx = w / 2 - 1.6
+      const hz = d / 2 - 1.6
+      const [x, z] = [[-hx + u * 2 * hx, -hz], [hx, -hz + u * 2 * hz], [hx - u * 2 * hx, hz], [-hx, hz - u * 2 * hz]][side]
+      if (inEntry(x, z) || nearGiant(x, z, 2.2) || perim <= 0) continue
+      const s = 1.1 + rnd(i + 1900) * 0.6
+      blobs.push({ p: [x, s * 0.75, z], s: [s * 1.2, s, s * 1.2], c: i % 3 ? '#35603a' : '#2c5230' })
+    }
+    // 머리 위 잎 지붕: 가장자리 쪽 높은 곳을 덮어 가운데만 하늘이 트이게
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2
+      blobs.push({ p: [Math.cos(a) * (w / 2 - 4), 10.5 + rnd(i + 1500) * 1.5, Math.sin(a) * (d / 2 - 2.5)], s: [4.6, 1.3, 4.0], c: i % 2 ? '#2f5a2c' : '#26502a' })
+    }
+    return { trunks, cones, blobs }
+  }, [w, d])
+  // 바닥: 이끼 바위 (연못·거목·입구 길은 피함)
+  const rocks = useMemo(() => {
+    const out = []
+    for (let i = 0; i < 24 && out.length < 9; i++) {
+      const x = (rnd(i + 120) - 0.5) * (w - 6)
+      const z = (rnd(i + 140) - 0.5) * (d - 6)
+      if (inPond(x, z, 1.45) || nearGiant(x, z, 3) || inEntry(x, z)) continue
+      out.push({ p: [x, 0.25, z], s: 0.6 + rnd(i + 160) * 0.7, seed: i + 120 })
+    }
+    // 물가 이끼 바위 (연못 둘레)
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2 + 0.4
+      if (Math.sin(a) > 0.7) continue // 입구 쪽 물가는 비움
+      out.push({ p: [pond.x + Math.cos(a) * pond.rx * 1.12, 0.2, pond.z + Math.sin(a) * pond.rz * 1.12], s: 0.5 + rnd(k + 700) * 0.4, seed: k + 700 })
+    }
+    return out
+  }, [w, d, pond])
+  // 고사리: 한 포기 = 바깥으로 비스듬히 솟은 잎 7장
+  const ferns = useMemo(() => {
+    const out = []
+    for (let i = 0; i < 90 && out.length < 54 * 7; i++) {
+      const x = (rnd(i + 900) - 0.5) * (w - 3)
+      const z = (rnd(i + 950) - 0.5) * (d - 3)
+      if (inPond(x, z, 1.25) || nearGiant(x, z, 1.5) || inEntry(x, z)) continue
+      const size = 0.7 + rnd(i + 980) * 0.5
+      for (let k = 0; k < 7; k++) {
+        const yaw = (k / 7) * Math.PI * 2 + rnd(i) * 3
+        const pitch = 0.5 + rnd(i * 7 + k) * 0.4
+        const L = 0.6 * size
+        out.push({ p: [x + Math.cos(yaw) * (L / 2) * Math.cos(pitch), 0.06 + (L / 2) * Math.sin(pitch), z - Math.sin(yaw) * (L / 2) * Math.cos(pitch)], s: [L, 0.02, 0.16 * size], r: [0, yaw, pitch], c: k % 2 ? '#5f9a3a' : '#4f8a32' })
+      }
+    }
+    return out
+  }, [w, d, pond])
+  // 수련잎·흰 꽃, 물가 갈대
+  const pads = useMemo(
+    () =>
+      range(16).map((i) => {
+        const a = rnd(i + 1600) * Math.PI * 2
+        const r = 0.3 + rnd(i + 1610) * 0.55
+        return { p: [pond.x + Math.cos(a) * r * pond.rx, 0.145, pond.z + Math.sin(a) * r * pond.rz], s: [0.28 + rnd(i + 1620) * 0.15, 0.01, 0.28 + rnd(i + 1620) * 0.15], c: i % 2 ? '#3f8a5a' : '#4f9a5a' }
+      }),
+    [pond],
+  )
+  const flowers = useMemo(() => pads.filter((_, i) => i % 3 === 0).map((p) => ({ p: [p.p[0], 0.2, p.p[2]], s: [0.08, 0.06, 0.08], c: '#f6f2ea' })), [pads])
+  const reeds = useMemo(() => {
+    const out = []
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * Math.PI * 2 + 1.1
+      if (Math.sin(a) > 0.6) continue
+      const cx = pond.x + Math.cos(a) * pond.rx * 1.0
+      const cz = pond.z + Math.sin(a) * pond.rz * 1.0
+      for (let j = 0; j < 6; j++) {
+        const h = 0.9 + rnd(k * 6 + j + 1700) * 0.7
+        out.push({ p: [cx + (rnd(k * 6 + j + 1710) - 0.5) * 0.5, h / 2, cz + (rnd(k * 6 + j + 1720) - 0.5) * 0.5], s: [0.025, h, 0.025], r: [(rnd(j + k) - 0.5) * 0.2, 0, (rnd(j + k + 3) - 0.5) * 0.2], c: j % 2 ? '#7a9a3a' : '#8aa848' })
+      }
+    }
+    return out
+  }, [pond])
+  // 버섯 (줄기 + 갓)
+  const shrooms = useMemo(() => {
+    const spots = [[-7.4, -3.6], [-6.8, -3.2], [8.8, 3.1], [9.3, 2.5], [-9.6, 4.1], [4.8, -6.4], [5.3, -6.1], [-3.2, -7.4]]
+    return {
+      stems: spots.map(([x, z], i) => ({ p: [x, 0.08, z], s: [0.035, 0.16 + (i % 3) * 0.04, 0.035], c: '#efe6d2' })),
+      caps: spots.map(([x, z], i) => ({ p: [x, 0.16 + (i % 3) * 0.04, z], s: [0.11 + (i % 2) * 0.04, 0.07, 0.11 + (i % 2) * 0.04], c: i % 3 === 0 ? '#c9573a' : i % 3 === 1 ? '#d9a050' : '#b88a5a' })),
+    }
+  }, [])
+  // 떠다니는 빛 알갱이
+  const motes = useRef(null)
+  const moteSeeds = useMemo(() => range(36).map((i) => ({ x: (rnd(i + 1800) - 0.5) * (w - 8), z: (rnd(i + 1810) - 0.5) * (d - 6), y: 0.8 + rnd(i + 1820) * 3.5, p: rnd(i + 1830) * 6.28 })), [w, d])
+  const moteTmp = useMemo(() => new THREE.Object3D(), [])
   const ripple = useRef(null)
+  const islandTree = useMemo(() => {
+    const trunk = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.3, 0), new THREE.Vector3(0.15, 0.9, 0.05), new THREE.Vector3(-0.1, 1.5, -0.05), new THREE.Vector3(0.25, 2.1, 0.1), new THREE.Vector3(0.5, 2.6, 0)])
+    const branch = new THREE.CatmullRomCurve3([new THREE.Vector3(0.05, 1.6, 0), new THREE.Vector3(-0.4, 2.0, 0.1), new THREE.Vector3(-0.8, 2.25, 0.05)])
+    const roots = [0, 1, 2, 3].map((k) => {
+      const a = (k / 4) * Math.PI * 2 + 0.3
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.45, 0), new THREE.Vector3(Math.cos(a) * 0.35, 0.3, Math.sin(a) * 0.35), new THREE.Vector3(Math.cos(a) * 0.75, 0.12, Math.sin(a) * 0.75)]), 8, 0.06, 6, false)
+    })
+    return { trunk: new THREE.TubeGeometry(trunk, 20, 0.13, 7, false), branch: new THREE.TubeGeometry(branch, 10, 0.07, 6, false), roots }
+  }, [])
+  useEffect(() => () => [islandTree.trunk, islandTree.branch, ...islandTree.roots].forEach((g) => g.dispose()), [islandTree])
   useFrame(({ clock }) => {
-    if (ripple.current) ripple.current.position.y = 0.12 + Math.sin(clock.elapsedTime * 0.8) * 0.01
+    const t = clock.elapsedTime
+    if (ripple.current) ripple.current.position.y = 0.12 + Math.sin(t * 0.8) * 0.01
+    const m = motes.current
+    if (!m) return
+    moteSeeds.forEach((f, i) => {
+      moteTmp.position.set(f.x + Math.sin(t * 0.25 + f.p) * 0.8, f.y + Math.sin(t * 0.5 + f.p) * 0.4, f.z + Math.cos(t * 0.2 + f.p) * 0.8)
+      moteTmp.scale.setScalar(0.03 + 0.02 * Math.max(0, Math.sin(t * 1.2 + f.p)))
+      moteTmp.updateMatrix()
+      m.setMatrixAt(i, moteTmp.matrix)
+    })
+    m.instanceMatrix.needsUpdate = true
   })
   return (
     <group>
       <ScenePad w={w} d={d} color="#4f7a34" />
-      {/* 거대한 고목 3그루 (뿌리가 퍼진 이끼 낀 줄기) */}
-      {giants.map(([x, z], i) => (
+      {/* 숲 벽 + 잎 지붕 */}
+      <Instances geometry={GEO.cyl8} material={TUFT_MAT} items={forest.trunks} />
+      <Instances geometry={GEO.cone} material={TUFT_MAT} items={forest.cones} />
+      <Instances geometry={GEO.ico} material={TUFT_MAT} items={forest.blobs} />
+      {/* 거대한 고목 3그루 */}
+      {GIANTS.map(([x, z], i) => (
         <group key={i} position={[x, 0, z]}>
-          <Cyl p={[0, 6, 0]} rad={1.15} h={12} m={BARK_OLD} />
-          {range(5).map((k) => {
-            const a = (k / 5) * Math.PI * 2 + i
-            return <Cyl key={k} p={[Math.cos(a) * 1.3, 0.5, Math.sin(a) * 1.3]} rad={0.32} h={1.4} m={MOSS} r={[Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6]} />
-          })}
-          <Cyl p={[0, 1.2, 0]} rad={1.2} h={1.6} m={MOSS} />
-          {range(6).map((k) => (
-            <mesh key={k} geometry={GEO.ico} material={k % 2 ? LEAF_DEEP : LEAF} position={[(rnd(i * 10 + k) - 0.5) * 7, 11 + rnd(i * 10 + k + 5) * 3, (rnd(i * 10 + k + 9) - 0.5) * 7]} scale={2.8 + rnd(k + i) * 1.3} />
-          ))}
+          <GiantTree seed={i + 1} />
         </group>
       ))}
-      {/* 이끼 바위 + 고사리 */}
-      {range(10).map((i) => (
-        <Boulder key={i} p={[(rnd(i + 120) - 0.5) * (w - 4), 0.25, (rnd(i + 140) - 0.5) * (d - 4)]} s={0.6 + rnd(i + 160) * 0.8} moss seed={i + 120} />
+      {/* 이끼 바위 + 고사리 + 버섯 + 쓰러진 이끼 통나무 */}
+      {rocks.map((b, i) => (
+        <Boulder key={i} p={b.p} s={b.s} moss seed={b.seed} />
       ))}
-      <Instances geometry={GEO.cone} material={mat('#5f9a3a', { flat: true })} items={ferns} />
-      {/* 연못: 이끼 둑 + 물 + 가운데 작은 섬과 마른 나무 */}
+      <Instances geometry={GEO.box} material={TUFT_MAT} items={ferns} />
+      <Instances geometry={GEO.cyl8} material={TUFT_MAT} items={shrooms.stems} />
+      <Instances geometry={GEO.dome} material={TUFT_MAT} items={shrooms.caps} />
+      <group position={[6.2, 0, -7.2]} rotation={[0, 0.45, 0]}>
+        <Cyl p={[0, 0.32, 0]} rad={0.34} h={4.2} m={BARK_OLD} r={[0, 0, Math.PI / 2]} />
+        <mesh material={MOSS} position={[0.2, 0.5, 0]} rotation={[0, 0, Math.PI / 2]} scale={[0.36, 3.2, 0.36]}>
+          <cylinderGeometry args={[1, 1, 1, 10, 1, true, -Math.PI / 2, Math.PI]} />
+        </mesh>
+        <Cyl p={[-2.1, 0.32, 0]} rad={0.3} h={0.05} c="#8a6a48" r={[0, 0, Math.PI / 2]} />
+      </group>
+      {/* 연못: 이끼 둑 + 물 + 수련잎·꽃 + 갈대 + 가운데 섬과 굽은 작은 고목 */}
       <group position={[pond.x, 0, pond.z]}>
         <mesh position={[0, 0.06, 0]} scale={[pond.rx + 0.6, 1, pond.rz + 0.6]} material={MOSS}>
           <cylinderGeometry args={[1, 1, 0.12, 36]} />
@@ -579,23 +791,37 @@ export function MossForest({ w, d, pond }) {
         <mesh ref={ripple} position={[0, 0.12, 0]} scale={[pond.rx, 1, pond.rz]} material={POND}>
           <cylinderGeometry args={[1, 1, 0.02, 36]} />
         </mesh>
-        <mesh position={[1, 0.25, -0.5]} scale={[1.4, 0.4, 1.1]} material={MOSS}>
-          <sphereGeometry args={[1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        </mesh>
-        <Cyl p={[1, 1.6, -0.5]} rad={0.15} h={2.6} m={BARK_OLD} r={[0, 0, 0.15]} />
-        <Cyl p={[1.5, 2.6, -0.5]} rad={0.07} h={1.2} m={BARK_OLD} r={[0, 0, -0.8]} />
-        {range(3).map((i) => (
-          <mesh key={i} position={[0, 0.4 + i * 0.4, 0]} rotation={[-Math.PI / 2, 0, i]} material={MIST}>
+        <group position={[1, 0, -0.5]}>
+          <mesh position={[0, 0.2, 0]} scale={[1.4, 0.45, 1.1]} material={MOSS}>
+            <sphereGeometry args={[1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          </mesh>
+          <mesh geometry={islandTree.trunk} material={BARK_OLD} />
+          <mesh geometry={islandTree.branch} material={BARK_OLD} />
+          {islandTree.roots.map((g, i) => (
+            <mesh key={i} geometry={g} material={BARK_OLD} />
+          ))}
+          {[[0.55, 2.75, 0, 0.55], [-0.85, 2.35, 0.05, 0.45], [0.1, 2.4, 0.25, 0.4]].map(([x, y, z, s], i) => (
+            <mesh key={i} geometry={GEO.ico} material={i % 2 ? LEAF : LEAF_DEEP} position={[x, y, z]} scale={[s, s * 0.7, s]} />
+          ))}
+        </group>
+        {range(2).map((i) => (
+          <mesh key={i} position={[0, 0.35 + i * 0.45, 0]} rotation={[-Math.PI / 2, 0, i]} material={MIST}>
             <circleGeometry args={[pond.rx * (1.1 + i * 0.15), 24]} />
           </mesh>
         ))}
       </group>
-      {/* 숲 사이 빛줄기 */}
-      {[[-3, 2], [6, -4], [-6, -2]].map(([x, z], i) => (
-        <mesh key={i} position={[x, 6, z]} rotation={[0.25, i, 0.15]} material={SHAFT}>
-          <cylinderGeometry args={[0.6, 2.2, 12, 10, 1, true]} />
+      <Instances geometry={GEO.cyl8} material={TUFT_MAT} items={pads} />
+      <Instances geometry={GEO.ico} material={TUFT_MAT} items={flowers} />
+      <Instances geometry={GEO.cyl8} material={TUFT_MAT} items={reeds} />
+      {/* 잎 사이로 내리는 가는 빛줄기 + 떠다니는 빛 알갱이 */}
+      {[[-3, 2, 0.2], [5.5, -3.5, -0.15], [-6, -2, 0.1], [2.5, 4.5, -0.2], [0.5, -1.5, 0.05]].map(([x, z, tilt], i) => (
+        <mesh key={i} position={[x, 5.5, z]} rotation={[tilt, i, tilt * 0.8]} material={SHAFT}>
+          <cylinderGeometry args={[0.25, 0.85, 11, 10, 1, true]} />
         </mesh>
       ))}
+      <instancedMesh ref={motes} args={[null, MOTE_MAT, moteSeeds.length]} frustumCulled={false}>
+        <sphereGeometry args={[1, 6, 4]} />
+      </instancedMesh>
     </group>
   )
 }
