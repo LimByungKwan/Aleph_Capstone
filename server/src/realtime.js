@@ -50,6 +50,10 @@ const DEFAULTS = {
   // 메시지 1개 최대 크기. 첫 인사(hello)에 로그인 토큰(JWT)이 들어가 1KB를 넘는 계정이 있음
   //   (11/30 지민_테스트 hello 1.1KB → 1024에서 1009로 끊겨 멀티에 못 들어옴) → 넉넉히 4KB. 다른 메시지는 수백 바이트
   maxPayloadBytes: 4096,
+  // [혜진 11/30] 계정당 멀티 연결 1개 (true: 같은 계정이 새 창으로 들어오면 이전 창을 4002로 끊음)
+  //   false: 같은 계정의 여러 창(탭·로컬+배포)이 모두 멀티에 남아 서로 보여요 (시연·테스트용). 배포 서버(index.js)는 false
+  //   다른 기기 로그인을 끊는 정책(4001 · DB session_ok)은 이 값과 상관없이 그대로예요
+  onePerUser: true,
 }
 
 const CHARACTER_RE = /^[a-z0-9_-]{1,32}$/
@@ -220,12 +224,12 @@ export function attachRealtime(httpServer, { supabase, allowedOrigins = [], opti
         // 정원: 이미 들어와 있는 사람 수 (같은 계정의 이전 연결은 곧 끊기므로 빼고 셈) → 차면 안내 후 4003으로 끊음
         //   화면은 4003을 보고 "정원이 차서 혼자 둘러보는 중" 안내 + 30초마다 다시 시도
         let inside = 0
-        for (const p of peers.values()) if (p !== peer && p.ready && !(peer.userId && p.userId === peer.userId)) inside++
+        for (const p of peers.values()) if (p !== peer && p.ready && !(cfg.onePerUser && peer.userId && p.userId === peer.userId)) inside++
         if (inside >= cfg.maxPeers) {
           send(ws, { t: 'full', max: cfg.maxPeers })
           return ws.close(CLOSE_FULL, 'full')
         }
-        closeUser(peer.userId, CLOSE_ELSEWHERE, 'opened elsewhere', ws) // 새 연결 우선 (로그인 정책과 같은 방향)
+        if (cfg.onePerUser) closeUser(peer.userId, CLOSE_ELSEWHERE, 'opened elsewhere', ws) // 새 연결 우선 (로그인 정책과 같은 방향)
         clearTimeout(helloTimer)
         peer.ready = true
         const others = [...peers.values()].filter((p) => p !== peer && p.ready).map(publicPeer)

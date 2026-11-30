@@ -317,3 +317,48 @@ describe('멀티 접속', () => {
     await Promise.all([guest.closed, admin.closed, late.closed])
   })
 })
+
+describe('onePerUser: false (배포 설정): 같은 계정 여러 창이 모두 남아 서로 보여요', () => {
+  let srv
+  let rt
+  let wsUrl
+  before(async () => {
+    srv = createServer()
+    rt = attachRealtime(srv, { supabase: { anon: fakeClient, asUser: fakeClient }, allowedOrigins: [ORIGIN], options: { allowGuests: false, onePerUser: false } })
+    srv.listen(0)
+    await new Promise((r) => srv.once('listening', r))
+    wsUrl = `ws://127.0.0.1:${srv.address().port}${REALTIME_PATH}`
+  })
+  after(() => {
+    rt.close()
+    srv.close()
+  })
+  const enter = async () => {
+    const ws = new WebSocket(wsUrl, { origin: ORIGIN })
+    const inbox = []
+    ws.on('message', (raw) => inbox.push(JSON.parse(raw.toString())))
+    const closed = new Promise((resolve) => ws.once('close', (code) => resolve(code)))
+    await new Promise((r) => ws.once('open', r))
+    ws.send(JSON.stringify({ t: 'hello', token: GOOD }))
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('welcome 안 옴')), 1000)
+      const check = () => (inbox.some((m) => m.t === 'welcome') ? (clearTimeout(timer), resolve()) : setTimeout(check, 10))
+      check()
+    })
+    return { ws, inbox, closed }
+  }
+
+  test('같은 계정 두 창: 둘 다 접속 유지, 나중 창은 앞 창을 welcome에서 보고 앞 창은 join을 받아요', async () => {
+    const a = await enter()
+    const b = await enter()
+    assert.equal(rt.count(), 2)
+    const welcomeB = b.inbox.find((m) => m.t === 'welcome')
+    assert.equal(welcomeB.peers.length, 1)
+    await new Promise((r) => setTimeout(r, 50))
+    assert.ok(a.inbox.some((m) => m.t === 'join'))
+    assert.equal(a.ws.readyState, WebSocket.OPEN)
+    a.ws.close()
+    b.ws.close()
+    await Promise.all([a.closed, b.closed])
+  })
+})
