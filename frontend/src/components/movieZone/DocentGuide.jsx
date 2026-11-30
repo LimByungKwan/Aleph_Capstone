@@ -7,8 +7,8 @@ import { lastPlayerPosition } from './hjAreas.js'
 import { usePalaceSeatStore } from './palaceSeating.js'
 import { useSpecialAccess } from './specialAccessStore.js'
 import { useGameStore } from '../../store/gameStore.js'
-import { DOCENT_FADE_MS, LEAVE_RADIUS, stopToStart, useDocentTour } from './docentTour.js'
-import { personaFor } from './timeDocent.js'
+import { DOCENT_FADE_MS, GUIDE_UI, LEAVE_RADIUS, localizedStop, stopToStart, useDocentTour } from './docentTour.js'
+import { DOCENT_LANGS, personaFor } from './timeDocent.js'
 
 // [3. 개발 > 프론트엔드] AI 해설사 등장 해설 (혜진 영화·드라마 구역 · 경복궁 / 경성거리)
 // DocentGuideScene: 3D 해설사 (경복궁 = 한복 해설사, 경성거리 = 양복·중절모 안내원) + 머리 위 말풍선
@@ -107,6 +107,7 @@ function Figure({ area, armRef }) {
 export function DocentGuideScene() {
   const camera = useThree((s) => s.camera)
   const active = useDocentTour((s) => s.active)
+  const lang = useDocentTour((s) => s.lang)
   const root = useRef(null)
   const body = useRef(null)
   const arm = useRef(null)
@@ -170,7 +171,8 @@ export function DocentGuideScene() {
 
   if (!active) return null
   const persona = personaFor(active.stop.area)
-  const line = active.lines[active.idx]
+  const loc = localizedStop(active.stop, lang)
+  const line = loc.lines[active.idx]
   return (
     <group ref={root} position={active.pos} rotation-y={active.yaw}>
       <mesh ref={ring} geometry={GEO.ring} material={RING} rotation-x={-Math.PI / 2} position={[0, 0.04, 0]} />
@@ -179,8 +181,8 @@ export function DocentGuideScene() {
       </group>
       <Html portal={labelLayer} position={[0, 1.95, 0]} center zIndexRange={[40, 20]}>
         <div className={`hj-guide-bubble${active.leavingAt ? ' is-leaving' : ''}`}>
-          <span className="hj-guide-bubble__who">{persona.icon} {persona.name.easy}</span>
-          <p key={active.idx}>{line ?? `${active.stop.name} 이야기는 여기까지예요. 더 궁금하면 물어보세요!`}</p>
+          <span className="hj-guide-bubble__who">{persona.icon} {persona.name[lang] ?? persona.name.easy}</span>
+          <p key={`${lang}${active.idx}`}>{line ?? (GUIDE_UI[lang] ?? GUIDE_UI.easy).bubbleDone(loc.name)}</p>
         </div>
       </Html>
     </group>
@@ -194,8 +196,10 @@ const speakable = (text) => text.replace(/[\p{Extended_Pictographic}️"]/gu, ''
 export function DocentGuideCard() {
   const active = useDocentTour((s) => s.active)
   const muted = useDocentTour((s) => s.muted)
+  const lang = useDocentTour((s) => s.lang)
   const idx = active?.idx
-  const lines = active?.lines
+  const loc = active ? localizedStop(active.stop, lang) : null
+  const lines = loc?.lines
   const leaving = Boolean(active?.leavingAt)
   const key = active ? `${active.stop.id}:${active.startedAt}:${idx}` : ''
 
@@ -226,7 +230,7 @@ export function DocentGuideCard() {
     if (canSpeak) {
       synth.cancel()
       const u = new SpeechSynthesisUtterance(speakable(line))
-      u.lang = 'ko-KR'
+      u.lang = DOCENT_LANGS.find((l) => l.id === lang)?.speech ?? 'ko-KR'
       u.onend = advance
       u.onerror = advance
       synth.speak(u)
@@ -240,7 +244,7 @@ export function DocentGuideCard() {
       clearTimeout(wait)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, muted, leaving])
+  }, [key, muted, leaving, lang])
 
   useEffect(() => () => globalThis.speechSynthesis?.cancel(), [])
 
@@ -248,31 +252,41 @@ export function DocentGuideCard() {
   const tour = useDocentTour.getState()
   const persona = personaFor(active.stop.area)
   const finished = idx >= lines.length
+  const U = GUIDE_UI[lang] ?? GUIDE_UI.easy
+  const who = persona.name[lang] ?? persona.name.easy
   return (
-    <div className="hj-guide-card ui-interactive" role="region" aria-label={`${persona.name.easy} 해설`}>
+    <div className="hj-guide-card ui-interactive" role="region" aria-label={`${who} · ${loc.name}`}>
       <div className="hj-guide-card__head">
         <span className="hj-guide-card__icon" aria-hidden="true">{persona.icon}</span>
         <div className="hj-guide-card__text">
-          <strong>{persona.name.easy} · {active.stop.name}</strong>
-          <span className="hj-guide-card__progress">{finished ? '해설 끝' : `${idx + 1} / ${lines.length}`}</span>
+          <strong>{who} · {loc.name}</strong>
+          <span className="hj-guide-card__progress">{finished ? U.end : `${idx + 1} / ${lines.length}`}</span>
         </div>
         <div className="hj-guide-card__actions">
           {!finished && (
             <>
-              <button type="button" onClick={() => tour.setMuted(!muted)} aria-label={muted ? '목소리 켜기' : '목소리 끄기'} title={muted ? '목소리 켜기' : '목소리 끄기'}>
+              <button type="button" onClick={() => tour.setMuted(!muted)} aria-label={muted ? U.muteOn : U.muteOff} title={muted ? U.muteOn : U.muteOff}>
                 {muted ? '🔇' : '🔊'}
               </button>
-              <button type="button" onClick={() => tour.next()} aria-label="다음 해설" title="다음 해설">⏭</button>
+              <button type="button" onClick={() => tour.next()} aria-label={U.next} title={U.next}>⏭</button>
             </>
           )}
-          <button type="button" className="is-primary" onClick={() => tour.openChat()}>💬 더 물어보기</button>
-          <button type="button" onClick={() => tour.end()} aria-label="해설 그만 듣기" title="그만 듣기 (Esc)">✕</button>
+          <button type="button" className="is-primary" onClick={() => tour.openChat()}>{U.more}</button>
+          <button type="button" onClick={() => tour.end()} aria-label={U.stop} title={U.stop}>✕</button>
         </div>
       </div>
       {/* [11/30] 지금 해설하는 말을 큰 자막으로 (말풍선이 화면 밖이어도 한눈에 보이게) */}
-      <p className="hj-guide-card__line" key={idx} aria-live="polite">
-        {finished ? `${active.stop.name} 이야기는 여기까지예요. 더 궁금하면 [💬 더 물어보기]를 눌러 보세요!` : lines[idx]}
+      <p className="hj-guide-card__line" key={`${lang}${idx}`} aria-live="polite">
+        {finished ? U.done(loc.name) : lines[idx]}
       </p>
+      {/* 해설 언어 고르기 (채팅 탭과 같은 언어) */}
+      <div className="hj-guide-card__langs" role="group" aria-label={U.lang}>
+        {DOCENT_LANGS.map((l) => (
+          <button key={l.id} type="button" aria-pressed={lang === l.id} className={lang === l.id ? 'is-on' : ''} onClick={() => tour.setLang(l.id)}>
+            {l.label}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
