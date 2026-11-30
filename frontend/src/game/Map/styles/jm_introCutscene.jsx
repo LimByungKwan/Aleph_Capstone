@@ -11,7 +11,7 @@ import { KEYBOARD_MAP } from '../../Player/Player.jsx'
 // 언제 나오나: 입구 쪽에서 터널에 처음 들어설 때 한 번 (이 브라우저 기준, localStorage). ESC·Space·Enter·클릭으로 건너뛰기
 // 끝나면 플레이어는 터널 입구에 서 있음(마지막 컷이 그 캐릭터 뒤 카메라 자리로 내려앉으며 이어짐). 터널을 나서면 jm_entryTitle의 세로쓰기 제목이 이어서 뜸 (그래서 마지막 자막 없음)
 // 「등불이 꺼짐」은 화면 전체 색 빼기(캔버스 CSS filter)로 표현. 좌표 = shared/places.json 명장면 위치(월드 좌표)
-// 개발 중에만: 왼쪽 아래 「▶ 컷신 시험」 버튼, 콘솔 window.__jmIntro(), 다시 자동 재생 보려면 window.__jmIntroReset()
+// 개발 중에만: 콘솔 window.__jmIntro(), 다시 자동 재생 보려면 window.__jmIntroReset() (11/30 왼쪽 아래 「▶ 컷신 시험」 버튼은 뺌)
 
 const SEEN_KEY = 'jm-intro-seen-v1'
 const FADE = 0.35 // 컷 사이 암전(초)
@@ -198,7 +198,7 @@ export function JmIntroCutscene({ anchor, len = 18, hw = 4 }) {
   }, [])
 
   useEffect(() => {
-    root.current?.render(<Overlay state={state} fadeRef={fadeEl} warmRef={warmEl} onStart={start} onSkip={stop} />)
+    root.current?.render(<Overlay state={state} fadeRef={fadeEl} warmRef={warmEl} onSkip={stop} />)
   }, [state])
 
   // 재생 중: 걷기 키를 막고(캐릭터가 안 움직이게), 건너뛰기 키만 받음
@@ -331,18 +331,13 @@ function stopSteps(audio) {
   audio.current = null
 }
 
-function Overlay({ state, fadeRef, warmRef, onStart, onSkip }) {
+function Overlay({ state, fadeRef, warmRef, onSkip }) {
   const shot = SHOTS[state.shot]
   return (
     <>
       <style>{CSS}</style>
       {/* 저녁빛 겹침: 끝난 뒤에도 천천히 사라져야 해서 재생 여부와 상관없이 항상 둠 (평소엔 opacity 0) */}
       <div ref={warmRef} className="jm-it__warm" aria-hidden="true" />
-      {import.meta.env.DEV && !state.on ? (
-        <button type="button" className="jm-it__test" onClick={onStart}>
-          ▶ 컷신 시험
-        </button>
-      ) : null}
       {state.on ? (
         <div className="jm-it" onClick={onSkip} role="presentation">
           <div className="jm-it__bar jm-it__bar--top" />
@@ -388,7 +383,5 @@ body.jm-it-playing #root div[aria-hidden="true"][style*="top: 64px"][style*="z-i
 .jm-it__lines > div { opacity: 0; animation: jm-it-line .8s ease-out forwards; }
 @keyframes jm-it-line { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .jm-it__skip { position: absolute; right: 20px; bottom: calc(11vh - 30px); color: rgba(255,255,255,.55); font-size: 12px; pointer-events: none; }
-.jm-it__test { position: fixed; left: 16px; bottom: 64px; z-index: 2147483000; padding: 8px 12px; border: 0; border-radius: 8px;
-  background: rgba(20,20,30,.78); color: #fff; font-size: 13px; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .jm-it__lines > div { animation: none; opacity: 1; } }
 `

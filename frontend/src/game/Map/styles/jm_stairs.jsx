@@ -6,7 +6,7 @@ import { Box, mat } from './kit.jsx'
 // (공용 Terrain.jsx는 고치지 않음: 단을 지형 계단보다 1~2cm 크게 그려서 회색 기본 단을 덮음)
 // item.position = 계단 시작점 [x, z], item.dress = { from: [0, 0, 높이], to: [상대 x, 상대 z, 높이], width, variant, stepHeight? }
 // (소품 위치를 계단 자리에 둬야 거리 컬링에 맞게 그려짐)
-//   variant A 자연석 / B 붉은 목조 / C 이끼 정원 / D 참배길 / E 등불 계단 — 모두 옆 가드 없음
+//   variant A 자연석 / B 붉은 목조 / C 이끼 정원 / D 참배길 / E 등불 계단 / W 완전 목조(낡은 나무) — 모두 옆 가드 없음
 
 const rand = (n) => {
   const x = Math.sin(n * 91.7 + 17.3) * 43758.5453
@@ -68,6 +68,7 @@ export function JmStairDress({ item }) {
       {variant === 'C' && <MossGarden steps={steps} w={w} depth={depth} ah={ah} L={L} ground={ground} />}
       {variant === 'D' && <Approach steps={steps} w={w} depth={depth} ah={ah} L={L} bh={bh} />}
       {variant === 'E' && <LanternSteps steps={steps} w={w} depth={depth} ah={ah} L={L} ground={ground} />}
+      {variant === 'W' && <TimberWood steps={steps} w={w} depth={depth} ah={ah} L={L} bh={bh} />}
     </group>
   )
 }
@@ -131,6 +132,60 @@ function RedWood({ steps, w, depth, ah }) {
             <Box p={[0, ah + hgt / 2, zb]} s={[w + 0.22, hgt, 0.06]} m={VERMILION} />
             {[0.12, hgt - 0.1].map((yy) => <Box key={yy} p={[0, ah + yy, zb + 0.04]} s={[w + 0.24, 0.14, 0.05]} m={WOOD_TREAD} />)}
             {[-1, 0, 1].map((k) => <Box key={k} p={[k * (w / 2 + 0.05), ah + hgt / 2, zb + 0.04]} s={[0.12, hgt, 0.06]} m={WOOD_TREAD} />)}
+          </group>
+        )
+      })()}
+    </group>
+  )
+}
+
+// W. 완전 목조 (11/30 지민 요청 — 보일러실 절벽 바깥 계단, 영화 속 칠 안 한 낡은 나무 계단)
+//   단마다 널 두 장(틈) + 나무 챌판, 양옆은 비스듬한 굵은 옆보 + 세로 널 덧댐(공용 지형 계단의 회색 덩어리를 나무로 덮음)
+const TIMBER = ['#8a7560', '#7f6b56', '#94806a', '#857059'].map((c) => mat(c, { roughness: 0.95 }))
+const TIMBER_DK = mat('#5e4b3a', { roughness: 1 })
+const TIMBER_BEAM = mat('#6a5644', { roughness: 0.95 })
+function TimberWood({ steps, w, depth, ah, L, bh }) {
+  const rise = bh - ah
+  const slope = Math.atan2(rise, L)
+  const len = Math.hypot(L, rise)
+  const battens = Array.from({ length: Math.max(1, Math.floor(L / 0.9)) }, (_, k) => (k + 0.5) * (L / Math.max(1, Math.floor(L / 0.9))))
+  return (
+    <group>
+      {steps.map(({ z, top, i }) => {
+        const pd = (depth + 0.04) / 2
+        return (
+          <group key={i}>
+            <Box p={[0, (ah + top - 0.06) / 2, z]} s={[w + 0.02, top - 0.06 - ah + 0.01, depth + 0.02]} m={TIMBER_DK} />
+            {[0, 1].map((k) => (
+              <Box key={k} p={[0, top - 0.025, z - depth / 2 - 0.01 + pd * (k + 0.5)]} s={[w + 0.04, 0.06, pd - 0.025]} m={TIMBER[(i + k) % TIMBER.length]} />
+            ))}
+            <Box p={[0, top - 0.11, z - depth / 2 - 0.005]} s={[w + 0.02, 0.1, 0.03]} m={TIMBER[(i + 2) % TIMBER.length]} />
+            {[-1, 1].map((side) => (
+              <Box key={side} p={[side * (w / 2 + 0.05), (ah + top) / 2, z]} s={[0.08, top - ah + 0.02, depth + 0.02]} m={TIMBER[(i + 3) % TIMBER.length]} />
+            ))}
+          </group>
+        )
+      })}
+      {/* 양옆 비스듬한 옆보 (발판 위로 살짝) + 세로 덧댄 널 */}
+      {[-1, 1].map((side) => (
+        <group key={`s${side}`}>
+          <Box p={[side * (w / 2 + 0.11), (ah + bh) / 2 + 0.06, L / 2]} s={[0.1, 0.24, len]} r={[-slope, 0, 0]} m={TIMBER_BEAM} />
+          {battens.map((z) => {
+            const yTop = ah + rise * (z / L)
+            return <Box key={z} p={[side * (w / 2 + 0.1), (ah + yTop) / 2, z]} s={[0.04, yTop - ah, 0.12]} m={TIMBER_BEAM} />
+          })}
+        </group>
+      ))}
+      {/* 맨 위 칸 뒷면 마감: 나무 판 + 띠 */}
+      {(() => {
+        const last = steps[steps.length - 1]
+        if (!last) return null
+        const zb = last.z + depth / 2 + 0.04
+        const hgt = last.top - ah
+        return (
+          <group>
+            <Box p={[0, ah + hgt / 2, zb]} s={[w + 0.22, hgt, 0.06]} m={TIMBER_DK} />
+            {[-1, 0, 1].map((k) => <Box key={k} p={[k * (w / 2 + 0.05), ah + hgt / 2, zb + 0.04]} s={[0.12, hgt, 0.06]} m={TIMBER_BEAM} />)}
           </group>
         )
       })()}

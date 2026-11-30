@@ -1,3 +1,4 @@
+import { JmSeaLimit } from './jm_seaLimit.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
@@ -45,6 +46,8 @@ export function JmGuestLifts({ playerRef }) {
       {LIFTS.map((item) => <GuestLift key={item.id} item={item} playerRef={playerRef} />)}
       {/* (11/27) 같은 여관 2층 연회장 미닫이도 물리 안에서 그림 (Scene.jsx는 안 고치려고 여기서 같이) */}
       <JmBanquetDoors playerRef={playerRef} />
+      {/* (11/30) 바다에서 만들어 둔 곳을 벗어나면 깊은 물에서 밀려남 (jm_seaLimit.jsx) — 캐릭터 몸이 필요해서 여기서 같이 그림 */}
+      <JmSeaLimit playerRef={playerRef} />
     </>
   )
 }
