@@ -3,6 +3,8 @@ import * as THREE from 'three'
 import { hipRoofGeometry } from './geometry.js'
 import { getBusSignTexture, getJpSignTexture, GlowMaterial } from './jm_landmarks.jsx'
 import { RainStop } from './jm_activities.jsx'
+import { CatBusArrival } from './jm_catBus.jsx'
+import { GEO, Instances, mat, seeded } from './kit.jsx'
 
 // 애니메이션 구역(JM) 전용: 들어갈 수 있는 가게 + 가게 겉모습. 담당: 지민
 //
@@ -641,23 +643,113 @@ export function JmCollider() {
 
 // ── 시골 버스 정류장 (나무 대기소 + 둥근 표지판) ───────────
 // item.signs[0].text = 정류장 이름. size 예: [3, 2.6, 1.6]
+// 대기소 크기(w·h·d)는 그대로 둠 → 둘레 충돌·비 내리는 범위(RainStop) 안 바뀜. 로컬 +z = 트인 앞쪽
+const SHELTER_MAT = mat('#ffffff', { roughness: 0.95, flat: true }) // 흰색 + 부품마다 색(c)을 곱함
+const PUDDLE_MAT = mat('#8fa4aa', { roughness: 0.12, metalness: 0.35 }) // 물웅덩이: 매끈하게 하늘빛 반사
+const ROOF_TILT = 0.18
+const PLANK = ['#8b6b47', '#94744e', '#7f6140', '#9b7a52', '#86673f']
+const RUST = ['#9a5f3c', '#8d5a3a', '#a7683f', '#7f4e30']
+
+function busShelterParts(w, h, d) {
+  const rnd = seeded(4021)
+  const pick = (arr) => arr[Math.floor(rnd() * arr.length)]
+  const body = []
+  const roof = []
+  const puddles = []
+  const back = -d / 2 + 0.05
+  const sinT = Math.sin(ROOF_TILT)
+  // 기둥: 지붕이 앞쪽으로 들려 있어서 앞 기둥은 길게, 뒤 기둥은 짧게 (예전엔 뒤 기둥 끝이 지붕을 뚫고 나왔음)
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const x = (sx * (w - 0.1)) / 2
+      const z = (sz * (d - 0.1)) / 2
+      const top = h + 0.05 + z * sinT - 0.03
+      body.push({ p: [x, top / 2, z], s: [0.12, top, 0.12], c: '#4e3a28' })
+      body.push({ p: [x, 0.07, z], s: [0.26, 0.14, 0.26], c: pick(['#8d8a82', '#7d7a72', '#97948a']) }) // 주춧돌
+    }
+  }
+  // 뒷벽: 어두운 안판 + 세로 판자(판마다 색·높이 조금씩 다르게, 사이 틈) + 가로대
+  const wallY0 = 0.26
+  const wallH = h * 0.8
+  body.push({ p: [0, wallY0 + wallH / 2, back - 0.02], s: [w - 0.1, wallH, 0.02], c: '#3b2a1c' })
+  const n = Math.round((w - 0.12) / 0.2)
+  const pw = (w - 0.12) / n
+  for (let i = 0; i < n; i++) {
+    const ph = wallH - rnd() * 0.08
+    body.push({ p: [-(w - 0.12) / 2 + pw * (i + 0.5), wallY0 + ph / 2, back + 0.01], s: [pw - 0.025, ph, 0.035], c: pick(PLANK) })
+  }
+  body.push({ p: [0, 1.3, back + 0.045], s: [w - 0.14, 0.09, 0.03], c: '#6b5236' })
+  body.push({ p: [0, wallY0 + wallH - 0.05, back + 0.045], s: [w - 0.14, 0.08, 0.03], c: '#6b5236' })
+  // 옆벽 반쪽 (양옆, 허리 높이까지): 비를 피하는 곳처럼 보이게. 앞쪽은 트여 있음
+  const sideH = 1.05
+  const sn = Math.round((d - 0.2) / 0.2)
+  const sp = (d - 0.2) / sn
+  for (const sx of [-1, 1]) {
+    const x = sx * (w / 2 - 0.05)
+    for (let i = 0; i < sn; i++) {
+      const ph = sideH - rnd() * 0.06
+      body.push({ p: [x, wallY0 + ph / 2, -(d - 0.2) / 2 + sp * (i + 0.5)], s: [0.035, ph, sp - 0.025], c: pick(PLANK) })
+    }
+    body.push({ p: [x, wallY0 + sideH + 0.03, 0], s: [0.06, 0.06, d - 0.1], c: '#6b5236' }) // 옆벽 위 테
+  }
+  // 벤치: 앉는 판 + 앞 테 + 다리 3개 + 등판(뒷벽 앞)
+  const seatZ = back + 0.3
+  body.push({ p: [0, 0.45, seatZ], s: [w - 0.3, 0.06, 0.4], c: '#7d6142' })
+  body.push({ p: [0, 0.4, seatZ + 0.19], s: [w - 0.3, 0.08, 0.03], c: '#6b5236' })
+  for (const lx of [-(w - 0.5) / 2, 0, (w - 0.5) / 2]) body.push({ p: [lx, 0.21, seatZ + 0.1], s: [0.07, 0.42, 0.07], c: '#4e3a28' })
+  body.push({ p: [0, 0.78, back + 0.07], s: [w - 0.3, 0.12, 0.03], c: '#7d6142' })
+  // 시간표 (왼쪽 벽): 빛바랜 종이 + 초록 머리띠 + 줄
+  body.push({ p: [-0.75, 1.72, back + 0.06], s: [0.62, 0.46, 0.012], c: '#e6dfcb' })
+  body.push({ p: [-0.75, 1.9, back + 0.068], s: [0.62, 0.1, 0.006], c: '#1f4f30' })
+  for (let i = 0; i < 4; i++) body.push({ p: [-0.75 - (i === 3 ? 0.08 : 0), 1.79 - i * 0.075, back + 0.068], s: [i === 3 ? 0.36 : 0.5, 0.018, 0.004], c: '#8a8270' })
+  // 낡은 양철 광고판 (오른쪽 벽, 가상 그림): 노란 테 + 남색 바탕 + 노란 동그라미 + 아래 녹물 자국
+  body.push({ p: [0.7, 1.68, back + 0.06], s: [0.52, 0.38, 0.015], c: '#c9a640' })
+  body.push({ p: [0.7, 1.68, back + 0.07], s: [0.44, 0.3, 0.006], c: '#2d4f7a' })
+  body.push({ p: [0.62, 1.7, back + 0.075], s: [0.12, 0.12, 0.004], r: [0, 0, Math.PI / 4], c: '#e6c34a' })
+  body.push({ p: [0.86, 1.6, back + 0.075], s: [0.1, 0.03, 0.004], c: '#e6c34a' })
+  body.push({ p: [0.9, 1.43, back + 0.062], s: [0.05, 0.14, 0.004], c: '#7a4426' })
+  // 처마 밑 젖은 땅 띠 + 물웅덩이 (지붕 앞 끝 바로 아래)
+  const eaveZ = (d + 0.5) / 2 + 0.05
+  body.push({ p: [0, 0.045, eaveZ], s: [w + 0.3, 0.004, 0.32], c: '#3f4636' })
+  for (const [x, rx, rz] of [[-0.9, 0.32, 0.14], [0.35, 0.45, 0.18], [1.35, 0.26, 0.11]]) puddles.push({ p: [x, 0.05, eaveZ + 0.05], s: [rx, 0.004, rz] })
+
+  // 지붕 (지붕 그룹 로컬 좌표: 기울기 전 평평한 판)
+  const rw = w + 0.4
+  const rd = d + 0.5
+  const panels = 4
+  const panelW = rw / panels
+  for (let i = 0; i < panels; i++) {
+    const color = RUST[i % RUST.length]
+    const px = -rw / 2 + panelW * (i + 0.5)
+    roof.push({ p: [px, 0.005 * (i % 2), 0], s: [panelW + 0.02, 0.025, rd], c: color }) // 겹쳐 덮은 판
+    const ribs = Math.round(panelW / 0.11)
+    for (let k = 0; k < ribs; k++) {
+      roof.push({ p: [px - panelW / 2 + (panelW / ribs) * (k + 0.5), 0.03, 0], s: [0.035, 0.03, rd], c: rnd() < 0.25 ? '#b7744a' : '#6e4128' })
+    }
+  }
+  // 처마 앞 테: 가운데가 살짝 처진 두 토막
+  for (const sx of [-1, 1]) roof.push({ p: [(sx * rw) / 4, -0.04, rd / 2], s: [rw / 2 + 0.01, 0.1, 0.035], r: [0, 0, sx * 0.012], c: '#6b3d22' })
+  roof.push({ p: [0, -0.04, -rd / 2], s: [rw, 0.1, 0.035], c: '#6b3d22' })
+  // 서까래 (판 아래, 앞뒤로)
+  for (const x of [-(w - 0.1) / 2, 0, (w - 0.1) / 2]) roof.push({ p: [x, -0.06, 0], s: [0.08, 0.08, rd - 0.1], c: '#4e3a28' })
+  return { body, roof, puddles }
+}
+
 export function JmBusStop({ item }) {
   const [w, h, d] = item.size
   const name = item.signs?.[0]?.text ?? '停留所'
   const plateW = 1
   const plateH = 0.28
+  const shelter = useMemo(() => busShelterParts(w, h, d), [w, h, d])
   return (
     <group>
-      {/* 나무 대기소 */}
-      {[-1, 1].map((sx) =>
-        [-1, 1].map((sz) => <Box key={`${sx}${sz}`} p={[(sx * (w - 0.1)) / 2, h / 2, (sz * (d - 0.1)) / 2]} s={[0.1, h, 0.1]} c="#5e4630" />),
-      )}
-      <Box p={[0, h * 0.5, -d / 2 + 0.05]} s={[w, h * 0.8, 0.05]} c="#8b6b47" />
-      <mesh position={[0, h + 0.05, 0]} rotation={[0.18, 0, 0]}>
-        <boxGeometry args={[w + 0.4, 0.06, d + 0.5]} />
-        <meshStandardMaterial color="#7a8088" />
-      </mesh>
-      <Box p={[0, 0.45, -d / 2 + 0.35]} s={[w - 0.3, 0.06, 0.4]} c="#8b6b47" />
+      {/* 나무 대기소 (11/30 디테일: 틈 있는 판자 벽·옆벽 반쪽·다리 달린 벤치·시간표·양철 광고판·주춧돌·처마 밑 빗물 자국) */}
+      <Instances geometry={GEO.box} material={SHELTER_MAT} items={shelter.body} />
+      <Instances geometry={GEO.cyl} material={PUDDLE_MAT} items={shelter.puddles} />
+      {/* 녹슨 골함석 지붕: 앞이 높게 기울어짐(x축 0.18). 판 4장 색을 조금씩 다르게, 위에 골, 아래 서까래 */}
+      <group position={[0, h + 0.05, 0]} rotation={[ROOF_TILT, 0, 0]}>
+        <Instances geometry={GEO.box} material={SHELTER_MAT} items={shelter.roof} />
+      </group>
       {/* 둥근 표지판(버스 그림) + 이름판 (대기소 오른쪽 앞). 둘 다 기둥(반지름 0.04) 앞에 붙여서 기둥이 뚫고 나오지 않게 */}
       <group position={[w / 2 + 0.6, 0, d / 2]}>
         <Cyl p={[0, 1.2, 0]} r={0.04} h={2.4} c="#9ca3af" />
@@ -675,8 +767,9 @@ export function JmBusStop({ item }) {
           <GlowMaterial map={getJpSignTexture(name, '#f5f0e6', '#14532d', plateW / plateH)} />
         </mesh>
       </group>
-      {/* 비 오는 정류장 체험 (jm_activities.jsx) */}
+      {/* 비 오는 정류장 체험 (jm_activities.jsx) + 우산을 펴면 달려오는 고양이 버스 (jm_catBus.jsx) */}
       <RainStop />
+      <CatBusArrival />
     </group>
   )
 }
