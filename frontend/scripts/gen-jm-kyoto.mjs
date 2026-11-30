@@ -1507,8 +1507,8 @@ for (const item of terrain) if (item.type === 'stairs') item.walls = false
 const STAIR_LOOK = { jm_town_stairs: 'E', jm_dock_stairs: 'B', jm_scene2_stairs: 'C', jm_scene6_stairs: 'C', jm_basement_stairs_1: 'B', jm_basement_stairs_2: 'B' }
 for (let k = 1; k <= YU_STAIRS.length; k++) STAIR_LOOK[`jm_yutoya_stairs_${k}`] = 'B'
 STAIR_LOOK.jm_yutoya_pav_stairs = 'B'
-STAIR_LOOK.jm_boiler_cliff_stairs = 'B'
-STAIR_LOOK.jm_boiler_stage_step = 'B'
+STAIR_LOOK.jm_boiler_cliff_stairs = 'W' // (11/30 지민 요청) 완전 목조 (jm_stairs.jsx TimberWood)
+STAIR_LOOK.jm_boiler_stage_step = 'W'
 const STAIR_PREVIEW = Object.fromEntries(terrain.filter((t) => t.type === 'stairs' && !/^jm_(grand|yutoya)_bridge_ramp|_slope$|^jm_yutoya_(genkan|stage)_step$/.test(t.id)).map((t) => [t.id, STAIR_LOOK[t.id] ?? 'A']))
 for (const st of terrain.filter((t) => t.type === 'stairs' && STAIR_PREVIEW[t.id])) {
   const [ax, az, ah] = st.from
