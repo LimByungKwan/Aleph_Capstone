@@ -6,6 +6,7 @@ import { useUiStore } from './uiStore.js'
 import { TYPE_LABEL, errorText, useAsync } from './common.jsx'
 import { HJ_DIALOGUE, sceneForPlace } from './sceneData.js'
 import LumiCourse from '../course/LumiCourse.jsx'
+import { JmShopRelated } from '../../game/Map/styles/jm_shopRelated.jsx' // [지민] 애니 구역 가게: 맵 안 같은 작품 장소 + 실제 가게
 import './hj-dialogue.css'
 
 // [3. 개발 > 프론트엔드] 대화창
@@ -84,6 +85,8 @@ function DialogContent({ place, onClose }) {
           {shopPromo.text}
         </blockquote>
       )}
+
+      {typed.done && <JmShopRelated place={place} />}{/* [지민] JM 가게일 때만 그려짐 (다른 구역은 null) */}
 
       {isNpc && <LumiCourse />}
 
