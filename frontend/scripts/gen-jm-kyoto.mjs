@@ -665,7 +665,9 @@ for (const [k, x0, x1, z0, z1] of [
   const w = r2(z1 - z0)
   const len = r2(x1 - x0)
   // (11/27) s_w(옛 부두 서쪽)는 새 湯灯駅으로 걸어가는 길이라 걷기 막음(1m 상자)을 끔 — 아래 jm_sea_shoal_w 얕은 물 띠
-  prop(`jm_sea_${k}`, 'jmCanal', [r2((x0 + x1) / 2), r2((z0 + z1) / 2)], [w, 0.1, len], { rotationDeg: 90, curb: false, beach: 'sea', collider: k === 's_w' ? false : [w, 1, len] })
+  // (11/30 지민 요청: 바다 투명 벽 전부 없애기) 나머지 조각의 1m 걷기 막음도 끔 → 여관 둘레 바다 어디든 걸어 들어감
+  //   (그림이 없는 1m 상자라 물가에서 아무것도 없는데 막혔음. 물 깊이·물방울은 jm_water.jsx JmOcean)
+  prop(`jm_sea_${k}`, 'jmCanal', [r2((x0 + x1) / 2), r2((z0 + z1) / 2)], [w, 0.1, len], { rotationDeg: 90, curb: false, beach: 'sea', collider: false })
 }
 // 얕은 물 띠: 모래 바닥이 비치는 발목 깊이 물, 걸으면 물 튐 (둑 없음)
 // (11/27) 얕은 물 띠(jm_sea_shoal)는 jm_seaLine.jsx WadeWater(선착장 → 湯灯駅 정강이 깊이 물, 바다 색)로 바뀜
@@ -1560,7 +1562,14 @@ for (const p of props) if (p.style === 'jmCanal' && p.beach === 'sea') p.hideWat
     //   ③ 동쪽: 마을 동쪽을 따라 좁아지는 물굽이, 끝은 둥글게 (병관 님 구역 z -35보다 11m 위)
     [73, -90, L], [74.5, -62, L], [75, -50, 'M'], [76, -39.5, L], [86, -39.5, L], [97, -44, L], [108, -56, L], [118, -82, L],
   ]
-  prop('jm_ocean', 'jmOcean', [0, 0], [480, 0.2, 420], { collider: false, ocean: { pts, sand: 11.5, y: 0.05 } })
+  // (11/30 지민 요청: 바다에 들어가면 발이 물 위에 떠 보임) 물가에서 3m 들어가면 물 높이 deep(0.22, 신발이 잠기는 발목 깊이)
+  //   dry = 물 높이를 예전(0.05)대로 두는 네모(구역 좌표 [x0, z0, x1, z1]) — 물보다 낮은 바닥: 나무 선착장(0.12)·돌 턱(0.2), 보일러실 바닥(0)
+  //     + 바다 위 정자·나무 길(윗면 0.26): 물과 4cm 차이면 물 판의 깊이 당김(polygonOffset) 때문에 비스듬히 볼 때 물이 바닥을 덮음
+  //   레일 윗면(0.3)은 그대로 물 위로 살짝
+  prop('jm_ocean', 'jmOcean', [0, 0], [480, 0.2, 420], {
+    collider: false,
+    ocean: { pts, sand: 11.5, y: 0.05, deep: 0.22, dry: [[-37, -152, -7, -132], [5, -172, 25, -156], [-129, -36, -105, -16]] },
+  })
   // (11/26 9차) 물가를 민 자리 땅: 맵 벽(월드 x -130) 바깥 ~ 새 물가보다 3m쯤 물 쪽까지 풀밭 (보이기만, 맵 벽 밖이라 걸어갈 수는 없음)
   prop('jm_land_fill', 'jmLandFill', [0, 0], [140, 0.1, 170], {
     collider: false,
@@ -1970,6 +1979,20 @@ const LAMP_STYLES = new Set(['jmLantern', 'jmLanternLine', 'jmGasLamp', 'jmTwinL
 // (11/27 지민 요청: 경계 넓히기) 湯灯駅이 맵 서쪽 벽(x -130) 밖 바다 위라, 선로 옆 물 밑 바닥(그림 없는 소품)이 벽을 넘어감 → opensBoundary로 서쪽 벽에 그 폭만 구멍
 //   (Colliders.jsx westWallSegments). 윗면 y 0 = 맵 땅 높이, 물 밑이라 안 보임. 바닥 둘레(북·남·서) 투명 벽은 jm_seaLine.jsx JmSeaTramColliders
 prop('jm_sea_walk_w', 'jmSeaWalk', [-153, -130.5], [66, 0.3, 15], { rotationDeg: 0, elevation: -0.3, opensBoundary: true }) // 그림 없음(충돌 바닥만) — jm_seaLine.jsx jmSeaWalk
+// (11/30 지민 요청: 바다 투명 벽) 바다 1m 막이를 없애 바다 어디든 걸어 들어가게 됐는데, 맵 서쪽 끝(x -130)·북쪽 끝(z -225) 벽과
+//   湯灯駅 옆 물 밑 바닥(위 jm_sea_walk_w) 둘레 벽은 꼭 있어야 함 → 벽 0.6m 안쪽에 부표 줄을 띄워 "여기까지"가 보이게 (jm_water.jsx JmBuoyLine)
+//   서쪽 끝 줄은 전차 선로(x -185.4에서 z -128.2)를 6m 비워 둠. 북쪽 줄은 동쪽 물가(풀 둑, x -30 언저리)에서 끝
+prop('jm_sea_buoys', 'jmBuoyLine', [0, 0], [320, 1, 260], {
+  collider: false,
+  buoys: {
+    y: 0.22,
+    gap: 3,
+    lines: [
+      [[-129.4, -22], [-129.4, -123.6], [-185.4, -123.6], [-185.4, -125.2]],
+      [[-185.4, -131.2], [-185.4, -137.4], [-129.4, -137.4], [-129.4, -224.4], [-30, -224.4]],
+    ],
+  },
+})
 
 const zone = {
   zoneId: 'JM',
