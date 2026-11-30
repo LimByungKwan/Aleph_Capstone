@@ -603,7 +603,8 @@ export function JmEatery({ item }) {
       ))}
       {pastel && floors > 1 && (
         <group position={[0, g1 + fh * 0.5, front - 0.15]}>
-          <mesh>
+          {/* (11/30) 색유리 판이 뒤 창틀 상자 앞면(z 0)과 같은 평면이라 깜빡였음(z-fighting) → 1cm 앞으로 */}
+          <mesh position={[0, 0, 0.01]}>
             <planeGeometry args={[1.6, 2.0]} />
             <meshStandardMaterial map={stainedTexture()} emissiveMap={stainedTexture()} emissive="#ffffff" emissiveIntensity={0.8} />
           </mesh>
@@ -2771,9 +2772,11 @@ export function JmAlleyArch({ item }) {
             <mesh geometry={archWallGeometry(item.fill.w, fh, R - 0.06, spring, depth + 0.4)} position={[0, 0, -0.45 - depth]}>
               <meshStandardMaterial color={wallC} roughness={0.9} />
             </mesh>
-            <Box p={[0, fh - 0.1, -0.45 - depth / 2 + 0.2]} s={[item.fill.w + 0.4, 0.2, depth + 0.8]} c="#3a2416" />
+            {/* (11/30) 뚜껑 윗면이 벽 윗면(fh)과 같은 높이라 지붕 위에서 주황·검정이 톱니처럼 깜빡였음(z-fighting) → 1cm 올림 */}
+            <Box p={[0, fh - 0.09, -0.45 - depth / 2 + 0.2]} s={[item.fill.w + 0.4, 0.2, depth + 0.8]} c="#3a2416" />
             <group position={[0, crown + (fh - crown) / 2 + 0.1, 0.24]}>
-              <mesh>
+              {/* (11/30) 색유리 판 = 창틀 상자 앞면과 같은 평면이라 깜빡였음 → 1cm 앞으로 */}
+              <mesh position={[0, 0, 0.01]}>
                 <planeGeometry args={[1.3, 1.7]} />
                 <meshStandardMaterial map={stainedTexture()} emissiveMap={stainedTexture()} emissive="#ffffff" emissiveIntensity={0.6} />
               </mesh>

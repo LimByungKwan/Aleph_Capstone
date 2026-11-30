@@ -66,7 +66,8 @@ const NO_MERGE = new Set([
   'jmPathRibbon', // 이미 메시 하나
   'jmCrossing', // 깜빡이는 경보등
   'jmPortalDoor', // 문 앞 안내(HUD)·순간 이동
-  'jmSceneRoom', // 장면 공간 (비·체험 등 움직이는 부품)
+  // (11/30 렉) jmSceneRoom은 합침 — 통째로 빼 두었더니 장면 5곳이 메시 982개(구역 전체의 26%)를 하나하나 그렸음.
+  //   움직이는 부품(정류장 비·우산, 숲 연못 물결, 건널목 경보등)과 누르는 성지 팻말만 jm_portal/jm_scenes에서 userData.noMerge로 뺌
   'jmSeaLine', // 바다 철길: 달리는 전차 (11/26)
   'jmLandFill', // 땅 메우기 (깊이 조정 재질 그대로)
   'jmZoneBoard', // 구역 지도 팻말: 누르기·HUD (11/27)
