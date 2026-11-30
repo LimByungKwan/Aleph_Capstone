@@ -1248,7 +1248,6 @@ function stoneGeo(k) {
 const BARK = mat('#4a3a2c', { roughness: 1, flat: true })
 const BARK_D = mat('#3a2d22', { roughness: 1, flat: true })
 const LEAVES = ['#3f6b2e', '#4f7d34', '#5d8a3a', '#355f29'].map((c) => mat(c, { roughness: 0.95, flat: true }))
-const FERN = mat('#4f7f33', { roughness: 1, flat: true, double: true })
 const SUN_SPOT = new THREE.MeshBasicMaterial({ color: '#fff0b0', map: softTexture('light'), transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending })
 const LEAF_BLOB = new THREE.IcosahedronGeometry(1, 1)
 
@@ -1328,17 +1327,10 @@ export function JmForestPath({ item }) {
       {parts.blobs.map(([x, y, z, sx, sy, sz, c], i) => (
         <mesh key={`b${i}`} geometry={LEAF_BLOB} material={LEAVES[c]} position={[x, y, z]} scale={[sx, sy, sz]} />
       ))}
-      {/* 덤불·고사리 */}
+      {/* 덤불 (11/30 지민 요청: 납작한 고사리 모양은 땅에 꽂힌 이상한 풀처럼 보여서 그리지 않음.
+          자리 계산(rnd 순서)은 그대로 둬서 다른 덤불·돌·햇빛 배치는 안 바뀜) */}
       {parts.bushes.map(([x, z, s, c, fern], i) =>
-        fern ? (
-          <group key={`f${i}`} position={[x, 0, z]}>
-            {[0, 1, 2, 3, 4].map((k) => (
-              <mesh key={k} position={[0, s * 0.35, 0]} rotation={[0.9, (k * Math.PI * 2) / 5, 0]} scale={[s * 0.25, s * 0.9, 0.02]} material={FERN}>
-                <coneGeometry args={[1, 1, 4]} />
-              </mesh>
-            ))}
-          </group>
-        ) : (
+        fern ? null : (
           <mesh key={`u${i}`} geometry={LEAF_BLOB} material={LEAVES[c]} position={[x, s * 0.35, z]} scale={[s, s * 0.6, s]} />
         ),
       )}
@@ -1393,16 +1385,9 @@ export function JmForest({ item }) {
       {parts.blobs.map(([x, y, z, sx, sy, sz, c], i) => (
         <mesh key={`b${i}`} geometry={LEAF_BLOB} material={LEAVES[c]} position={[x, y, z]} scale={[sx, sy, sz]} />
       ))}
+      {/* 고사리 모양은 그리지 않음 (11/30, 위 입구 숲길과 같은 이유) */}
       {parts.bush.map(([x, z, sz, c, fern], i) =>
-        fern ? (
-          <group key={`f${i}`} position={[x, 0, z]}>
-            {[0, 1, 2, 3, 4].map((k) => (
-              <mesh key={k} position={[0, sz * 0.35, 0]} rotation={[0.9, (k * Math.PI * 2) / 5, 0]} scale={[sz * 0.25, sz * 0.9, 0.02]} material={FERN}>
-                <coneGeometry args={[1, 1, 4]} />
-              </mesh>
-            ))}
-          </group>
-        ) : (
+        fern ? null : (
           <mesh key={`u${i}`} geometry={LEAF_BLOB} material={LEAVES[c]} position={[x, sz * 0.35, z]} scale={[sz, sz * 0.6, sz]} />
         ),
       )}
