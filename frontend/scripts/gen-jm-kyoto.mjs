@@ -1979,20 +1979,8 @@ const LAMP_STYLES = new Set(['jmLantern', 'jmLanternLine', 'jmGasLamp', 'jmTwinL
 // (11/27 지민 요청: 경계 넓히기) 湯灯駅이 맵 서쪽 벽(x -130) 밖 바다 위라, 선로 옆 물 밑 바닥(그림 없는 소품)이 벽을 넘어감 → opensBoundary로 서쪽 벽에 그 폭만 구멍
 //   (Colliders.jsx westWallSegments). 윗면 y 0 = 맵 땅 높이, 물 밑이라 안 보임. 바닥 둘레(북·남·서) 투명 벽은 jm_seaLine.jsx JmSeaTramColliders
 prop('jm_sea_walk_w', 'jmSeaWalk', [-153, -130.5], [66, 0.3, 15], { rotationDeg: 0, elevation: -0.3, opensBoundary: true }) // 그림 없음(충돌 바닥만) — jm_seaLine.jsx jmSeaWalk
-// (11/30 지민 요청: 바다 투명 벽) 바다 1m 막이를 없애 바다 어디든 걸어 들어가게 됐는데, 맵 서쪽 끝(x -130)·북쪽 끝(z -225) 벽과
-//   湯灯駅 옆 물 밑 바닥(위 jm_sea_walk_w) 둘레 벽은 꼭 있어야 함 → 벽 0.6m 안쪽에 부표 줄을 띄워 "여기까지"가 보이게 (jm_water.jsx JmBuoyLine)
-//   서쪽 끝 줄은 전차 선로(x -185.4에서 z -128.2)를 6m 비워 둠. 북쪽 줄은 동쪽 물가(풀 둑, x -30 언저리)에서 끝
-prop('jm_sea_buoys', 'jmBuoyLine', [0, 0], [320, 1, 260], {
-  collider: false,
-  buoys: {
-    y: 0.22,
-    gap: 3,
-    lines: [
-      [[-129.4, -22], [-129.4, -123.6], [-185.4, -123.6], [-185.4, -125.2]],
-      [[-185.4, -131.2], [-185.4, -137.4], [-129.4, -137.4], [-129.4, -224.4], [-30, -224.4]],
-    ],
-  },
-})
+// (11/30 지민 요청: 바다 투명 벽 → 부표 줄도 없앰) 맵 끝 부표 줄 대신, 만들어 둔 곳에서 멀어지면 깊은 물에서 밀려남 (jm_seaLimit.jsx)
+//   맵 서쪽 끝(x -130)·북쪽 끝(z -225) 공용 벽은 맨 끝 안전망으로 남음 (밀려나기가 그보다 앞에서 멈춤). jmBuoyLine 그림은 jm_water.jsx에 남겨 둠
 
 const zone = {
   zoneId: 'JM',

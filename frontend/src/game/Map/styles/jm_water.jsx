@@ -736,10 +736,12 @@ const LAKE_GRASS = new THREE.Color('#5f8a45')
 const lakeBank = new THREE.Color()
 // (11/26) 서쪽 땅 메우기(jm_seaLine.jsx JmLandFill) 위에 모래·물이 그려지게 깊이를 조금 더 앞으로
 const OCEAN_M = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.4, metalness: 0.05, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 })
+// (11/30) 바다 물 높이 표 + 바다 그룹을 다른 파일에서도 읽게 (jm_seaLimit.jsx 깊은 물에서 밀려나기)
+export const seaWater = { water: null, group: null }
 export function JmOcean({ item }) {
   const geo = useMemo(() => oceanGeometry(item.ocean), [item.ocean])
   return (
-    <group>
+    <group ref={(g) => { seaWater.group = g; seaWater.water = g ? geo.userData.water : null }}>
       <mesh name="jm-ocean" geometry={geo} material={OCEAN_M} frustumCulled={false} renderOrder={1} receiveShadow userData={{ noMerge: true }} />
       <JmSeaSplash water={geo.userData.water} />
     </group>
@@ -754,7 +756,7 @@ export function JmOcean({ item }) {
 const SEA_DROP_N = 72
 const SEA_RING_N = 12
 const FOOT = 1.0 // 캐릭터 기준점(몸통 가운데) → 발바닥 높이 차 (11/30 실측 1.0)
-function waterHeight(W, x, z) {
+export function waterHeight(W, x, z) {
   const fi = (x - W.x0) / W.S
   const fj = (z - W.z0) / W.S
   const i = Math.floor(fi)

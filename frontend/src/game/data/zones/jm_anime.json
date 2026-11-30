@@ -1507,5 +1507,4 @@
 {"id":"jm_basement_stairs_2_rail_r_c6","style":"jmCollider","position":[18.48,-165.5],"size":[0.16,4.53,1.02],"rotationDeg":180,"elevation":0},
 {"id":"jm_basement_stairs_2_rail_r_c7","style":"jmCollider","position":[18.48,-166.5],"size":[0.16,5.1,1.02],"rotationDeg":180,"elevation":0},
 {"id":"jm_sea_line","style":"jmSeaLine","position":[0,0],"size":[300,6,400],"rotationDeg":0,"collider":false,"sign":"湯灯","line":{"pts":[[-49.7,298],[-49.7,285],[-49.7,265],[-49.7,248.4],[-49.7,238],[-51,224],[-56,212.5],[-72,208],[-130,207],[-210,205],[-280,183],[-318,130],[-326,35],[-310,-60],[-258,-110],[-180,-129],[-165,-130],[-120,-130],[-80,-130],[-62,-130]],"station":16,"mouthZ":248.4}},
-{"id":"jm_sea_walk_w","style":"jmSeaWalk","position":[-153,-130.5],"size":[66,0.3,15],"rotationDeg":0,"elevation":-0.3,"opensBoundary":true},
-{"id":"jm_sea_buoys","style":"jmBuoyLine","position":[0,0],"size":[320,1,260],"rotationDeg":0,"collider":false,"buoys":{"y":0.22,"gap":3,"lines":[[[-129.4,-22],[-129.4,-123.6],[-185.4,-123.6],[-185.4,-125.2]],[[-185.4,-131.2],[-185.4,-137.4],[-129.4,-137.4],[-129.4,-224.4],[-30,-224.4]]]}}]}
+{"id":"jm_sea_walk_w","style":"jmSeaWalk","position":[-153,-130.5],"size":[66,0.3,15],"rotationDeg":0,"elevation":-0.3,"opensBoundary":true}]}
