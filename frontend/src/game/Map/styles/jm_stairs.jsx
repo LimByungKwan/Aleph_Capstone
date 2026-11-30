@@ -79,11 +79,14 @@ function NaturalStone({ steps, w, depth, ah, L, ground }) {
     <group>
       {steps.map(({ z, top, i }) => {
         const n = 2 + Math.floor(rand(i) * 2)
-        let x = -w / 2 - 0.02
+        // (11/30) 양 끝 돌 옆면이 x = ±w/2 라 ① 밑의 회색 지형 계단(공용 Terrain, 폭 w) 옆면 ② 앞뒤로 2cm 겹치는 이웃 단 옆면과
+        //   같은 평면 → 계단 옆이 세로 줄무늬로 깜빡였음(z-fighting). 다른 종류(B~W)처럼 지형보다 1cm 바깥으로 + 홀수 단만 5mm 안으로
+        const e = (i % 2) * 0.005
+        let x = -w / 2 - 0.03 + e
         return (
           <group key={i}>
             {Array.from({ length: n }, (_, k) => {
-              const share = k === n - 1 ? w / 2 + 0.02 - x : (w + 0.04) * (0.25 + rand(i * 7 + k) * 0.25)
+              const share = k === n - 1 ? w / 2 + 0.03 - e - x : (w + 0.06) * (0.25 + rand(i * 7 + k) * 0.25)
               const cx = x + share / 2
               x += share
               const jitter = rand(i * 3 + k) * 0.03
@@ -161,7 +164,8 @@ function TimberWood({ steps, w, depth, ah, L, bh }) {
             ))}
             <Box p={[0, top - 0.11, z - depth / 2 - 0.005]} s={[w + 0.02, 0.1, 0.03]} m={TIMBER[(i + 2) % TIMBER.length]} />
             {[-1, 1].map((side) => (
-              <Box key={side} p={[side * (w / 2 + 0.05), (ah + top) / 2, z]} s={[0.08, top - ah + 0.02, depth + 0.02]} m={TIMBER[(i + 3) % TIMBER.length]} />
+              // (11/30) 옆판도 단마다 색이 달라 겹친 2cm 띠가 깜빡였음 → 홀수 단 옆판을 1cm 얇게(양면 5mm씩 안으로)
+              <Box key={side} p={[side * (w / 2 + 0.05), (ah + top) / 2, z]} s={[0.08 - (i % 2) * 0.01, top - ah + 0.02, depth + 0.02]} m={TIMBER[(i + 3) % TIMBER.length]} />
             ))}
           </group>
         )
