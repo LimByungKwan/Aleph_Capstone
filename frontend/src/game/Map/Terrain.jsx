@@ -46,7 +46,8 @@ export default function Terrain() {
   return layout.terrain.map((item) => {
     if (item.type === 'hill') return <HillMesh key={item.id} hill={item} />
     if (item.type === 'deck') return <DeckMesh key={item.id} deck={item} />
-    if (item.type === 'stairs') return <StairsMesh key={item.id} stairs={item} />
+    // [지민 11/30] hideMesh: 겉모습은 구역 소품이 따로 그리는 계단(여관 안 뚫린 목조 계단) — 꽉 찬 회색 단은 안 그리고 걷는 판정만
+    if (item.type === 'stairs') return item.hideMesh ? null : <StairsMesh key={item.id} stairs={item} />
     if (item.type === 'tower') return <TowerMesh key={item.id} tower={item} />
     if (item.type === 'platform') return <PlatformMesh key={item.id} platform={item} />
     return null

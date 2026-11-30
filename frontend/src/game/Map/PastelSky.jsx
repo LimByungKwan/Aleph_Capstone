@@ -55,6 +55,11 @@ function Stars() {
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
     const material = new THREE.PointsMaterial({ color: '#fff8e7', size: 2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false })
+    // [지민 11/30] 별이 카메라 둘레 9m 구에 있어서, 9m보다 먼 실내 천장·벽(큰 여관 1층 등) 앞에 별이 찍혀 하늘처럼 보였음
+    //   → 하늘 돔(pos.xyww)처럼 항상 가장 먼 깊이에 그려, 무엇이든 그려진 자리에서는 가려지게
+    material.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  gl_Position.z = gl_Position.w;')
+    }
     return { geometry, material }
   }, [])
   useFrame(({ camera }) => {
