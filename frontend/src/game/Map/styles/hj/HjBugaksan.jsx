@@ -784,10 +784,6 @@ export function HjBugaksan() {
       // 전망대 마루 위(정상)에서는 난간·말뚝을 세우지 않아요 (정자 마루를 뚫고 나오지 않게)
       if (Math.hypot(p.x - OBS.x, p.z - OBS.z) < OBS.r + 0.4) return
       for (const side of [-1, 1]) {
-        // 짙은 나무 난간: 기둥(1m마다) + 위·가운데 가로대 (계단 높이를 따라 이어져요)
-        curbs.push({ p: [p.x + rx * side * 1.0, p.y + 0.98, p.z + rz * side * 1.0], s: [0.1, 0.09, TRAIL_STEP + 0.04], r: [0, p.yaw, 0], c: '#3a3430' })
-        curbs.push({ p: [p.x + rx * side * 1.0, p.y + 0.55, p.z + rz * side * 1.0], s: [0.06, 0.07, TRAIL_STEP + 0.04], r: [0, p.yaw, 0], c: '#3a3430' })
-        if (i % 4 === 0) posts.push({ p: [p.x + rx * side * 1.0, p.y + 0.5, p.z + rz * side * 1.0], s: [0.13, 1.06, 0.13], c: '#2f2a27' })
         // 낙엽 (계단 옆 비탈)
         if (i % 2 === 0) {
           const lx = p.x + rx * side * (1.15 + r() * 0.9)
@@ -796,6 +792,71 @@ export function HjBugaksan() {
         }
       }
     })
+    // [11/30] 등산로 나무 난간 (자세히): 예전엔 디딤판마다 수평 막대를 놓아 난간이 계단처럼 톱니 모양이었어요.
+    //  → 기둥(1.5m마다 · 꺾이는 곳마다) 사이를 비탈을 따라 기울어진 막대로 이어요.
+    //    기둥 + 기둥머리 · 둥근 손잡이(위) · 가운데 가로대 · 아래 가로대 · 가는 난간살(0.5m마다)
+    const RAIL_W = 1.0 // 계단 가운데에서 난간까지
+    const TOP = 0.98
+    const MID = 0.55
+    const LOW = 0.16
+    const WOOD = '#5c4636'
+    const DARK = '#3b2f27'
+    const usable = (q) => Math.hypot(q.x - OBS.x, q.z - OBS.z) >= OBS.r + 0.4 // 정상 마루 위는 빼요
+    const pts = TRAIL.pts
+    // 점마다 오른쪽 방향: 앞뒤 점을 이어 구해요 (꺾이는 곳은 두 방향 사이 → 난간이 자연스럽게 꺾여요)
+    const right = pts.map((q, i) => {
+      const a = pts[Math.max(0, i - 1)]
+      const b = pts[Math.min(pts.length - 1, i + 1)]
+      const dx = b.x - a.x
+      const dz = b.z - a.z
+      const l = Math.hypot(dx, dz) || 1
+      return [dz / l, -dx / l]
+    })
+    // 기둥 자리: 6칸(1.5m)마다 + 방향이 바뀌는 곳 + 끝
+    const postIdx = []
+    pts.forEach((q, i) => {
+      if (!usable(q)) return
+      const turn = i > 0 && i < pts.length - 1 && Math.abs(pts[i + 1].yaw - q.yaw) > 0.02
+      const prev = postIdx[postIdx.length - 1]
+      const edge = i === 0 || !usable(pts[i - 1]) || i === pts.length - 1 || !usable(pts[i + 1])
+      if (edge || turn || prev === undefined || i - prev >= 6) postIdx.push(i)
+    })
+    // 두 점 사이 막대 (상자 길이 방향 = z): 가운데 · 길이 · 기울기(YXZ: 먼저 위아래, 다음 좌우)
+    const bar = (a, b, w, h, c) => {
+      const dx = b[0] - a[0]
+      const dy = b[1] - a[1]
+      const dz = b[2] - a[2]
+      const flat = Math.hypot(dx, dz)
+      return { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], s: [w, h, Math.hypot(flat, dy) + 0.02], r: [-Math.atan2(dy, flat), Math.atan2(dx, dz), 0, 'YXZ'], c }
+    }
+    for (const side of [-1, 1]) {
+      const at = (i, up) => {
+        const q = pts[i]
+        return [q.x + right[i][0] * side * RAIL_W, q.y + up, q.z + right[i][1] * side * RAIL_W]
+      }
+      postIdx.forEach((i, n) => {
+        const q = pts[i]
+        const [x, , z] = at(i, 0)
+        const foot = Math.min(q.ground ?? q.y, q.y) - 0.3
+        const top = q.y + TOP + 0.08
+        posts.push({ p: [x, (foot + top) / 2, z], s: [0.12, top - foot, 0.12], c: DARK }) // 기둥
+        posts.push({ p: [x, top + 0.03, z], s: [0.17, 0.06, 0.17], c: '#2a221d' }) // 기둥머리
+        posts.push({ p: [x, top + 0.08, z], s: [0.09, 0.05, 0.09], c: '#2a221d' })
+        const j = postIdx[n + 1]
+        if (j === undefined || j - i > 8) return // 다음 기둥이 없거나 (정상 마루로 끊김) 너무 멀면 잇지 않아요
+        curbs.push(bar(at(i, TOP + 0.04), at(j, TOP + 0.04), 0.11, 0.06, WOOD)) // 손잡이 윗판
+        curbs.push(bar(at(i, TOP - 0.02), at(j, TOP - 0.02), 0.07, 0.07, DARK)) // 손잡이 받침
+        curbs.push(bar(at(i, MID), at(j, MID), 0.06, 0.06, DARK)) // 가운데 가로대
+        curbs.push(bar(at(i, LOW), at(j, LOW), 0.06, 0.05, DARK)) // 아래 가로대
+        // 난간살: 두 칸(0.5m)마다, 아래 가로대 ~ 손잡이
+        for (let k = i + 2; k < j; k += 2) {
+          const [bx, , bz] = at(k, 0)
+          const y0 = pts[k].y + LOW
+          const y1 = pts[k].y + TOP - 0.05
+          posts.push({ p: [bx, (y0 + y1) / 2, bz], s: [0.035, y1 - y0, 0.035], c: WOOD })
+        }
+      })
+    }
     return { geometry, trunks, pines, leafy, slabs, stones, crenels, lanterns, steps, curbs, posts, snowCaps, fallen, tall }
   }, [])
   useEffect(() => () => model.geometry.dispose(), [model])
