@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { hipRoofGeometry } from './geometry.js'
@@ -57,14 +57,38 @@ function Tree({ p, h = 8, r = 0.35, leaf = LEAF, crown = 2.6, s = 0 }) {
     </group>
   )
 }
+// 석등 (11/30 다시 만듦: 상자+원뿔이라 작은 집처럼 보였음) — 육각 받침·기둥·받침대 → 네 면에 창이 난 불집 → 처마가 퍼진 육각 갓 → 보주
+// glow=false면 불 꺼진 석등 (창 안쪽이 어두움)
+const LANTERN_DARK = mat('#3a3a34', { roughness: 1 })
 function StoneLantern({ p, glow = true }) {
+  const fire = glow ? LANTERN_GLOW : LANTERN_DARK
   return (
     <group position={p}>
-      <Box p={[0, 0.15, 0]} s={[0.7, 0.3, 0.7]} m={ROCK} />
-      <Cyl p={[0, 0.7, 0]} rad={0.14} h={0.8} m={ROCK} />
-      <Box p={[0, 1.25, 0]} s={[0.55, 0.45, 0.55]} m={glow ? LANTERN_GLOW : ROCK} />
-      <mesh position={[0, 1.65, 0]} material={ROCK}>
-        <coneGeometry args={[0.5, 0.4, 4]} />
+      <mesh material={ROCK} position={[0, 0.09, 0]}>
+        <cylinderGeometry args={[0.4, 0.46, 0.18, 6]} />
+      </mesh>
+      <mesh material={ROCK} position={[0, 0.53, 0]}>
+        <cylinderGeometry args={[0.11, 0.14, 0.7, 8]} />
+      </mesh>
+      <mesh material={ROCK} position={[0, 0.95, 0]}>
+        <cylinderGeometry args={[0.34, 0.24, 0.14, 6]} />
+      </mesh>
+      {/* 불집: 돌 틀 + 앞뒤·양옆으로 뚫린 창 (안쪽 빛) */}
+      <Box p={[0, 1.21, 0]} s={[0.4, 0.38, 0.4]} m={ROCK} />
+      <Box p={[0, 1.22, 0]} s={[0.2, 0.2, 0.42]} m={fire} />
+      <Box p={[0, 1.22, 0]} s={[0.42, 0.2, 0.2]} m={fire} />
+      {/* 갓: 처마 판 + 육각 지붕 + 보주 */}
+      <mesh material={ROCK} position={[0, 1.42, 0]}>
+        <cylinderGeometry args={[0.5, 0.5, 0.05, 6]} />
+      </mesh>
+      <mesh material={ROCK} position={[0, 1.57, 0]}>
+        <coneGeometry args={[0.47, 0.26, 6]} />
+      </mesh>
+      <mesh material={ROCK} position={[0, 1.74, 0]} scale={[0.08, 0.09, 0.08]}>
+        <sphereGeometry args={[1, 8, 6]} />
+      </mesh>
+      <mesh material={ROCK} position={[0, 1.84, 0]} scale={[0.04, 0.08, 0.04]}>
+        <coneGeometry args={[1, 1, 6]} />
       </mesh>
     </group>
   )
@@ -86,17 +110,46 @@ export function ShintaiShrine({ w, d, stair }) {
       const side = i % 2 ? 1 : -1
       const z = z0 + 1 - (i >> 1) * 1.9
       // (11/26 점검) 계단 높이만큼 공중에 뜨던 바위 → 땅에 박고, 계단이 높아질수록 큰 바위로 (벼랑처럼 쌓여 보이게)
-      out.push({ p: [side * (sw / 2 + 1.4 + rnd(i) * 1.2), yAt(z) * 0.3, z], s: 1.4 + rnd(i + 40) * 1.1 + yAt(z) * 0.9, seed: i })
+      // (11/30) 큰 바위가 계단 위까지 넓게 덮어 어수선했음 → 크기 상한을 두고, 바위 크기만큼 계단에서 떨어뜨림
+      const s = Math.min(3.2, 1.2 + rnd(i + 40) * 0.9 + yAt(z) * 0.55)
+      out.push({ p: [side * (sw / 2 + 0.45 + s * 1.2), yAt(z) * 0.3, z], s, seed: i })
     }
     return out
   }, [z0, sw])
-  const shide = range(8)
+  // 위 마당 분화구 테두리: 안쪽 줄(낮은 이끼 바위) + 바깥 줄(높은 바위, 뒤의 호수·난간을 가림). 계단 쪽(+z)은 비움
+  const rim = useMemo(() => {
+    const out = []
+    for (let i = 0; i < 22; i++) {
+      const a = (i / 22) * Math.PI * 2
+      if (Math.sin(a) > 0.62) continue
+      out.push({ p: [Math.cos(a) * 5.0, 0.25, Math.sin(a) * 2.35], s: 0.75 + rnd(i + 60) * 0.45, moss: true, seed: i + 60 })
+    }
+    for (let i = 0; i < 16; i++) {
+      const a = ((i + 0.5) / 16) * Math.PI * 2
+      if (Math.sin(a) > 0.5) continue
+      // 뒤쪽(-z)일수록 높게 — 사당 뒤로 보이던 호수·난간을 가림 (11/30 화면 확인)
+      const back = Math.max(0, -Math.sin(a))
+      out.push({ p: [Math.cos(a) * 5.8, 0.6 + back * 0.4, Math.sin(a) * 2.9], s: 1.4 + rnd(i + 140) * 0.6 + back * 0.9, moss: i % 2 === 0, seed: i + 140 })
+    }
+    return out
+  }, [])
+  // 마당 풀포기 + 계단 끝에서 사당까지 디딤돌
+  const tufts = useMemo(
+    () =>
+      range(46).map((i) => {
+        const a = rnd(i + 300) * Math.PI * 2
+        const r = 0.55 + rnd(i + 330) * 0.42
+        return { p: [Math.cos(a) * r * 4.6, 0.12, Math.sin(a) * r * 2.3], s: [0.14, 0.24 + rnd(i + 360) * 0.18, 0.14], c: i % 3 ? '#5f8a3e' : '#7a9a4a' }
+      }),
+    [],
+  )
+  const steps = useMemo(() => range(4).map((i) => ({ p: [(i % 2 ? 0.18 : -0.15), 0.03, 2.55 - i * 0.62], s: [0.55, 0.06, 0.42], c: i % 2 ? '#9a968c' : '#8d8a82' })), [])
   return (
     <group>
       <ScenePad w={w} d={d} color="#6f7f58" />
       {/* 계단 양옆 바위 벼랑 (산을 오르는 느낌) + 삼나무 */}
       {cliffs.map((c, i) => (
-        <Boulder key={i} p={c.p} s={c.s} moss={i % 3 === 0} seed={c.seed} />
+        <Boulder key={i} p={c.p} s={c.s} moss={i % 2 === 0} seed={c.seed} />
       ))}
       {[[-1, 2], [1, -1], [-1, -4], [1, 3.5]].map(([s, z], i) => (
         <Tree key={i} p={[s * (sw / 2 + 4.2), 0, z]} h={11 + yAt(z) * 0.5} r={0.4} crown={2.2} leaf={LEAF_DEEP} s={i * 11} />
@@ -104,45 +157,198 @@ export function ShintaiShrine({ w, d, stair }) {
       {/* 위 마당: 분화구 테두리처럼 둘러선 이끼 바위 */}
       <group position={[0, h, tz]}>
         <ScenePad w={12} d={top} color="#6a8a4a" inset={0.4} />
-        {range(14).map((i) => {
-          const a = (i / 14) * Math.PI * 2
-          if (Math.sin(a) > 0.7) return null // 계단 쪽은 비움
-          return <Boulder key={i} p={[Math.cos(a) * 5.4, 0.3, Math.sin(a) * 2.6]} s={0.8 + rnd(i + 60) * 0.5} moss seed={i + 60} />
-        })}
-        {/* 거대한 나무 + 뿌리 밑 바위 사당 */}
+        {rim.map((b, i) => (
+          <Boulder key={i} p={b.p} s={b.s} moss={b.moss} seed={b.seed} />
+        ))}
+        <Instances geometry={GEO.cone} material={TUFT_MAT} items={tufts} />
+        <Instances geometry={GEO.cyl8} material={TUFT_MAT} items={steps} />
+        {/* 거대한 신목 + 뿌리 밑 바위 사당 (자리·굵기는 생성 스크립트 판정과 같게: 줄기 z -10.1, 뿌리 바위 -9.8, 사당 -8.1) */}
         <group position={[0, 0, -0.5]}>
-          <mesh geometry={GEO.rock} material={ROCK_MOSS} position={[0, 0.9, -0.3]} scale={[2.0, 1.4, 1.8]} />
-          <Cyl p={[0, 4.5, -0.6]} rad={1.3} h={7} m={BARK_OLD} />
-          {range(6).map((i) => {
-            const a = (i / 6) * Math.PI * 2
-            return <Cyl key={i} p={[Math.cos(a) * 1.4, 0.6, -0.6 + Math.sin(a) * 1.2]} rad={0.3} h={1.6} m={BARK_OLD} r={[Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5]} />
-          })}
-          {range(7).map((i) => (
-            <mesh key={i} geometry={GEO.ico} material={i % 2 ? LEAF : LEAF_DEEP} position={[(rnd(i + 80) - 0.5) * 6, 8 + rnd(i + 90) * 2.5, -0.6 + (rnd(i + 99) - 0.5) * 5]} scale={2.4 + rnd(i + 70) * 1.2} />
-          ))}
-          {/* 금줄(시메나와) + 종이 장식(시데) */}
-          <mesh position={[0, 3.2, -0.6]} rotation={[Math.PI / 2, 0, 0]} material={ROPE}>
-            <torusGeometry args={[1.42, 0.12, 8, 28]} />
-          </mesh>
-          {shide.map((i) => {
-            const a = (i / shide.length) * Math.PI * 2
-            return <Box key={i} p={[Math.cos(a) * 1.48, 2.85, -0.6 + Math.sin(a) * 1.48]} s={[0.14, 0.5, 0.02]} r={[0, -a, 0]} m={PAPER} />
-          })}
-          {/* 작은 바위 사당 (뿌리 앞) */}
+          <SacredTree />
+          {/* 작은 바위 사당 (뿌리 사이, 앞) */}
           <group position={[0, 0, 1.4]}>
-            <Box p={[0, 0.25, 0]} s={[1.2, 0.5, 0.9]} m={ROCK} />
-            <Box p={[0, 0.85, 0]} s={[0.8, 0.7, 0.6]} m={SHRINE_WOOD} />
-            <mesh position={[0, 1.35, 0]} geometry={hipRoofGeometry(1.2, 1.0, 0.4, 0.05)}>
-              <meshStandardMaterial color="#5e615f" flatShading side={THREE.DoubleSide} />
-            </mesh>
-            <Box p={[0, 0.85, 0.31]} s={[0.4, 0.4, 0.02]} c="#1a1210" />
-            <Box p={[0, 1.15, 0.45]} s={[1.0, 0.06, 0.06]} m={ROPE} />
+            <Hokora />
           </group>
         </group>
         {[-1, 1].map((s) => (
           <StoneLantern key={s} p={[s * 2.6, 0, 1.6]} />
         ))}
       </group>
+    </group>
+  )
+}
+
+// ── ② 신목: 아래로 넓어지는 줄기 + 껍질 골 + 바위를 감싸 내려오는 굵은 뿌리 + 굵은 가지 + 금줄·시데·짚술 ──
+// 줄기 중심 (0, -0.6). 줄기 바닥 y 1.0 (뿌리 바위 위), 꼭대기 y 8.0
+const TRUNK_Z = -0.6
+const TRUNK_R0 = 1.5 // 바닥 반지름
+const TRUNK_R1 = 1.05 // 꼭대기 반지름
+const trunkR = (y) => TRUNK_R0 - ((TRUNK_R0 - TRUNK_R1) * (y - 1)) / 7
+const BARK_DARK = mat('#3f3428', { roughness: 1, flat: true })
+const ROPE_DARK = mat('#b49a62', { roughness: 0.9 })
+const TUFT_MAT = mat('#ffffff', { roughness: 1, flat: true })
+const CERAMIC = mat('#f4f1ea', { roughness: 0.4 })
+const COPPER_ROOF = mat('#4f6b5e', { roughness: 0.7, flat: true })
+const DOOR_DARK = mat('#2e2218', { roughness: 0.9 })
+// 시데(번개 모양 종이) 한 장: 위 끝이 줄에 걸림, 아래로 지그재그
+function shideGeometry(wd = 0.16, ht = 0.5) {
+  const s = new THREE.Shape()
+  const q = ht / 4
+  s.moveTo(-wd / 2, 0)
+  s.lineTo(wd / 2, 0)
+  s.lineTo(wd / 2, -q)
+  s.lineTo(0, -q)
+  s.lineTo(0, -2 * q)
+  s.lineTo(wd / 2, -2 * q)
+  s.lineTo(wd / 2, -3 * q)
+  s.lineTo(0, -3 * q)
+  s.lineTo(0, -4 * q)
+  s.lineTo(-wd / 2, -4 * q)
+  s.lineTo(-wd / 2, -3 * q)
+  s.lineTo(-wd, -3 * q)
+  s.lineTo(-wd, -2 * q)
+  s.lineTo(-wd / 2, -2 * q)
+  s.lineTo(-wd / 2, -q)
+  s.lineTo(-wd, -q)
+  s.lineTo(-wd, 0)
+  s.lineTo(-wd / 2, 0)
+  return new THREE.ShapeGeometry(s)
+}
+
+function SacredTree() {
+  const geo = useMemo(() => {
+    // 뿌리: 줄기 옆구리(y 2.3)에서 바위를 타고 땅까지 휘어 내려옴. 앞(+z, 사당 쪽)은 사당을 양옆에서 감싸게 벌림
+    const angles = [Math.PI / 2 - 0.62, Math.PI / 2 + 0.62, Math.PI / 2 + 1.55, Math.PI / 2 - 1.55, Math.PI / 2 + 2.45, Math.PI / 2 - 2.45, -Math.PI / 2]
+    const roots = []
+    angles.forEach((a, i) => {
+      const reach = 2.9 + rnd(i + 500) * 0.6
+      const pt = (r, y) => new THREE.Vector3(Math.cos(a) * r, y, TRUNK_Z + Math.sin(a) * r)
+      const curve = new THREE.CatmullRomCurve3([pt(TRUNK_R0 - 0.35, 2.5), pt(TRUNK_R0 + 0.15, 1.7), pt(TRUNK_R0 + 0.8, 1.0), pt(reach - 0.4, 0.35), pt(reach, 0.02)])
+      roots.push(new THREE.TubeGeometry(curve, 20, 0.3 - (i % 3) * 0.03, 8, false))
+      // 뿌리 밑동은 더 굵게 (가늘어지는 느낌)
+      const base = new THREE.CatmullRomCurve3([pt(TRUNK_R0 - 0.45, 2.7), pt(TRUNK_R0 + 0.05, 1.9), pt(TRUNK_R0 + 0.55, 1.25)])
+      roots.push(new THREE.TubeGeometry(base, 10, 0.42, 8, false))
+    })
+    return { roots, shide: shideGeometry() }
+  }, [])
+  useEffect(() => () => [...geo.roots, geo.shide].forEach((g) => g.dispose()), [geo])
+  const ropeY = 3.2
+  const ropeR = trunkR(ropeY) + 0.1
+  const shideAngles = range(10).map((i) => (i / 10) * Math.PI * 2 + 0.31)
+  return (
+    <group>
+      {/* 뿌리 밑 바위 (이끼) + 뿌리 사이 작은 바위 */}
+      <mesh geometry={GEO.rock} material={ROCK_MOSS} position={[0, 0.9, -0.3]} scale={[2.0, 1.4, 1.8]} />
+      <Boulder p={[-1.9, 0.2, 0.9]} s={0.55} moss seed={410} />
+      <Boulder p={[2.0, 0.2, 0.6]} s={0.5} moss seed={420} />
+      {/* 줄기: 아래로 넓어짐 */}
+      <mesh position={[0, 4.5, TRUNK_Z]} material={BARK_OLD}>
+        <cylinderGeometry args={[TRUNK_R1, TRUNK_R0, 7, 14]} />
+      </mesh>
+      {/* 껍질 골 (세로 능선, 줄기 기울기를 따라 안쪽으로 기움) */}
+      {range(12).map((i) => {
+        const a = (i / 12) * Math.PI * 2 + 0.13
+        const r = trunkR(4.5) - 0.02
+        return (
+          <group key={i} position={[Math.cos(a) * r, 4.5, TRUNK_Z + Math.sin(a) * r]} rotation={[0, -a, 0]}>
+            <mesh material={BARK_DARK} rotation={[0, 0, (TRUNK_R0 - TRUNK_R1) / 7]} scale={[0.16, 6.7 - (i % 3) * 0.6, 0.2]}>
+              <boxGeometry args={[1, 1, 1]} />
+            </mesh>
+          </group>
+        )
+      })}
+      {geo.roots.map((g, i) => (
+        <mesh key={i} geometry={g} material={i % 2 ? BARK_OLD : BARK_DARK} />
+      ))}
+      {/* 굵은 가지 3개 → 잎 덩어리 */}
+      {[0.4, 2.5, 4.4].map((a, i) => (
+        <group key={i} position={[0, 7.2, TRUNK_Z]} rotation={[0, -a, 0]}>
+          <mesh material={BARK_OLD} position={[1.1, 0.7, 0]} rotation={[0, 0, -0.9]} scale={[0.32, 2.6, 0.32]}>
+            <cylinderGeometry args={[0.7, 1, 1, 8]} />
+          </mesh>
+        </group>
+      ))}
+      {range(11).map((i) => (
+        <mesh key={i} geometry={GEO.ico} material={i % 2 ? LEAF : LEAF_DEEP} position={[(rnd(i + 80) - 0.5) * 7, 8 + rnd(i + 90) * 2.8, TRUNK_Z + (rnd(i + 99) - 0.5) * 6]} scale={2.2 + rnd(i + 70) * 1.4} />
+      ))}
+      {/* 금줄(시메나와): 줄기에 붙는 굵은 줄 + 꼬임 무늬 */}
+      <mesh position={[0, ropeY, TRUNK_Z]} rotation={[Math.PI / 2, 0, 0]} material={ROPE}>
+        <torusGeometry args={[ropeR, 0.14, 8, 36]} />
+      </mesh>
+      {range(26).map((i) => {
+        const a = (i / 26) * Math.PI * 2
+        return (
+          <group key={i} position={[Math.cos(a) * ropeR, ropeY, TRUNK_Z + Math.sin(a) * ropeR]} rotation={[0, -a, 0]}>
+            <mesh material={ROPE_DARK} position={[0.09, 0, 0]} rotation={[0.7, 0, 0]} scale={[0.04, 0.3, 0.05]}>
+              <boxGeometry args={[1, 1, 1]} />
+            </mesh>
+          </group>
+        )
+      })}
+      {/* 시데 (번개 모양 흰 종이) — 바깥을 보게 */}
+      {shideAngles.map((a, i) => (
+        <mesh key={i} geometry={geo.shide} material={PAPER} position={[Math.cos(a) * (ropeR + 0.16), ropeY - 0.08, TRUNK_Z + Math.sin(a) * (ropeR + 0.16)]} rotation={[0, Math.PI / 2 - a, 0]} />
+      ))}
+      {/* 짚술 (앞쪽 세 가닥, 위는 좁고 아래로 퍼짐) */}
+      {[Math.PI / 2 - 0.45, Math.PI / 2, Math.PI / 2 + 0.45].map((a, i) => (
+        <mesh key={i} material={ROPE_DARK} position={[Math.cos(a) * (ropeR + 0.12), ropeY - 0.32, TRUNK_Z + Math.sin(a) * (ropeR + 0.12)]} scale={[0.09, 0.42, 0.09]}>
+          <coneGeometry args={[1, 1, 6]} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+// ── ② 바위 사당(호코라): 2단 돌 받침 + 나무 사당(박공 동판 지붕·용마루·치기) + 문 + 앞 금줄·시데 + 공물(술병·쌀 접시) ──
+// 판정 상자 [1.2, 1.6, 0.9] 안에 들어가게 (앞 = +z)
+function Hokora() {
+  const shide = useMemo(() => shideGeometry(0.07, 0.2), [])
+  useEffect(() => () => shide.dispose(), [shide])
+  return (
+    <group>
+      <Box p={[0, 0.12, 0]} s={[1.2, 0.24, 0.9]} m={ROCK} />
+      <Box p={[0, 0.34, -0.04]} s={[0.92, 0.2, 0.7]} m={ROCK_MOSS} />
+      {/* 몸체 + 네 기둥 */}
+      <Box p={[0, 0.72, -0.06]} s={[0.58, 0.56, 0.44]} m={SHRINE_WOOD} />
+      {[-1, 1].map((sx) => [-1, 1].map((sz) => <Box key={`${sx}${sz}`} p={[sx * 0.31, 0.72, -0.06 + sz * 0.23]} s={[0.06, 0.58, 0.06]} c="#5e4630" />))}
+      {/* 문 두 짝 + 문고리 */}
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          <Box p={[s * 0.13, 0.7, 0.165]} s={[0.24, 0.4, 0.02]} m={DOOR_DARK} />
+          <Box p={[s * 0.13, 0.7, 0.177]} s={[0.18, 0.02, 0.006]} c="#5e4630" />
+          <Box p={[s * 0.03, 0.7, 0.18]} s={[0.025, 0.025, 0.01]} c="#c9a640" />
+        </group>
+      ))}
+      {/* 박공 지붕(동판, 녹청) + 용마루 + 양 끝 치기(X자 나무) */}
+      {[-1, 1].map((s) => (
+        <mesh key={s} material={COPPER_ROOF} position={[s * 0.2, 1.1, -0.06]} rotation={[0, 0, -s * 0.6]} scale={[0.5, 0.045, 0.74]}>
+          <boxGeometry args={[1, 1, 1]} />
+        </mesh>
+      ))}
+      <Box p={[0, 1.25, -0.06]} s={[0.08, 0.07, 0.78]} c="#3e5449" />
+      {[-1, 1].map((sz) =>
+        [-1, 1].map((sx) => (
+          <mesh key={`${sz}${sx}`} material={SHRINE_WOOD} position={[sx * 0.05, 1.33, -0.06 + sz * 0.36]} rotation={[0, 0, sx * 0.55]} scale={[0.03, 0.26, 0.03]}>
+            <boxGeometry args={[1, 1, 1]} />
+          </mesh>
+        )),
+      )}
+      {/* 앞 금줄 + 작은 시데 2장 */}
+      <Box p={[0, 0.98, 0.2]} s={[0.68, 0.04, 0.04]} m={ROPE} />
+      {[-0.17, 0.17].map((x) => (
+        <mesh key={x} geometry={shide} material={PAPER} position={[x + 0.035, 0.96, 0.225]} />
+      ))}
+      {/* 공물: 하얀 술병 두 개 + 쌀 접시 */}
+      {[-0.32, 0.32].map((x) => (
+        <group key={x} position={[x, 0.44, 0.24]}>
+          <Cyl p={[0, 0.07, 0]} rad={0.045} h={0.14} m={CERAMIC} />
+          <Cyl p={[0, 0.17, 0]} rad={0.018} h={0.07} m={CERAMIC} />
+        </group>
+      ))}
+      <Cyl p={[0, 0.46, 0.26]} rad={0.08} h={0.02} m={CERAMIC} />
+      <mesh material={CERAMIC} position={[0, 0.48, 0.26]} scale={[0.055, 0.03, 0.055]}>
+        <sphereGeometry args={[1, 8, 6]} />
+      </mesh>
     </group>
   )
 }
