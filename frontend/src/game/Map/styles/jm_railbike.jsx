@@ -478,13 +478,12 @@ function JmRailBike({ item }) {
     [item.id],
   )
 
+  // 바이크 움직이기는 먼저(우선순위 -1): 좌석 자리를 읽는 코드(같이 탄 사람을 앉히는 공용 RemotePlayer, 아래 앉기 계산)보다
+  //   먼저 돌아야 사람이 이번 프레임 바이크 자리에 앉음. 늦게 돌면 달릴 때 한 프레임 뒤처져 등받이를 뚫어 보였음 (11/30)
+  //   음수 우선순위는 화면 자동 그리기를 끄지 않음 (R3F: 양수일 때만 끔)
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
     const time = clock.elapsedTime
-    if (!playerRef.current?.parent && time - lookup.current > 1) {
-      lookup.current = time
-      playerRef.current = scene.getObjectByName('player') ?? null
-    }
     const store = useJmActivity.getState()
     const rail = store.rail
     const riding = rail.active === item.id
@@ -521,13 +520,25 @@ function JmRailBike({ item }) {
     place()
     // 바퀴 굴리기 (그림만)
     if (wheels.current && state.v) wheels.current.children.forEach((w) => (w.rotation.x += (state.v * dt) / 0.2))
+    // 내 바이크 조수석 자리 (내 바이크에 같이 탄 사람을 이 화면에서 그 자리에 그림)
+    if (localVehicle && bike.current) writeSeat(localVehicle.seats[0], bike.current, PASS_LOCAL)
+  }, -1)
+
+  useFrame(({ clock }, rawDt) => {
+    const dt = Math.min(rawDt, 0.05)
+    const time = clock.elapsedTime
+    if (!playerRef.current?.parent && time - lookup.current > 1) {
+      lookup.current = time
+      playerRef.current = scene.getObjectByName('player') ?? null
+    }
+    const store = useJmActivity.getState()
+    const rail = store.rail
+    const riding = rail.active === item.id
 
     const g = bike.current
     const player = playerRef.current?.parent ? playerRef.current : null
     if (!g) return
     g.localToWorld(tmp.seat.set(...SEAT_LOCAL))
-    // 내 바이크 조수석 자리 (내 바이크에 같이 탄 사람을 이 화면에서 그 자리에 그림)
-    if (localVehicle) writeSeat(localVehicle.seats[0], g, PASS_LOCAL)
 
     const passenger = rail.ride
     const seats = useRemoteSeats.getState().seats
@@ -736,7 +747,9 @@ function RemoteRailBike({ peerId, variant }) {
     g.updateMatrixWorld()
     writeSeat(vehicle.seats[0], g, SEAT_LOCAL)
     writeSeat(vehicle.seats[1], g, PASS_LOCAL)
-  })
+    // 우선순위 -2: 이 바이크 좌석을 읽는 RemotePlayer(운전자·조수석 사람 그리기)와 JmRailBike(내가 조수석일 때)보다 먼저.
+    //   이 바이크는 누가 타야 나타나서 useFrame이 늦게 등록되고, 그러면 항상 마지막에 돌아 사람이 한 프레임 뒤처졌음 (11/30)
+  }, -2)
   return (
     <group ref={group} visible={false}>
       <BikeMesh variant={variant} number={20 + variant} />
