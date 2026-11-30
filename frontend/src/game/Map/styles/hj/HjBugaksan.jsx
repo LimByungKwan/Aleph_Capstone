@@ -127,6 +127,59 @@ export function MountainRange({ peaks = BUGAK_PEAKS, width = 460, depth = 300, s
 }
 const LEAVES = mat('#ffffff', { roughness: 0.95, flat: true })
 const FALL_LEAVES = ['#d9532a', '#e07a2a', '#e8b23a', '#c0392b', '#f0c24a', '#b85a2a']
+// [11/30] 등산로 옆 낙엽 (자세히): 예전엔 납작한 빨강·노랑 상자라 점처럼 보였어요.
+//  단풍잎(손바닥 모양 5갈래 + 잎자루) · 은행잎(부채 모양 + 가운데 갈라짐) 모양을 만들고, 가장자리를 살짝 말아 올려요.
+//  크기 1 = 지름 약 1m 모양 → 놓을 때 0.1~0.17배로 줄여요. 바닥에 눕힌 모양(XZ 평면)이에요.
+function leafGeometry(shape, curl) {
+  const g = new THREE.ShapeGeometry(shape, 6)
+  const pos = g.attributes.position
+  for (let i = 0; i < pos.count; i += 1) {
+    const x = pos.getX(i)
+    const y = pos.getY(i)
+    // 눕히기 (y → -z) + 가장자리 말림 (가운데서 멀수록 살짝 위로)
+    pos.setXYZ(i, x, curl * (x * x + y * y), -y)
+  }
+  g.computeVertexNormals()
+  return g
+}
+const MAPLE_LEAF = (() => {
+  const sh = new THREE.Shape()
+  const lobes = 5
+  const pts = []
+  for (let k = 0; k <= lobes * 2; k += 1) {
+    // 갈래 끝(바깥)과 갈래 사이 오목한 곳(안쪽)을 번갈아, 위쪽 반원 + 아래로 조금
+    const a = Math.PI * 1.15 - (k / (lobes * 2)) * Math.PI * 1.3
+    const tip = k % 2 === 0
+    const r = tip ? (k === lobes ? 0.5 : 0.44) : 0.2
+    pts.push([Math.cos(a) * r, Math.sin(a) * r * 0.95 + 0.05])
+    if (tip) pts.push([Math.cos(a - 0.12) * r * 0.82, Math.sin(a - 0.12) * r * 0.82 + 0.05]) // 갈래 끝 톱니
+  }
+  sh.moveTo(0, -0.08)
+  for (const [x, y] of pts) sh.lineTo(x, y)
+  sh.lineTo(0.02, -0.08)
+  // 잎자루
+  sh.lineTo(0.015, -0.32)
+  sh.lineTo(-0.01, -0.32)
+  sh.lineTo(0, -0.08)
+  return leafGeometry(sh, 0.18)
+})()
+const GINKGO_LEAF = (() => {
+  const sh = new THREE.Shape()
+  sh.moveTo(0, -0.3) // 잎자루 끝
+  sh.lineTo(0.02, -0.06)
+  sh.quadraticCurveTo(0.5, 0.05, 0.46, 0.3) // 오른쪽 부채
+  sh.quadraticCurveTo(0.3, 0.42, 0.06, 0.36)
+  sh.lineTo(0, 0.24) // 가운데 갈라짐
+  sh.lineTo(-0.06, 0.36)
+  sh.quadraticCurveTo(-0.3, 0.42, -0.46, 0.3) // 왼쪽 부채
+  sh.quadraticCurveTo(-0.5, 0.05, -0.02, -0.06)
+  sh.lineTo(0, -0.3)
+  return leafGeometry(sh, 0.14)
+})()
+const LEAF_MAT = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85, side: THREE.DoubleSide })
+const MAPLE_COLS = ['#c8321f', '#d9532a', '#b3261e', '#e0702a', '#9e2a1c', '#e88a2c']
+const GINKGO_COLS = ['#f0c24a', '#e8b23a', '#f3d05a', '#d9a22e']
+const DRY_COLS = ['#8a5a32', '#9b6a3a', '#7a4e2c']
 const ROCK = mat('#ffffff', { roughness: 0.9, flat: true })
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -194,7 +247,7 @@ export const OBS = { x: 28.5, z: 30, r: 5.5 } // 정상 전망대 (실제 가장
 export const TRAIL_PTS = [[10.8, 12], [13.4, 12], [17.5, 46], [20, 46], [22, 14], [24.5, 14], [OBS.x, OBS.z]] // 마지막은 남서쪽에서 곧장 전망대로
 const TRAIL_STEP = 0.25
 const TRAIL_RISE = 0.14
-const TRAIL = (() => {
+export const TRAIL = (() => {
   const pts = []
   for (let i = 1; i < TRAIL_PTS.length; i += 1) {
     const [ax, az] = TRAIL_PTS[i - 1]
@@ -267,13 +320,17 @@ function nearestTrail(x, z) {
       bi = i
     }
   }
-  return { d: Math.sqrt(bd), y: P[bi].y }
+  return { d: Math.sqrt(bd), y: P[bi].y, i: bi }
 }
 // 반지름 r 안에 있는 등산로 칸 중 가장 낮은 계단 높이 (없으면 null)
-function lowestTrailNear(x, z, r) {
+// [11/30] skip ± 칸(같은 오르막의 앞뒤 계단)은 빼요 — 들머리처럼 짧게 가파른 곳에서 아래 계단 높이로 땅을 파
+//  계단 모퉁이 밑에 구덩이(땅 0m)가 생기고, 떠 있는 계단 옆면이 벽처럼 막았어요. 나란히 달리는 다른 구간만 봐요
+function lowestTrailNear(x, z, r, nearIdx = -1, skip = 0) {
   let low = null
   const r2 = r * r
-  for (const p of TRAIL.pts) {
+  for (let i = 0; i < TRAIL.pts.length; i += 1) {
+    if (nearIdx >= 0 && Math.abs(i - nearIdx) <= skip) continue
+    const p = TRAIL.pts[i]
     const dx = p.x - x
     if (dx > r || dx < -r) continue
     const dz = p.z - z
@@ -283,7 +340,7 @@ function lowestTrailNear(x, z, r) {
   return low
 }
 // 보이는 땅·충돌 땅: 원래 산 + 정상 평평하게 + 등산로 자리 파내기
-function passHeight(x, z) {
+export function passHeight(x, z) {
   let h = rawHeight(x, z)
   if (h <= 0) return h
   const dO = Math.hypot(x - OBS.x, z - OBS.z)
@@ -298,7 +355,7 @@ function passHeight(x, z) {
       h += (near.y - 0.12 - h) * w
     }
     // 계단 2.6m 안에서는 땅이 어느 계단보다도 높지 않게 (가까이 나란히 달리는 다른 구간이 더 높아도 벽이 생기지 않게)
-    const low = lowestTrailNear(x, z, 2.6)
+    const low = lowestTrailNear(x, z, 2.6, near.i, 24) // 앞뒤 6m(24칸)는 위의 '계단 높이 맞추기'가 맡아요
     if (low !== null) h = Math.min(h, low - 0.12)
   }
   return Math.max(0, h)
@@ -676,7 +733,8 @@ export function HjBugaksan() {
     const crenels = []
     const lanterns = []
     const snowCaps = []
-    const fallen = []
+    const fallen = [] // 단풍잎
+    const ginkgo = [] // 은행잎
     // 숲: 소나무(층층 원뿔) 6 : 활엽수(둥근 잎) 4, 바위·고갯길·성곽 줄은 비움
     for (let k = 0; k < 5200 && pines.length + leafy.length < 1500; k += 1) {
       const x = -57 + r() * 96
@@ -786,9 +844,23 @@ export function HjBugaksan() {
       for (const side of [-1, 1]) {
         // 낙엽 (계단 옆 비탈)
         if (i % 2 === 0) {
-          const lx = p.x + rx * side * (1.15 + r() * 0.9)
-          const lz = p.z + rz * side * (1.15 + r() * 0.9)
-          fallen.push({ p: [lx, Math.max(p.y - 0.2, passHeight(lx, lz)) + 0.03, lz], s: [0.12, 0.012, 0.09], r: [0, r() * 3, 0], c: FALL_LEAVES[Math.floor(r() * FALL_LEAVES.length)] })
+          // 무더기 가운데 (계단 바깥 비탈) → 3~6장을 흩뿌려요
+          const cx = p.x + rx * side * (1.2 + r() * 0.9)
+          const cz = p.z + rz * side * (1.2 + r() * 0.9)
+          const n = 3 + Math.floor(r() * 4)
+          for (let k = 0; k < n; k += 1) {
+            const a = r() * Math.PI * 2
+            const d = r() * 0.35
+            const lx = cx + Math.cos(a) * d
+            const lz = cz + Math.sin(a) * d
+            const y = Math.max(p.y - 0.2, passHeight(lx, lz)) + 0.02 + k * 0.004 // 겹친 잎이 깜빡이지 않게 살짝씩 위로
+            const sc = 0.1 + r() * 0.07
+            const tilt = [(r() - 0.5) * 0.5, r() * Math.PI * 2, (r() - 0.5) * 0.5]
+            const kind = r()
+            if (kind < 0.55) fallen.push({ p: [lx, y, lz], s: [sc, sc, sc], r: tilt, c: MAPLE_COLS[Math.floor(r() * MAPLE_COLS.length)] })
+            else if (kind < 0.88) ginkgo.push({ p: [lx, y, lz], s: [sc * 0.9, sc * 0.9, sc * 0.9], r: tilt, c: GINKGO_COLS[Math.floor(r() * GINKGO_COLS.length)] })
+            else fallen.push({ p: [lx, y, lz], s: [sc * 0.85, sc * 0.85, sc * 0.85], r: tilt, c: DRY_COLS[Math.floor(r() * DRY_COLS.length)] }) // 마른 잎
+          }
         }
       }
     })
@@ -857,7 +929,7 @@ export function HjBugaksan() {
         }
       })
     }
-    return { geometry, trunks, pines, leafy, slabs, stones, crenels, lanterns, steps, curbs, posts, snowCaps, fallen, tall }
+    return { geometry, trunks, pines, leafy, slabs, stones, crenels, lanterns, steps, curbs, posts, snowCaps, fallen, ginkgo, tall }
   }, [])
   useEffect(() => () => model.geometry.dispose(), [model])
   const glows = useMemo(() => model.lanterns.filter((_, i) => i % 3 === 1), [model])
@@ -871,7 +943,8 @@ export function HjBugaksan() {
       <Instances geometry={LOW_TRUNK} material={BARK} items={model.trunks} />
       <Instances geometry={LOW_CONE} material={NEEDLE} items={model.pines} />
       <Instances geometry={LOW_LEAF} material={LEAVES} items={model.snowCaps} />
-      <Instances geometry={GEO.box} material={STONE_P} items={model.fallen} />
+      <Instances geometry={MAPLE_LEAF} material={LEAF_MAT} items={model.fallen} />
+      <Instances geometry={GINKGO_LEAF} material={LEAF_MAT} items={model.ginkgo} />
       <Instances geometry={LOW_LEAF} material={LEAVES} items={model.leafy} />
       <Instances geometry={GEO.rock} material={ROCK} items={model.slabs} />
       <Instances geometry={GEO.rock} material={ROCK} items={model.tall} />
