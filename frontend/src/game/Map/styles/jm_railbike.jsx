@@ -24,7 +24,7 @@ import { useGameStore } from '../../../store/gameStore.js'
 import { requestPalaceWarp } from '../../../components/movieZone/palaceSeating.js'
 import { useJmActivity } from './jm_activityStore.js'
 import { sendHj, useRealtimeStore } from '../../multiplayer/realtimeStore.js'
-import { remoteVehicle, sendVehicle } from '../../../components/movieZone/hjSync.js'
+import { remoteVehicle, sendVehicle, useRemoteSeats } from '../../../components/movieZone/hjSync.js'
 import { registerVehicle } from '../../../components/movieZone/rideSeats.js'
 
 // ── 멀티 동기화 (hj.veh / hj.sit) ─────────────────────────────
@@ -40,6 +40,36 @@ function sendRideSit(yaw) {
   if (id) sendHj({ t: 'hj.sit', seat: `${id}/seat`, h: SEAT_BODY, r: Math.round(yaw * 1000) / 1000 })
 }
 const sendRideStand = () => sendHj({ t: 'hj.sit', seat: null })
+
+// ── 같이 타기 (조수석, 11/30) ─────────────────────────────────
+// 다른 사람이 탄 바이크 옆에서 E → 그 바이크 조수석(오른쪽 의자)에 앉아 그 사람이 모는 대로 같이 감
+//   좌석 id = 'jmrail.<운전하는 사람 id>/seat2'. 조수석에 탄 사람은 hj.veh를 보내지 않고 hj.sit만 보냄
+//   운전자가 내리거나 나가면(바이크 위치가 더 안 오면) 조수석 사람도 그 자리에서 내림
+//   두 사람이 동시에 같은 조수석에 앉으면 id가 작은 사람이 남고 큰 사람이 내림
+const PASS_SEAT = 'seat2'
+const PASS_LOCAL = [-0.37, 0.64, -0.15] // 조수석 좌판 가운데 (운전석 반대쪽 = 로컬 -x)
+const passSeatId = (driverId) => `${RIDE_PREFIX}${driverId}/${PASS_SEAT}`
+function sendPassengerSit(driverId, yaw) {
+  sendHj({ t: 'hj.sit', seat: passSeatId(driverId), h: SEAT_BODY, r: Math.round(yaw * 1000) / 1000 })
+}
+/** 그 사람 바이크 조수석에 앉은 다른 사람 id (없으면 null). 내 자리는 서버가 나에게 돌려주지 않아서 안 들어 있음 */
+function passengerOf(driverId, seats = useRemoteSeats.getState().seats) {
+  const want = passSeatId(driverId)
+  for (const [id, s] of Object.entries(seats)) if (s?.seat === want) return id
+  return null
+}
+// 다른 사람 바이크 그림(THREE.Group): 사람 id → group (RemoteRailBike가 채우고 지움)
+const remoteBikes = new Map()
+// 좌석 하나의 월드 자리를 바이크 그룹 기준으로 적기 (RemotePlayer가 이 자리에 그 사람을 앉혀 그림)
+const seatTmp = new THREE.Vector3()
+function writeSeat(seat, group, local) {
+  group.localToWorld(seatTmp.set(...local))
+  seat.surfaceY = seatTmp.y
+  seat.position[0] = seatTmp.x
+  seat.position[1] = seatTmp.y + SEAT_BODY
+  seat.position[2] = seatTmp.z
+  seat.yaw = group.rotation.y
+}
 
 const range = (n) => Array.from({ length: n }, (_, i) => i)
 const GAUGE = 1.0 // 레일 사이 (바이크 바퀴 사이와 같게)
@@ -233,9 +263,27 @@ function JmRailBike({ item }) {
       lq: new THREE.Quaternion(),
       s: new THREE.Vector3(),
       e: new THREE.Euler(),
+      r: new THREE.Vector3(), // 다른 사람 바이크 자리 (같이 타기 안내·겹침 검사)
+      host: new THREE.Object3D(), // 조수석으로 탄 바이크의 마지막 자리 (운전자가 사라져도 그 자리에서 내리게)
+      prev: new THREE.Vector3(), // 조수석: 지난 프레임 바이크 자리 (움직이는지 → 카메라 따라 돌리기)
     }),
     [],
   )
+  // 내 바이크 조수석을 rideSeats에 올려 둠: 내 바이크에 같이 탄 사람을 RemotePlayer가 그 자리에 앉혀 그림
+  const selfId = useRealtimeStore((s) => s.selfId)
+  const localVehicle = useMemo(
+    () =>
+      selfId
+        ? {
+            id: `${RIDE_PREFIX}${selfId}`,
+            label: '레일바이크',
+            stopped: false, // stopped:false·toLocal 없음 → 혜진 님 "타기(E)"는 이 바이크를 건너뜀
+            seats: [{ id: passSeatId(selfId), label: '레일바이크', position: [0, 0, 0], surfaceY: 0, yaw: 0, taken: false }],
+          }
+        : null,
+    [selfId],
+  )
+  useEffect(() => (localVehicle ? registerVehicle(localVehicle) : undefined), [localVehicle])
   // 처음 자리: item.startAt [x, z]에서 가장 가까운 철길 점
   const state = useMemo(() => {
     if (rideMemory.has(item.id)) return rideMemory.get(item.id)
@@ -270,7 +318,8 @@ function JmRailBike({ item }) {
 
   const findModel = () => playerRef.current?.getObjectByName('player-character-model') ?? null
 
-  function mount() {
+  // driverId가 있으면 그 사람 바이크 조수석에 같이 타기, 없으면 내 바이크 운전석
+  function mount(driverId = null) {
     const s = state.sit
     const model = findModel()
     if (model && !s.model) {
@@ -280,12 +329,25 @@ function JmRailBike({ item }) {
     s.from = s.model?.userData.seatProgress ?? 0
     s.phase = 'sitting'
     s.t = 0
+    state.sitOnPass = Boolean(driverId)
     state.v = 0
     state.dist = 0
     const controls = getState().controls
     state.cam = controls?.distance ?? null
     if (controls?.dollyTo) controls.dollyTo(4.4, true)
-    sendRideSit(bike.current?.rotation.y ?? 0) // 다른 화면: 이 바이크 좌석에 앉은 자세로
+    if (driverId) {
+      const host = remoteBikes.get(driverId)
+      if (host) {
+        host.updateMatrixWorld()
+        host.matrixWorld.decompose(tmp.host.position, tmp.host.quaternion, tmp.host.scale)
+        tmp.host.updateMatrixWorld()
+        tmp.prev.copy(tmp.host.position)
+      }
+      state.hostSeen = null // 첫 프레임에 다시 셈
+      sendPassengerSit(driverId, host?.rotation.y ?? 0) // 다른 화면: 그 사람 바이크 조수석에 앉은 자세로
+    } else {
+      sendRideSit(bike.current?.rotation.y ?? 0) // 다른 화면: 이 바이크 좌석에 앉은 자세로
+    }
   }
 
   function restoreModel() {
@@ -299,9 +361,11 @@ function JmRailBike({ item }) {
     s.model = null
     s.saved = null
     s.phase = null
+    state.sitOnPass = false
   }
 
-  function dismount() {
+  // passenger: 조수석에서 내리면 true (내 바이크 대신 같이 탔던 바이크의 마지막 자리 옆에 내려 줌)
+  function dismount(passenger = false) {
     const s = state.sit
     state.v = 0
     keys.current.clear()
@@ -309,8 +373,8 @@ function JmRailBike({ item }) {
     sendRideStand()
     // 바이크 오른쪽(로컬 -x = 순환선 안쪽, 역에서는 승강장 쪽) 1.6m에 내려 줌 — 터널 안이어도 벽(철길에서 2.1m) 안쪽
     //   승강장(높이 0.25) 위일 수 있어서 조금 높게 놓고 떨어지게
-    place()
-    const g = bike.current
+    if (!passenger) place()
+    const g = passenger ? tmp.host : bike.current
     if (g) {
       g.localToWorld(tmp.me.set(-1.6, 0, -0.2))
       requestPalaceWarp([tmp.me.x, tmp.me.y + 1.4, tmp.me.z])
@@ -333,12 +397,20 @@ function JmRailBike({ item }) {
       if (drive.has(event.code) && rail.active === item.id) keys.current.add(event.code)
       if (event.repeat || event.code !== 'KeyE') return
       const game = useGameStore.getState()
-      if (rail.active === item.id) {
+      if (rail.active === item.id || rail.ride) {
         if (game.openPanel?.placeId === item.id) game.close()
         return
       }
       const act = useJmActivity.getState()
       const busy = act.sit.active || act.shoot.active || act.skip.active
+      // 다른 사람이 탄 바이크 옆이면 그 바이크 조수석에 같이 타기 (내 바이크보다 먼저)
+      if (rail.nearRide && !busy && !game.openPanel && !game.nearbyPlaceId) {
+        const driverId = rail.nearRide
+        act.setRail({ ride: driverId, nearRide: null, near: null, lap: false })
+        game.open({ type: 'jm_railbike', placeId: item.id })
+        mount(driverId)
+        return
+      }
       if (rail.near === item.id && !busy && !game.openPanel && !game.nearbyPlaceId) {
         act.setRail({ active: item.id, lap: false })
         game.open({ type: 'jm_railbike', placeId: item.id })
@@ -364,9 +436,13 @@ function JmRailBike({ item }) {
     () =>
       useGameStore.subscribe((game) => {
         const rail = useJmActivity.getState().rail
-        if (rail.active === item.id && game.openPanel?.placeId !== item.id) {
+        if (game.openPanel?.placeId === item.id) return
+        if (rail.active === item.id) {
           useJmActivity.getState().setRail({ active: null })
           dismount()
+        } else if (rail.ride) {
+          useJmActivity.getState().setRail({ ride: null })
+          dismount(true)
         }
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -379,8 +455,8 @@ function JmRailBike({ item }) {
       restoreModel()
       state.v = 0 // 자리는 기억하되 속도는 0 (안 그러면 다시 그려질 때 바퀴가 계속 돎)
       const rail = useJmActivity.getState().rail
-      if (rail.active === item.id) {
-        useJmActivity.getState().setRail({ active: null, near: null })
+      if (rail.active === item.id || rail.ride) {
+        useJmActivity.getState().setRail({ active: null, near: null, ride: null, nearRide: null })
         sendRideStand()
         const game = useGameStore.getState()
         if (game.openPanel?.placeId === item.id) game.close()
@@ -394,9 +470,10 @@ function JmRailBike({ item }) {
   useEffect(
     () =>
       useRealtimeStore.subscribe((s, prev) => {
-        if (s.status === 'online' && (prev.status !== 'online' || s.selfId !== prev.selfId) && useJmActivity.getState().rail.active === item.id) {
-          sendRideSit(bike.current?.rotation.y ?? 0)
-        }
+        if (s.status !== 'online' || (prev.status === 'online' && s.selfId === prev.selfId)) return
+        const rail = useJmActivity.getState().rail
+        if (rail.active === item.id) sendRideSit(bike.current?.rotation.y ?? 0)
+        else if (rail.ride) sendPassengerSit(rail.ride, tmp.host.rotation.y)
       }),
     [item.id],
   )
@@ -449,15 +526,74 @@ function JmRailBike({ item }) {
     const player = playerRef.current?.parent ? playerRef.current : null
     if (!g) return
     g.localToWorld(tmp.seat.set(...SEAT_LOCAL))
+    // 내 바이크 조수석 자리 (내 바이크에 같이 탄 사람을 이 화면에서 그 자리에 그림)
+    if (localVehicle) writeSeat(localVehicle.seats[0], g, PASS_LOCAL)
+
+    const passenger = rail.ride
+    const seats = useRemoteSeats.getState().seats
+    g.getWorldPosition(tmp.p)
+    // 다른 사람 바이크: 가장 가까운 빈 조수석 찾기(같이 타기 안내) + 내 바이크와 겹치는지(역에서 같이 서 있을 때)
+    let nearRide = null
+    let nearRideD = RIDE_NEAR
+    let overlap = false
+    if (player) player.getWorldPosition(tmp.me)
+    for (const [id, rg] of remoteBikes) {
+      if (!rg.visible || !rg.parent) continue
+      rg.getWorldPosition(tmp.r)
+      if (Math.hypot(tmp.r.x - tmp.p.x, tmp.r.z - tmp.p.z) < 1.8) overlap = true
+      if (!player || riding || passenger || passengerOf(id, seats)) continue
+      const d = Math.hypot(tmp.me.x - tmp.r.x, tmp.me.z - tmp.r.z)
+      if (d < nearRideD && Math.abs(tmp.me.y - (tmp.r.y + SEAT_LOCAL[1])) < 1.8) {
+        nearRide = id
+        nearRideD = d
+      }
+    }
+    if (nearRide !== rail.nearRide) store.setRail({ nearRide })
+    // 내 바이크가 다른 사람 바이크와 같은 자리에 있으면 내 것은 숨김 (같은 바이크 두 대가 겹쳐 보이지 않게).
+    //   그 사람이 떠나면 다시 보이고 탈 수 있음
+    const hideMine = overlap && !riding
+    if (g.visible === hideMine) g.visible = !hideMine
 
     // "E 타기" 안내: 바이크 가운데에서 RIDE_NEAR 안 (승강장 가운데에 서도 뜨게 — 승강장 가운데 ↔ 철길 2.2m)
     if (player && !riding) {
-      player.getWorldPosition(tmp.me)
-      g.getWorldPosition(tmp.p)
       const d = Math.hypot(tmp.me.x - tmp.p.x, tmp.me.z - tmp.p.z)
-      const near = d < RIDE_NEAR && Math.abs(tmp.me.y - tmp.seat.y) < 1.8
+      const near = !passenger && !nearRide && !hideMine && d < RIDE_NEAR && Math.abs(tmp.me.y - tmp.seat.y) < 1.8
       if (near && rail.near !== item.id) store.setRail({ near: item.id })
       else if (!near && rail.near === item.id) store.setRail({ near: null })
+    }
+
+    // 조수석: 같이 탄 바이크 자리를 따라감. 운전자가 내리거나 나가서 바이크가 1.2초 넘게 안 보이면 그 자리에서 내림
+    if (passenger) {
+      const host = remoteBikes.get(passenger)
+      if (host?.visible && host.parent) {
+        host.updateMatrixWorld()
+        host.matrixWorld.decompose(tmp.host.position, tmp.host.quaternion, tmp.host.scale)
+        tmp.host.updateMatrixWorld()
+        state.hostSeen = time
+      } else if (state.hostSeen == null) {
+        state.hostSeen = time
+      }
+      const other = passengerOf(passenger, seats)
+      const selfNow = useRealtimeStore.getState().selfId
+      const lostDriver = time - state.hostSeen > 1.2
+      const lostSeat = other && selfNow && other < selfNow // 동시에 앉았으면 id가 작은 사람에게 양보
+      if (lostDriver || lostSeat) {
+        const game = useGameStore.getState()
+        if (game.openPanel?.placeId === item.id) game.close() // 패널 구독이 dismount(true)
+      } else {
+        tmp.host.localToWorld(tmp.me.set(PASS_LOCAL[0], 0, PASS_LOCAL[2]))
+        requestPalaceWarp([tmp.me.x, tmp.me.y + 1.05, tmp.me.z])
+        // 카메라: 바이크가 움직이면 진행 방향 뒤에서 보게 (운전석과 같은 방식)
+        const controls = getState().controls
+        const moved = tmp.host.position.distanceTo(tmp.prev)
+        if (controls?.rotateTo && moved > 0.4 * dt && dt > 0) {
+          tmp.t.set(0, 0, 1).applyQuaternion(tmp.host.quaternion)
+          // 뒤로 가면(후진) 방향을 뒤집음
+          const dir = (tmp.host.position.x - tmp.prev.x) * tmp.t.x + (tmp.host.position.z - tmp.prev.z) * tmp.t.z
+          if (dir > 0) controls.rotateTo(Math.atan2(-tmp.t.x, -tmp.t.z), controls.polarAngle, true)
+        }
+        tmp.prev.copy(tmp.host.position)
+      }
     }
 
     if (riding) {
@@ -485,7 +621,11 @@ function JmRailBike({ item }) {
       }
     }
 
-    // 앉기/일어나기: 캐릭터 모델을 운전석으로 (벤치와 같은 계산 — 바이크가 움직여서 매 프레임)
+    // 앉기/일어나기: 캐릭터 모델을 운전석(조수석이면 같이 탄 바이크 조수석)으로 (벤치와 같은 계산 — 바이크가 움직여서 매 프레임)
+    //   조수석에서 내린 직후 일어나는 동안에도 같이 탔던 바이크 기준 (state.sitOnPass)
+    const onPass = Boolean(passenger) || state.sitOnPass
+    const seatHost = onPass ? tmp.host : g
+    if (onPass) tmp.host.localToWorld(tmp.seat.set(...PASS_LOCAL))
     const s = state.sit
     if (s.phase === 'sitting' && !s.model) {
       const model = findModel()
@@ -498,7 +638,7 @@ function JmRailBike({ item }) {
       s.t = Math.min(1, s.t + dt / (s.model.userData.sitDuration || SIT_TIME))
       const k = s.phase === 'sitting' ? s.from + (1 - s.from) * ease(s.t) : s.from * (1 - ease(s.t))
       s.model.userData.seatProgress = k
-      g.getWorldQuaternion(tmp.q)
+      seatHost.getWorldQuaternion(tmp.q)
       tmp.p.copy(tmp.seat)
       tmp.p.y -= s.model.userData.seatHipHeight ?? 0.45
       tmp.m.compose(tmp.p, tmp.q, tmp.s.set(1, 1, 1))
@@ -554,11 +694,23 @@ function RemoteRailBike({ peerId, variant }) {
       id: `${RIDE_PREFIX}${peerId}`,
       label: '레일바이크',
       stopped: false,
-      seats: [{ id: `${RIDE_PREFIX}${peerId}/seat`, label: '레일바이크', position: [0, 0, 0], surfaceY: 0, yaw: 0, taken: true }],
+      seats: [
+        { id: `${RIDE_PREFIX}${peerId}/seat`, label: '레일바이크', position: [0, 0, 0], surfaceY: 0, yaw: 0, taken: true },
+        { id: passSeatId(peerId), label: '레일바이크', position: [0, 0, 0], surfaceY: 0, yaw: 0, taken: false }, // 같이 탄 사람
+      ],
     }),
     [peerId],
   )
   useEffect(() => registerVehicle(vehicle), [vehicle])
+  // 같이 타기: 내 화면의 JmRailBike가 이 바이크를 찾을 수 있게
+  useEffect(() => {
+    const g = group.current
+    if (!g) return undefined
+    remoteBikes.set(peerId, g)
+    return () => {
+      if (remoteBikes.get(peerId) === g) remoteBikes.delete(peerId)
+    }
+  }, [peerId])
   useFrame((_, rawDt) => {
     const g = group.current
     if (!g?.parent) return
@@ -582,13 +734,8 @@ function RemoteRailBike({ peerId, variant }) {
       g.rotation.y += d * k
     }
     g.updateMatrixWorld()
-    const seat = vehicle.seats[0]
-    g.localToWorld(remoteTmp.set(...SEAT_LOCAL))
-    seat.surfaceY = remoteTmp.y
-    seat.position[0] = remoteTmp.x
-    seat.position[1] = remoteTmp.y + SEAT_BODY
-    seat.position[2] = remoteTmp.z
-    seat.yaw = g.rotation.y
+    writeSeat(vehicle.seats[0], g, SEAT_LOCAL)
+    writeSeat(vehicle.seats[1], g, PASS_LOCAL)
   })
   return (
     <group ref={group} visible={false}>
@@ -605,17 +752,34 @@ function RailHud({ bikeId }) {
   const placeNear = useGameStore((st) => Boolean(st.nearbyPlaceId))
   const size = useThree((st) => st.size)
   const active = rail.active === bikeId
-  const hint = rail.near === bikeId && !rail.active && !placeNear
+  const busy = rail.active || rail.ride
+  const hint = (rail.near === bikeId || rail.nearRide) && !busy && !placeNear
   const kmh = Math.round(Math.abs(rail.speed ?? 0) * 3.6)
+  // 이름: 같이 타려는/같이 탄 바이크 운전자, 내 바이크 조수석에 탄 사람
+  const otherId = rail.ride ?? rail.nearRide
+  const otherName = useRealtimeStore((st) => (otherId ? st.peers[otherId]?.name : null))
+  const selfId = useRealtimeStore((st) => st.selfId)
+  const guestId = useRemoteSeats((st) => (active && selfId ? passengerOf(selfId, st.seats) : null))
+  const guestName = useRealtimeStore((st) => (guestId ? st.peers[guestId]?.name : null))
+  const who = (name) => (name ? `${name} 님` : '다른 사람')
   return (
     <Html calculatePosition={() => [0, 0]} zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
-      <div style={{ ...wrap, width: size.width, height: size.height, display: hint || active ? 'flex' : 'none' }}>
+      <div style={{ ...wrap, width: size.width, height: size.height, display: hint || busy ? 'flex' : 'none' }}>
         {active && rail.lap && <div style={{ ...chip, background: 'rgba(210,56,44,0.88)', marginBottom: 8, fontSize: 15 }}>한 바퀴 완주! 바닷길 레일바이크</div>}
         <div style={chip}>
           {active ? (
             <>
               <kbd style={kbd}>W</kbd> 앞으로 · <kbd style={kbd}>S</kbd> 브레이크·뒤로 · <kbd style={kbd}>Shift</kbd> 빠르게 · <kbd style={kbd}>E</kbd> 내리기
               <span style={{ opacity: 0.8 }}> · {kmh} km/h</span>
+              {guestId && <span style={{ opacity: 0.8 }}> · 조수석 {who(guestName)}</span>}
+            </>
+          ) : rail.ride ? (
+            <>
+              조수석 · {who(otherName)}이 운전 중 · <kbd style={kbd}>E</kbd> 내리기
+            </>
+          ) : rail.nearRide ? (
+            <>
+              <kbd style={kbd}>E</kbd> {who(otherName)} 바이크에 같이 타기
             </>
           ) : (
             <>

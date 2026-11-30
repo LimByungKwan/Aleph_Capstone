@@ -141,7 +141,18 @@ for (const s of [-1, 1]) {
   wall(`jm_tunnel_hall_back_${k}`, [s * ts(4.4), r2(TUN_Z - ts(0.3))], [ts(5.2), ts(6.4), ts(0.6)])
   wall(`jm_tunnel_hall_front_${k}`, [s * ts(4.4), r2(TUN_Z - ts(8.7))], [ts(5.2), ts(6.4), ts(0.6)])
   // 대합실 기둥 + 기둥을 등진 의자 한 쌍 (jm_tunnel.jsx JmWaitingHall COLS_X·COLS_Z)
-  for (const cx of [-2.6, 2.6]) for (const dz of [-1.9, 1.9]) if (s < 0) wall(`jm_hall_col_${cx < 0 ? 'w' : 'e'}${dz < 0 ? 'n' : 's'}`, [ts(cx), r2(TUN_Z + ts(-4.5 + dz))], [ts(1.9), 1.1, ts(1.7)])
+  //   (11/30 지민 요청: 기둥·의자 겹침) 의자를 기둥에서 0.7 떨어뜨림(jm_tunnel.jsx BENCH_OFF) → 의자 두 개 + 기둥 = 1.82 × (0.7 + 0.43) × 2
+  //   + 기둥 몸통(높이 3.7)도 판정: 예전엔 의자 높이(1.1)까지만 막아서 의자 위로 올라가면 기둥을 뚫고 지나갔음
+  for (const cx of [-2.6, 2.6]) for (const dz of [-1.9, 1.9]) if (s < 0) {
+    const id = `jm_hall_col_${cx < 0 ? 'w' : 'e'}${dz < 0 ? 'n' : 's'}`
+    wall(id, [ts(cx), r2(TUN_Z + ts(-4.5 + dz))], [ts(1.82), 1.1, ts(2.26)])
+    wall(`${id}_pillar`, [ts(cx), r2(TUN_Z + ts(-4.5 + dz))], [ts(0.66), ts(3.7), ts(0.66)])
+  }
+  // 벽에 붙은 반기둥(반지름 0.2, 받침 0.29): 양옆 벽 x ±6.48 (기둥 줄 z) + 터널 쪽·풀밭 쪽 벽 x ±2.6
+  if (s < 0) {
+    const half = [[-6.48, -2.6], [-6.48, -6.4], [6.48, -2.6], [6.48, -6.4], [-2.6, -0.72], [2.6, -0.72], [-2.6, -8.28], [2.6, -8.28]]
+    half.forEach(([hx, hz], i) => wall(`jm_hall_halfcol_${i + 1}`, [ts(hx), r2(TUN_Z + ts(hz))], [ts(0.42), ts(3.7), ts(0.42)]))
+  }
 }
 const TUN_FRONT = r2(TUN_Z + ts(9))
 const TUN_BACK = r2(TUN_Z - ts(9))
@@ -508,11 +519,21 @@ for (const sc of SCENES) {
     const zs = corners.map((p) => p[1])
     terrain.push({ type: 'platform', id: `jm_scene${sc.n}_top`, rect: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], height: sc.e + st.h, surface: 'stone',
       rails: ['north', 'west', 'east'].map((e) => ({ edge: worldEdge(sc.rot, e) })) })
-    for (const side of [-1, 1]) for (const k of [0, 1, 2]) wall(`jm_scene${sc.n}_trunk_${side < 0 ? 'l' : 'r'}${k}`, L(side * (st.w / 2 + 2.4), st.z0 - 2 - k * 4.6), [1.4, 9, 1.4], { rotationDeg: sc.rot, ...E })
+    // 계단 옆 나무 줄기 판정 — jm_scenes.jsx 그림 자리·굵기에 맞춤
+    //   (11/30 투명 벽) 예전엔 ②·⑥ 모두 ⑥ 자리(계단 옆 2.4m, 3그루씩)에 굵기 1.4로 둬서 ②는 나무 없는 곳에 보이지 않는 기둥이 섰음
+    //   ② ShintaiShrine: 계단 옆 4.2m 삼나무 4그루(반지름 0.4) / ⑥ NatsumeShrine: 계단 옆 2.4m 3그루씩(반지름 0.32)
+    const trunks = sc.kind === 'shintai'
+      ? [[-1, 2], [1, -1], [-1, -4], [1, 3.5]].map(([s, z], k) => [`${s < 0 ? 'l' : 'r'}${k}`, s * (st.w / 2 + 4.2), z, 0.9])
+      : [-1, 1].flatMap((s) => [0, 1, 2].map((k) => [`${s < 0 ? 'l' : 'r'}${k}`, s * (st.w / 2 + 2.4), st.z0 - 2 - k * 4.6, 0.7]))
+    for (const [k, x, z, t] of trunks) wall(`jm_scene${sc.n}_trunk_${k}`, L(x, z), [t, 9, t], { rotationDeg: sc.rot, ...E })
   }
   // 장면별 판정: ② 신체(큰 나무·바위), ⑥ 작은 사당, ③ 등나무 줄기, ④ 연못·거목
   if (sc.kind === 'shintai') {
-    wall(`jm_scene${sc.n}_shintai`, L(0, -9.5), [3.2, 6, 3.2], { rotationDeg: sc.rot, elevation: r2(sc.e + sc.stair.h) })
+    // (11/30 투명 벽) 3.2 상자 하나 → 그림대로 뿌리 바위(넓고 낮게) + 큰 줄기(반지름 1.3) + 앞 작은 바위 사당
+    const top = { rotationDeg: sc.rot, elevation: r2(sc.e + sc.stair.h) }
+    wall(`jm_scene${sc.n}_shintai`, L(0, -10.1), [2.7, 6, 2.7], top)
+    wall(`jm_scene${sc.n}_shintai_rock`, L(0, -9.8), [3.4, 2.1, 3.0], top)
+    wall(`jm_scene${sc.n}_shintai_hokora`, L(0, -8.1), [1.2, 1.6, 0.9], top)
   }
   if (sc.kind === 'natsume') {
     wall(`jm_scene${sc.n}_hokora`, L(0, -10.6), [2.2, 2.4, 1.8], { rotationDeg: sc.rot, elevation: r2(sc.e + sc.stair.h) })
@@ -523,7 +544,9 @@ for (const sc of SCENES) {
   }
   if (sc.kind === 'forest') {
     const pd = sc.pond
-    wall(`jm_scene${sc.n}_pond`, L(pd.x, pd.z), [r2(pd.rx * 1.7), 1, r2(pd.rz * 1.7)], { rotationDeg: sc.rot, ...E })
+    // (11/30 투명 벽) 연못 막이 1.7배 상자는 네 모서리가 물 밖 이끼 테두리까지 나와 있었음 → 물(타원) 안에 들어가는 1.35배로
+    //   이제 물가 이끼까지는 걸어가고, 물 안쪽에서 멈춤
+    wall(`jm_scene${sc.n}_pond`, L(pd.x, pd.z), [r2(pd.rx * 1.35), 1, r2(pd.rz * 1.35)], { rotationDeg: sc.rot, ...E })
     for (const [k, x, z] of [[0, -9, -6], [1, 10.5, 5], [2, -11, 6]]) wall(`jm_scene${sc.n}_giant_${k}`, L(x, z), [2.4, 12, 2.4], { rotationDeg: sc.rot, ...E })
   }
   // 장면 안 앉는 자리 (E로 앉기)
@@ -565,15 +588,24 @@ for (const [id, p, e] of [['jm_alley2_lamp', [-22.6, -123.2], TOWN], ['jm_alley3
     const work = (sc.title.match(/「(.+)」/) ?? [null, sc.title])[1]
     prop(`jm_scene_${n}_arch`, 'jmAlleyArch', p, [span, 6, depth], { rotationDeg: rot, elevation: e, collider: false, title: `${num} ${sc.sub}`.trim(), work, color, // 안쪽 설명 팻말(sub)은 띠 글자와 겹쳐 뺌
       ...(fill && { fill }) })
-    // 양옆 벽 판정 (로컬 x = ±(폭/2 + 0.45), z = -(0.45 + 깊이/2))
+    // 양옆 벽 판정 — jm_spirit.jsx JmAlleyArch 그림에 맞춤 (안쪽 반지름 r = 폭/2, 앞 문틀 띠 0.95·두께 0.45, 굴 껍데기 두께 0.3)
+    //   (11/30 투명 벽) 예전엔 옆벽을 두께 1.0 상자 하나로 둬서, 11/26 그림이 0.3 껍데기로 바뀐 뒤 바깥 0.6m가 보이지 않는 벽이었음
+    //   → 앞 문틀(띠 폭) + 뒤 껍데기(0.3) 두 상자로. 건물로 채운 아치(fill)는 채움 벽 끝(fill.w/2)까지 한 상자
     const a = (rot * Math.PI) / 180
+    const at = (lx, lz) => [r2(p[0] + lx * Math.cos(a) + lz * Math.sin(a)), r2(p[1] - lx * Math.sin(a) + lz * Math.cos(a))]
+    const r = span / 2
     for (const sd of [-1, 1]) {
-      const lx = sd * (span / 2 + 0.45)
-      const lz = -(0.45 + depth / 2) + 0.25
-      const side = fill ? Math.max(0, fill.w / 2 - (span / 2 + 0.3)) : 0
-      const wx = side > 0.05 ? sd * (span / 2 + 0.3 + side / 2) : lx
-      const ww = side > 0.05 ? r2(side + 0.6) : 1.0
-      wall(`jm_scene_${n}_arch_wall_${sd < 0 ? 'l' : 'r'}`, [r2(p[0] + wx * Math.cos(a) + lz * Math.sin(a)), r2(p[1] - wx * Math.sin(a) + lz * Math.cos(a))], [ww, 4.5, r2(depth + 0.5)], { rotationDeg: rot, elevation: e })
+      const id = `jm_scene_${n}_arch_wall_${sd < 0 ? 'l' : 'r'}`
+      if (fill) {
+        const x0 = r - 0.05
+        const x1 = Math.max(fill.w / 2, r + 0.3)
+        wall(id, at(sd * r2((x0 + x1) / 2), r2(-(depth + 0.41) / 2)), [r2(x1 - x0), 4.5, r2(depth + 0.49)], { rotationDeg: rot, elevation: e })
+        // 채움 벽이 문틀 띠(r + 0.95)보다 좁으면(②③ 폭 4) 앞 문틀이 벽 밖으로 나오니 문틀 판정도 따로
+        if (x1 < r + 0.95) wall(`${id}_frame`, at(sd * r2(r + 0.45), -0.225), [1.0, 4.5, 0.53], { rotationDeg: rot, elevation: e })
+      } else {
+        wall(id, at(sd * r2(r + 0.125), r2(-0.45 - depth / 2)), [0.35, 4.5, r2(depth)], { rotationDeg: rot, elevation: e })
+        wall(`${id}_frame`, at(sd * r2(r + 0.45), -0.225), [1.0, 4.5, 0.53], { rotationDeg: rot, elevation: e })
+      }
     }
   }
 }
@@ -1571,10 +1603,7 @@ for (const p of props) if (p.style === 'jmCanal' && p.beach === 'sea') p.hideWat
     const nx = r2(top - 0.45 - depth) // 터널 끝 = 계단 꼭대기
     const dx = r2(nx - arch.position[0])
     arch.position = [nx, zc]
-    for (const id of ['jm_scene_4_arch_wall_l', 'jm_scene_4_arch_wall_r']) {
-      const w = props.find((q) => q.id === id)
-      if (w) w.position = [r2(w.position[0] + dx), w.position[1]]
-    }
+    for (const w of props.filter((q) => q.id.startsWith('jm_scene_4_arch_wall_'))) w.position = [r2(w.position[0] + dx), w.position[1]]
     const lamp = props.find((q) => q.id === 'jm_alley4_lamp')
     if (lamp) lamp.position = [r2(nx - 8.6), r2(zc + 3.2)] // 아치 앞길을 막지 않게 가로 거리 쪽 가게 모퉁이로
   }
@@ -1896,12 +1925,24 @@ const LAMP_STYLES = new Set(['jmLantern', 'jmLanternLine', 'jmGasLamp', 'jmTwinL
       const off = w / 2 + 0.12
       const nx = Math.cos(yaw) * off * side
       const nz = -Math.sin(yaw) * off * side
-      prop(`${id}_rail_${side < 0 ? 'l' : 'r'}`, 'jmStairRail', [r2((lx + hx) / 2 + nx), r2((lz + hz) / 2 + nz)], [0.14, r2(hh - lh + 1), r2(L)], {
+      const railId = `${id}_rail_${side < 0 ? 'l' : 'r'}`
+      prop(railId, 'jmStairRail', [r2((lx + hx) / 2 + nx), r2((lz + hz) / 2 + nz)], [0.14, r2(hh - lh + 1), r2(L)], {
         rotationDeg: r2((yaw * 180) / Math.PI),
         elevation: r2(lh),
         rail: { rise: r2(hh - lh), smooth: !!st.smooth },
-        collider: [0.16, r2(hh - lh + 1.1), r2(L)],
+        collider: false,
       })
+      // (11/30 투명 벽) 충돌 벽을 경사 따라 약 1m 조각으로: 예전엔 계단 길이 전체를 (높이 차 + 1.1) 한 상자로 세워서
+      //   난간보다 훨씬 높은 보이지 않는 벽이 생김 — 여관 1→2층 계단 난간이 2층 바닥 위로 1.1m 솟아 연회장 문 앞 복도를 막음
+      //   조각 아래는 계단 밑(꽉 찬 계단 그림)까지 그대로 막고, 위는 그 조각 높은 끝의 난간 높이 + 1.1까지만
+      const n = Math.max(1, Math.ceil(L / 1))
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) / n
+        wall(`${railId}_c${k + 1}`, [r2(lx + (hx - lx) * t + nx), r2(lz + (hz - lz) * t + nz)], [0.16, r2(((hh - lh) * (k + 1)) / n + 1.1), r2(L / n + 0.02)], {
+          rotationDeg: r2((yaw * 180) / Math.PI),
+          elevation: r2(lh),
+        })
+      }
     }
   }
 }
