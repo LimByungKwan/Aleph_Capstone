@@ -2139,7 +2139,9 @@ const LAMP_STYLES = new Set(['jmLantern', 'jmLanternLine', 'jmGasLamp', 'jmTwinL
 // (11/27) 선로 옆 얕은 물 띠(jm_sea_shoal_w)는 바다 물결 위에 판이 겹쳐 따로 움직여 보여서 뺌 — 걷는 바닥은 아래 물 밑 바닥
 // (11/27 지민 요청: 경계 넓히기) 湯灯駅이 맵 서쪽 벽(x -130) 밖 바다 위라, 선로 옆 물 밑 바닥(그림 없는 소품)이 벽을 넘어감 → opensBoundary로 서쪽 벽에 그 폭만 구멍
 //   (Colliders.jsx westWallSegments). 윗면 y 0 = 맵 땅 높이, 물 밑이라 안 보임. 바닥 둘레(북·남·서) 투명 벽은 jm_seaLine.jsx JmSeaTramColliders
-prop('jm_sea_walk_w', 'jmSeaWalk', [-153, -130.5], [66, 0.3, 15], { rotationDeg: 0, elevation: -0.3, opensBoundary: true }) // 그림 없음(충돌 바닥만) — jm_seaLine.jsx jmSeaWalk
+// (11/30 지민 요청: 여관 → 역 가는 길 둘레 투명 벽 없애기) 폭 15m 물길 + 둘레 벽(북·남·서) → 바닥을 넓히고(x -196 ~ -120, 선로 남북 20m씩) 둘레 벽은 뺌
+//   바닥 끝까지 가기 전에 jm_seaLimit.jsx가 선로 둘레 띠(ROUTE_BAND 14m)·역 둘레 밖에서 밀어 줌 → 맵 서쪽 벽 구멍도 이 폭(40m)만큼 넓어짐
+prop('jm_sea_walk_w', 'jmSeaWalk', [-158, -130.5], [76, 0.3, 40], { rotationDeg: 0, elevation: -0.3, opensBoundary: true }) // 그림 없음(충돌 바닥만) — jm_seaLine.jsx jmSeaWalk
 // (11/30 지민 요청: 바다 투명 벽 → 부표 줄도 없앰) 맵 끝 부표 줄 대신, 만들어 둔 곳에서 멀어지면 깊은 물에서 밀려남 (jm_seaLimit.jsx)
 //   맵 서쪽 끝(x -130)·북쪽 끝(z -225) 공용 벽은 맨 끝 안전망으로 남음 (밀려나기가 그보다 앞에서 멈춤). jmBuoyLine 그림은 jm_water.jsx에 남겨 둠
 
