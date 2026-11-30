@@ -17,12 +17,13 @@ export const GATE = {
   h: 6.2, // 석축 높이
   band: 0.9, // 무늬 띠 높이
   arches: [
-    { x: -5.6, hw: 1.5, spring: 2.4, blind: true }, // 왼쪽: 막힌 문 (반지름 = hw, 꼭대기 = spring + hw)
+    { x: -5.6, hw: 1.5, spring: 2.4 }, // 왼쪽 문 (11/30 열어요) (반지름 = hw, 꼭대기 = spring + hw)
     { x: 0, hw: 2.1, spring: 3.0 }, // 가운데: 드나드는 입구
-    { x: 5.6, hw: 1.5, spring: 2.4, blind: true }, // 오른쪽: 막힌 문
+    { x: 5.6, hw: 1.5, spring: 2.4 }, // 오른쪽 문 (11/30 열어요)
   ],
 }
 export const GATE_TOP = GATE.h + GATE.band + 0.15 // 문루가 서는 높이
+const OPEN_DOOR_LEAVES = false // 홍예 안 열린 판문 (11/30 끔)
 
 const cache = new Map()
 function canvasTex(key, w, h, draw, repeat = [1, 1]) {
@@ -260,8 +261,8 @@ export function Sukjeongmun({ position = [0, 0, 0] }) {
         for (const s of [-1, 1]) extras.push({ kind: 'key', p: [a.x, a.spring + a.hw + 0.32, s * (d / 2 + 0.07)], s: [0.55, 0.62, 0.16] })
         continue
       }
-      // 문짝: 홍예 안 양쪽 벽으로 활짝 열린 붉은 판문 두 짝 (가운데 z = -0.2 근처에 경첩)
-      for (const side of [-1, 1]) {
+      // 문짝: 11/30 세 문 모두 훤히 드나들게 판문은 달지 않아요 (인력거·사람이 문짝에 겹치지 않게)
+      for (const side of OPEN_DOOR_LEAVES ? [-1, 1] : []) {
         const x = a.x + side * (a.hw - 0.09)
         const zc = -0.25 - a.hw / 2
         extras.push({ kind: 'door', p: [x, leafH / 2 + 0.06, zc], s: [0.12, leafH, a.hw - 0.05] })
@@ -273,8 +274,7 @@ export function Sukjeongmun({ position = [0, 0, 0] }) {
           }
         }
       }
-      // 문지방 돌 + 홍예 앞뒤 바닥 디딤돌
-      extras.push({ kind: 'stone', p: [a.x, 0.06, -0.25], s: [a.hw * 2, 0.12, 0.3] })
+      // 홍예 앞뒤 바닥 디딤돌 (문지방 턱은 없앴어요 — 인력거 바퀴가 걸리지 않게)
       for (const s of [-1, 1]) extras.push({ kind: 'stone', p: [a.x, 0.03, s * (d / 2 + 0.6)], s: [a.hw * 2 + 0.6, 0.06, 1.2] })
       // 홍예 꼭대기 이맛돌 (조각된 머리돌)
       for (const s of [-1, 1]) extras.push({ kind: 'key', p: [a.x, a.spring + a.hw + 0.32, s * (d / 2 + 0.07)], s: [0.55, 0.62, 0.16] })
@@ -329,6 +329,12 @@ export function Sukjeongmun({ position = [0, 0, 0] }) {
     }
     return { lower, merum, upper }
   }, [])
+  const baseSegs = useMemo(() => {
+    const edges = [-w / 2 - 0.25, ...arches.flatMap((a) => [a.x - a.hw, a.x + a.hw]), w / 2 + 0.25]
+    const out = []
+    for (let i = 0; i < edges.length; i += 2) for (const z of [-d / 2 - 0.15, d / 2 + 0.15]) out.push([(edges[i] + edges[i + 1]) / 2, z, edges[i + 1] - edges[i], 0.3])
+    return out
+  }, [arches, d, w])
   const ceilC = ceilingMat(true)
   const ceilS = ceilingMat(false)
   return (
@@ -356,7 +362,8 @@ export function Sukjeongmun({ position = [0, 0, 0] }) {
         </mesh>
       ))}
       {/* 받침 장대석 (앞뒤·옆 테두리) */}
-      {[[0, -d / 2 - 0.15, w + 0.5, 0.3], [0, d / 2 + 0.15, w + 0.5, 0.3]].map(([x, z, sx, sz], i) => (
+      {/* 앞뒤 받침돌은 문 자리를 비워요 (턱 없이 훤하게 드나들어요) */}
+      {baseSegs.map(([x, z, sx, sz], i) => (
         <mesh key={i} geometry={GEO.box} material={P} position={[x, 0.2, z]} scale={[sx, 0.4, sz]}>
           <meshStandardMaterial color="#bdb6a6" roughness={0.9} />
         </mesh>

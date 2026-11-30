@@ -211,9 +211,9 @@ function drawPark(ctx, { item }) {
     fillExtent(ctx, park.PARKING, '#858881')
     ctx.lineCap = 'round'
     for (const path of park.PATHS) line(ctx, path, park.PATH_W, PATH)
-    fillExtent(ctx, park.SAFARI, '#a9b77e', '#687f54')
-    line(ctx, [...park.JEEP_ROUTE, park.JEEP_ROUTE[0]], 1.45, '#e0cfab')
-    ellipse(ctx, park.LAKE.x, park.LAKE.z, park.LAKE.rx, park.LAKE.rz, WATER, WATER_EDGE)
+    // [혜진 11/30] 사파리 자리 → 해월 공원 잔디 + 음악 분수
+    fillExtent(ctx, park.GARDEN, '#a9b77e', '#687f54')
+    ellipse(ctx, park.FOUNTAIN.x, park.FOUNTAIN.z, park.FOUNTAIN.rx, park.FOUNTAIN.rz, WATER, WATER_EDGE)
     for (const [, { x, z, r }] of parkRides) {
       ellipse(ctx, x, z, r, r, '#e1c0a3', '#936c63')
       ellipse(ctx, x, z, Math.min(2.2, r * .3), Math.min(2.2, r * .3), '#fbefd7')

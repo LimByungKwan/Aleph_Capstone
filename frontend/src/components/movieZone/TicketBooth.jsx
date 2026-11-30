@@ -4,7 +4,7 @@ import { GEO } from '../../game/Map/styles/kit.jsx'
 import { zoneToWorld } from './hjAreas.js'
 import { registerWarpSpot } from './palaceSeating.js'
 import { seoulToWorld } from './timeTravel.js'
-import { FARE_NAME, PRICES, useWallet } from './wallet.js'
+import { FARE_NAME, PRICES, isAdmin, useWallet } from './wallet.js'
 import './rickshaw.css'
 
 // [3. 개발 > 프론트엔드] 매표소 (혜진 영화·드라마 구역): 코인으로 전차표·기차표 사기
@@ -58,6 +58,10 @@ export default function TicketBoothPanel() {
   const tickets = useWallet((s) => s.tickets)
   const close = useWallet((s) => s.closeBooth)
   const buy = useWallet((s) => s.buy)
+  const adminFree = useWallet((s) => s.adminFree)
+  const setAdminFree = useWallet((s) => s.setAdminFree)
+  const admin = isAdmin()
+  const free = admin && adminFree
   useEffect(() => {
     if (!open) return undefined
     const onKey = (e) => e.key === 'Escape' && close()
@@ -81,7 +85,7 @@ export default function TicketBoothPanel() {
       </p>
       <div className="rk-choices">
         {['tram', 'train'].map((kind) => (
-          <button key={kind} type="button" className="rk-choice" disabled={coins < PRICES[kind]} onClick={() => buy(kind)}>
+          <button key={kind} type="button" className="rk-choice" disabled={!free && coins < PRICES[kind]} onClick={() => buy(kind)}>
             <span className="rk-guide-name">
               {FARE_NAME[kind]} 사기
               <small>
@@ -91,6 +95,12 @@ export default function TicketBoothPanel() {
           </button>
         ))}
       </div>
+      {admin && (
+        <label className="rk-sub" style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+          <input type="checkbox" checked={adminFree} onChange={(e) => setAdminFree(e.target.checked)} />
+          🔑 관리자 무료 이용 (코인·표 없이 타기)
+        </label>
+      )}
       <p className="rk-sub">코인은 끄는 인력거로 손님을 태워 주거나, 광복 프로젝트를 끝내면 받아요 · Esc 닫기</p>
     </div>
   )

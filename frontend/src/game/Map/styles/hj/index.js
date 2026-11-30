@@ -119,7 +119,7 @@ export const HJ_STYLES = {
   hjBrickBuilding: HjBrickBuilding, // 빈티지 벽돌 건물 (줄무늬 차양, SEOUL 1988 벽화)
   hjSea: HjSea, // 출렁이는 바다
   hjPullRickshaw: HjPullRickshaw, // 끄는 인력거 (손님이 근처 사람에게 끌어 달라고 부탁, 끈 사람은 코인)
-  hjThemePark: HjThemePark, // 해월 드림파크 (경복궁 동쪽: 놀이기구·열기구·사파리)
+  hjThemePark: HjThemePark, // 해월 드림파크 (경복궁 동쪽: 놀이기구·열기구·해월 공원, 서쪽·남쪽 입구)
   hjBugaksan: HjBugaksan, // 경복궁 뒤 북악산·인왕산·북한산 (경성거리 북쪽 맵 바깥)
   hjBreakwater: HjBreakwater, // 방파제 + 테트라포드
   hjLighthouse: HjLighthouse, // 빨강·흰 등대 (도는 불빛)

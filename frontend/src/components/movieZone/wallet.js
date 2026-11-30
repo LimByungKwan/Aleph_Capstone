@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { useUiStore } from './uiStore.js'
+import { currentUser, useUiStore } from './uiStore.js'
 
 // [3. 개발 > 프론트엔드] 코인 지갑 + 승차권 (혜진 영화·드라마 구역)
 // 코인 모으는 법: 인력거를 끌어 손님을 태워 주기(거리만큼) · 광복 프로젝트 완수 · 처음 들어오면 선물
@@ -30,9 +30,37 @@ function save(state) {
 }
 const toast = (text, tone) => useUiStore.getState().toast?.(text, tone)
 
+// [11/30] 관리자 무료 이용 (시연·점검용): 관리자 계정이면 코인·표 없이 타고 살 수 있어요. 매표소 창에서 끄고 켤 수 있어요
+const FREE_KEY = 'hj.wallet.adminFree'
+const loadAdminFree = () => {
+  try {
+    return globalThis.localStorage?.getItem(FREE_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+export const isAdmin = () => {
+  try {
+    return currentUser(useUiStore.getState().userId)?.role === 'admin'
+  } catch {
+    return false
+  }
+}
+
 export const useWallet = create((set, get) => ({
   ...load(),
   booth: false, // 매표소 창 열림
+  adminFree: loadAdminFree(), // 관리자 무료 이용 켜짐 (관리자 계정일 때만 효과)
+  /** 지금 무료로 쓰는지 (관리자 + 무료 이용 켜짐) */
+  free: () => get().adminFree && isAdmin(),
+  setAdminFree(on) {
+    set({ adminFree: on })
+    try {
+      globalThis.localStorage?.setItem(FREE_KEY, on ? 'on' : 'off')
+    } catch {
+      // 저장 못 해도 이번 접속 동안은 그대로
+    }
+  },
   /** 코인 받기 */
   earn(n, why) {
     if (!(n > 0)) return
@@ -46,6 +74,13 @@ export const useWallet = create((set, get) => ({
     const price = PRICES[kind]
     const s = get()
     if (!price) return false
+    if (s.free()) {
+      const next = { coins: s.coins, tickets: { ...s.tickets, [kind]: s.tickets[kind] + 1 } }
+      set(next)
+      save(next)
+      toast(`🎫 ${FARE_NAME[kind]} 1장 (관리자 무료)`, 'success')
+      return true
+    }
     if (s.coins < price) {
       toast(`코인이 ${price - s.coins}개 모자라요 · 인력거를 끌어 코인을 모아 보세요`, 'error')
       return false
@@ -60,6 +95,10 @@ export const useWallet = create((set, get) => ({
   spend(n, why) {
     const s = get()
     if (!(n > 0)) return true
+    if (s.free()) {
+      toast(`🪙 관리자 무료${why ? ` · ${why}` : ''}`, 'info')
+      return true
+    }
     if (s.coins < n) {
       toast(`코인이 ${n - s.coins}개 모자라요 · 인력거를 끌어 코인을 모아 보세요`, 'error')
       return false
@@ -73,6 +112,10 @@ export const useWallet = create((set, get) => ({
   /** 탈 때 표 1장 쓰기 (없으면 false) */
   use(kind) {
     const s = get()
+    if (s.free()) {
+      toast(`🎫 ${FARE_NAME[kind] ?? '표'} · 관리자 무료로 탔어요`, 'info')
+      return true
+    }
     if ((s.tickets[kind] ?? 0) <= 0) return false
     const next = { coins: s.coins, tickets: { ...s.tickets, [kind]: s.tickets[kind] - 1 } }
     set(next)

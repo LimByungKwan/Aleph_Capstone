@@ -22,9 +22,10 @@ import { Box, Cyl, GEO, Instances, mat, texMat } from '../kit.jsx'
 import { TiledRoof, arches } from './HjPalace.jsx'
 import { Deumu, Haetae } from './HjGyeongbok.jsx'
 import HjThroneHall from './HjThroneHall.jsx'
+import PalaceNightGlow from './HjPalaceNightGlow.jsx'
 import { Samdo, StoneFloor } from './HjPalaceGround.jsx'
 import { useHallDoors, usePalaceGuide } from '../../../../components/movieZone/palaceGuide.js'
-import { GEO_COL12, GEO_HEX, HanokHall, HexRoof, StoneRail, Willows, WoodRail, ashlarMat, dancheongMat, latticeMat } from './HjHanok.jsx'
+import { GEO_COL12, GEO_HEX, HanokHall, HexRoof, StoneRail, WoodRail, ashlarMat, dancheongMat, latticeMat } from './HjHanok.jsx'
 import { getSagwaeTexture, getBirdCofferTexture, getCofferCeilingTexture, getFlowerWallTexture, getMaruTexture, getPaperDoorTexture } from './hjTextures.js'
 import { THRONE_DOOR_WIDTH } from './gyeongbokgungLayout.js'
 import { THRONE_ROOM_POSITION } from '../../../../components/movieZone/palaceInteriorLayout.js'
@@ -57,7 +58,6 @@ import {
   WALLS,
   WALL_H,
   WALL_T,
-  WILLOWS,
   gyeonghoeruDeckRails,
   gyeonghoeruInnerRing,
   gyeonghoeruPillars,
@@ -155,7 +155,7 @@ export default function HjGyeongbokPalace({ item }) {
         ))}
         <Gyeonghoeru />
         <Hyangwonjeong />
-        <Willows spots={WILLOWS} />
+        <PalaceNightGlow />
         <Amisan />
         <PumgyeRows />
         {HAETAE.map(([ax, az], i) => (

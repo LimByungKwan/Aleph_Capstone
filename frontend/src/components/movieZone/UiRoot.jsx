@@ -14,7 +14,12 @@ import PalaceGuideMenu from './PalaceGuideMenu.jsx'
 import CarDriveHint from './CarDriveHint.jsx'
 import PalaceTour from './PalaceTour.jsx'
 import SpecialAccess from './SpecialAccess.jsx'
-import { selectTimePass, timePassCount, useSpecialAccess, useTimePass } from './specialAccessStore.js'
+import { useSpecialAccess } from './specialAccessStore.js'
+import { ZONE_COUPONS } from './zoneCoupons.js'
+import ViewToggle from './ViewToggle.jsx'
+import AreaQuickNav from './AreaQuickNav.jsx'
+import TimeDocentChat from './TimeDocentChat.jsx'
+import { DocentGuideCard } from './DocentGuide.jsx'
 import { CourseHud } from '../course/LumiCourse.jsx'
 import Minimap from '../minimap/Minimap.jsx'
 import MobileControls from '../mobile/MobileControls.jsx'
@@ -58,6 +63,9 @@ export default function UiRoot() {
       <SceneHint />
       {!inCinema && <RickshawMenu />}
       {!inCinema && <PalaceGuideMenu />}
+      {!inCinema && !modal && <AreaQuickNav />}
+      {!inCinema && !modal && <TimeDocentChat />}
+      {!inCinema && !modal && <DocentGuideCard />}
       {!inCinema && <CarDriveHint />}
       {!inCinema && <PalaceSeatPrompt />}
       <PalaceTour enabled={!inCinema && !modal && !specialPanel} />
@@ -108,10 +116,9 @@ function Hud() {
   const user = currentUser(userId)
   const stamps = useAsync(() => listMyStamps({ userId }), [userId])
   const coupons = useAsync(() => listMyCoupons({ userId }), [userId])
-  const timePass = useTimePass((state) => selectTimePass(state,userId))
-  const totalStamps = (stamps.data?.stamps.length ?? 0) + timePassCount(timePass)
-  const usable = (coupons.data?.coupons.filter((c) => !c.usedAt).length ?? 0)
-    + Number(Boolean(timePass.couponIssuedAt)) + Number(Boolean(timePass.legacyCouponIssuedAt))
+  const totalStamps = stamps.data?.stamps.length ?? 0
+  // 쿠폰 수: 스탬프로 받은 가게 쿠폰 + 처음부터 들어 있는 구역 쿠폰 (zoneCoupons.js)
+  const usable = (coupons.data?.coupons.filter((c) => !c.usedAt).length ?? 0) + ZONE_COUPONS.length
 
   return (
     <nav className="ui-hud bk-hud ui-interactive" aria-label="내 메뉴">
@@ -119,6 +126,7 @@ function Hud() {
         📖 스탬프북 <span className="ui-count">{totalStamps}</span>
       </button>
       <PhotoButton />
+      <ViewToggle />
       <HudMore>
         <DateCourseReplay />
         <button type="button" className="ui-btn" onClick={(e) => (e.currentTarget.blur(), openModal('coupons'))}>

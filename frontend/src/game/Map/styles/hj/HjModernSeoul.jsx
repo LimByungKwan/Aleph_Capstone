@@ -1,5 +1,6 @@
 import { BANK_END, BRIDGES, CHANNELS, dryRects, SeoulWaterfront } from './SeoulWaterfront.jsx'
 import { SeoulPedestrians } from './SeoulPedestrians.jsx'
+import { GwanghwamunStatues, MovingCars } from './HjGwanghwamunPlaza.jsx'
 import { SeoulTrainShell } from './SeoulTrainShell.jsx'
 import { HjTimeRouteSign } from './HjTimeRouteSign.jsx'
 import { useEffect, useMemo, useRef } from 'react'
@@ -651,6 +652,8 @@ function SeoulColliders() {
   const boxes = useMemo(() => {
     const list = []
     const add = (x, y, z, sx, sy, sz) => list.push({ x, y, z, sx, sy, sz })
+    add(0, 2.2, 66, 11, 4.4, 8) // 세종대왕 동상 받침 (11/30)
+    add(0, 6, -58, 5.2, 12, 5.2) // 이순신 장군 동상 기둥
     for(const [a,b,c,d] of dryRects(-170,170,-170,170)) add((a+b)/2,-.5,(c+d)/2,b-a,1,d-c)
     for(const [a,b] of CHANNELS){
       let start=-BANK_END
@@ -697,7 +700,8 @@ export default function HjModernSeoul() {
           <Buildings />
           <SeoulWaterfront />
           <SeoulPedestrians />
-          <Cars />
+          <MovingCars cars={CARS} />
+          <GwanghwamunStatues />
           <Station />
           <PalaceNorth />
           <Mountains />

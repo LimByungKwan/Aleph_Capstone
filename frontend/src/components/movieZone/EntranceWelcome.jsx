@@ -10,12 +10,19 @@ import TimeTunnel from './TimeTunnel.jsx'
 import TicketBoothPanel from './TicketBooth.jsx'
 import PullPanel from './PullPanel.jsx'
 import { GovBanner } from './GovProject.jsx'
+import { ScrollQuizPanel } from './ScrollQuiz.jsx'
+import { IntroTourOverlay, IntroTourReplay } from './IntroTour.jsx'
 
 // [3. 개발 > 프론트엔드] 영화·드라마 구역 입장 환영 (혜진 구역 전용)
 // 게이트 통과/클릭 → 따뜻한 종이색(#F9F6EE) 페이드 + "🎬 영화·드라마 세트장에 입장하셨습니다!" 배너
 // + 이 구역 스탬프 현황 체크 + 짧은 입장 효과음(브라우저 소리 합성, 파일 없음). 4.5초 뒤 자동으로 닫혀요.
 const SHOW_MS = 4500
 const HJ_SPOTS = mapPlaces.filter((p) => p.zone === 'HJ' && p.type === 'spot')
+// [11/30] 구역 카드에는 그 구역 것만: 촬영지는 id 앞자리로 나눠요 (경복궁 spot_hj_ · 경성거리 spot_gs_)
+const AREA_SPOT_PREFIX = { palace: 'spot_hj_', gyeongseong: 'spot_gs_' }
+const spotsFor = (area) => (area ? HJ_SPOTS.filter((p) => AREA_SPOT_PREFIX[area.id] && p.id.startsWith(AREA_SPOT_PREFIX[area.id])) : HJ_SPOTS)
+const GUIDE_AREA_IDS = new Set(['palace', 'gyeongseong']) // 안내판이 있는 구역
+const TOUR_AREA_IDS = new Set(['palace']) // 시연영상은 경복궁 카드에만
 
 // 시간 터널 화면(시간 열차)도 여기서 함께 그려요
 export default function EntranceWelcome() {
@@ -27,6 +34,8 @@ export default function EntranceWelcome() {
       <TicketBoothPanel />
       <PullPanel />
       <GovBanner />
+      <ScrollQuizPanel />
+      <IntroTourOverlay />
     </>
   )
 }
@@ -48,7 +57,9 @@ function Welcome({ area = null, onClose }) {
   const userId = useUiStore((s) => s.userId)
   const openModal = useUiStore((s) => s.openModal)
   const { data } = useAsync(() => listMyStamps({ userId }), [userId])
-  const got = HJ_SPOTS.filter((p) => data?.stamps.some((s) => s.placeId === p.id)).length
+  const spots = spotsFor(area)
+  const got = spots.filter((p) => data?.stamps.some((s) => s.placeId === p.id)).length
+  const hasSpots = spots.length > 0
 
   useEffect(() => {
     playChime()
@@ -63,19 +74,27 @@ function Welcome({ area = null, onClose }) {
         <span className="ui-eyebrow">{area ? area.eyebrow : 'Movie · Drama Set'}</span>
         <h2>{area ? `${area.emoji} ${area.name}에 입장하셨습니다!` : '🎬 영화·드라마 세트장에 입장하셨습니다!'}</h2>
         {area && <p className="hj-enter__tagline">{area.tagline}</p>}
-        <p>
-          이 구역 촬영지 스탬프 <strong>{data ? `${got} / ${HJ_SPOTS.length}` : '…'}</strong>
-          {data && got < HJ_SPOTS.length ? ' · 남은 촬영지를 찾아보세요' : data ? ' · 모두 모았어요! 🎉' : ''}
-        </p>
+        {hasSpots && (
+          <>
+            <p>
+              이 구역 촬영지 스탬프 <strong>{data ? `${got} / ${spots.length}` : '…'}</strong>
+              {data && got < spots.length ? ' · 남은 촬영지를 찾아보세요' : data ? ' · 모두 모았어요! 🎉' : ''}
+            </p>
+            <p className="hj-enter__howto">📍 촬영지 표시 근처에서 <kbd>E</kbd> → 이야기를 듣고 <strong>[스탬프 찍기]</strong></p>
+          </>
+        )}
         <div className="hj-enter__actions">
-          <button type="button" className="ui-btn" onClick={() => (openModal('stampbook'), onClose())}>
-            📖 스탬프북
-          </button>
-          {area && !area.noGuide && (
+          {hasSpots && (
+            <button type="button" className="ui-btn" onClick={() => (openModal('stampbook'), onClose())}>
+              📖 스탬프북
+            </button>
+          )}
+          {area && GUIDE_AREA_IDS.has(area.id) && (
             <button type="button" className="ui-btn" onClick={() => (showGuide(area.id), onClose())}>
               🪧 안내판
             </button>
           )}
+          {area && TOUR_AREA_IDS.has(area.id) && <IntroTourReplay label="🎬 시연영상" onBefore={onClose} />}
           <button type="button" className="ui-btn ui-btn--ink" onClick={onClose}>
             둘러보기
           </button>

@@ -83,6 +83,8 @@ export const HALLS = [
   { id: 'hyeopmun_e', title: '동협문', ax: 25, az: 45.6, w: 3.2, d: 1.6, h: 2.2, mode: 'gate', bays: 1, sideBays: 1, base: 0, roof: 'hip', ornate: false },
   { id: 'sinmumun', title: '신무문', ax: 0, az: 72, w: 4.4, d: 1.8, h: 2.3, mode: 'gate', bays: 1, sideBays: 1, base: 0, roof: 'hip', ornate: false },
 ]
+// [11/30] 지붕·벽을 30cm 높게 (전각·문 모두). 문 충돌·실내 천장·야경 띠도 이 높이를 따라가요
+for (const hall of HALLS) hall.h = Math.round((hall.h + 0.3) * 100) / 100
 
 // 근정전을 둘러싼 행각(회랑). 가운데 벽을 두고 양쪽이 트인 복도(복랑) — 걸어 들어가 지나다닐 수 있어요.
 // 근정전 월대(±9)에서 넉넉히 떨어지게 바깥(±15.5)으로 넓혔어요
@@ -289,12 +291,7 @@ export const COURT = [-14.2, 14.2, -18.2, -7.8]
 export const BACK_PATH = { fromAz: 9.5, toAz: 72 }
 
 // 경회루 연못가 버드나무 [ax, az, 크기]
-export const WILLOWS = [
-  [-35.6, 9, 1],
-  [-35.6, 22.5, 0.95],
-  [-30.5, 26.3, 1],
-  [-21.5, 26.3, 0.9],
-]
+export const WILLOWS = [] // 11/30 요청으로 경회루 주변 나무를 모두 없앴어요 (미니맵·충돌 스크립트도 이 목록을 써요)
 
 // 후원 소나무 [ax, az, 크기]
 export const TREES = [

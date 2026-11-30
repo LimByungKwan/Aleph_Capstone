@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
+import { getSignTexture } from '../textures.js'
 import { GEO, mat } from '../kit.jsx'
 import { registerVehicle, updateVehicleWorld } from '../../../../components/movieZone/rideSeats.js'
 import { usePalaceSeatStore } from '../../../../components/movieZone/palaceSeating.js'
@@ -100,9 +101,21 @@ export default function HjPullRickshaw({ item }) {
   })
 
   return (
-    <group ref={ref}>
-      <RickshawModel />
-    </group>
+    <>
+      <group ref={ref}>
+        <RickshawModel />
+      </group>
+      {/* [11/30] 세워 두는 자리 안내판: 무엇인지 알아보기 쉽게 (끄는 인력거 · 코인) */}
+      <group position={[-1.7, 0, -0.4]}>
+        <mesh geometry={GEO.box} material={WOOD} position={[0, 0.9, 0]} scale={[0.09, 1.8, 0.09]} />
+        {[1, -1].map((s) => (
+          <mesh key={s} position={[0, 1.75, s * 0.05]} rotation-y={s > 0 ? 0 : Math.PI}>
+            <planeGeometry args={[1.9, 0.62]} />
+            <meshBasicMaterial map={getSignTexture('🪙 끄는 인력거 · 친구를 태우고 끌면 코인!', '#5a3e2b', '#f6e7c4', 4)} />
+          </mesh>
+        ))}
+      </group>
+    </>
   )
 }
 
