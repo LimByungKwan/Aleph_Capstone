@@ -1875,7 +1875,20 @@ export function JmBoilerBasement({ item }) {
     return {
       earth: tiled(earthFloorTexture(), w / 3, d / 3),
       stage: tiled(stagePlankTexture(), (S.x1 - S.x0) / 3, (S.z1 - S.z0) / 1.5),
+      stageExt: B.stageExt ? tiled(stagePlankTexture(), (B.stageExt.x1 - B.stageExt.x0) / 3, (B.stageExt.z1 - B.stageExt.z0) / 1.5) : null,
       drawerN: tiled(drawers, (room - xL) / 2.4, (shelfY - S.h) / 2.2),
+      // (11/30) 서랍 벽에 진짜 작은 문: 문 자리를 비우고 왼쪽·오른쪽·위 세 조각 (서랍 줄이 이어지게 offset 맞춤)
+      drawerPieces: B.door
+        ? [
+            [xL, B.door.x - B.door.w / 2, S.h, shelfY],
+            [B.door.x + B.door.w / 2, room, S.h, shelfY],
+            [B.door.x - B.door.w / 2, B.door.x + B.door.w / 2, S.h + B.door.h, shelfY],
+          ].map(([x0, x1, y0, y1]) => {
+            const t = tiled(drawers, (x1 - x0) / 2.4, (y1 - y0) / 2.2)
+            t.offset.set((x0 - xL) / 2.4, (y0 - S.h) / 2.2)
+            return { x0, x1, y0, y1, t }
+          })
+        : null,
       drawerW: tiled(drawers, (fz - 2.6 - zN) / 2.4, (shelfY - S.h) / 2.2),
       futon: futonTexture(),
       calendar: boilerCalendarTexture(),
@@ -1931,11 +1944,46 @@ export function JmBoilerBasement({ item }) {
           </group>
         ))}
       </group>
+      {/* (11/30 마루 1안) 동쪽 칸 넓힌 마루: 같은 널 + 앞·옆 가장자리 띠 + 앞 돌 띠의 까망이 구멍 */}
+      {B.stageExt && (() => {
+        const E = B.stageExt
+        const ex = []
+        for (let x = E.x0 + 0.45; x < E.x1 - 0.3; x += 0.85) ex.push(x)
+        return (
+          <group>
+            <mesh position={[(E.x0 + E.x1) / 2, S.h + 0.005, (E.z0 + E.z1) / 2]} rotation={[-Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[E.x1 - E.x0, E.z1 - E.z0]} />
+              <meshStandardMaterial map={tex.stageExt} roughness={0.35} metalness={0.05} />
+            </mesh>
+            <Box p={[(E.x0 + E.x1) / 2, S.h / 2, (E.z0 + E.z1) / 2]} s={[E.x1 - E.x0, S.h, E.z1 - E.z0]} c="#3b322b" />
+            <Box p={[(E.x0 + E.x1) / 2, S.h - 0.04, E.z1 + 0.02]} s={[E.x1 - E.x0 + 0.04, 0.1, 0.08]} c="#7a4a26" />
+            <Box p={[E.x0 - 0.02, S.h - 0.04, (E.z0 + E.z1) / 2]} s={[0.08, 0.1, E.z1 - E.z0]} c="#7a4a26" />
+            {ex.map((x) => (
+              <group key={x} position={[x, 0, E.z1 + 0.012]}>
+                <Box p={[0, 0.1, 0]} s={[0.26, 0.2, 0.01]} m={BOIL_HOLE} />
+                <mesh position={[0, 0.2, 0]}>
+                  <circleGeometry args={[0.13, 12, 0, Math.PI]} />
+                  <primitive object={BOIL_HOLE} attach="material" />
+                </mesh>
+              </group>
+            ))}
+          </group>
+        )
+      })()}
       {/* 서랍장 벽 (단 위 ~ 선반), 맨 위 선반 + 붉은 유리 항아리 줄 */}
-      <mesh position={[(xL + room) / 2, (S.h + shelfY) / 2, zN + 0.02]}>
-        <planeGeometry args={[room - xL, shelfY - S.h]} />
-        <meshStandardMaterial map={tex.drawerN} roughness={0.8} />
-      </mesh>
+      {tex.drawerPieces ? (
+        tex.drawerPieces.map((pc) => (
+          <mesh key={`${pc.x0}${pc.y0}`} position={[(pc.x0 + pc.x1) / 2, (pc.y0 + pc.y1) / 2, zN + 0.02]}>
+            <planeGeometry args={[pc.x1 - pc.x0, pc.y1 - pc.y0]} />
+            <meshStandardMaterial map={pc.t} roughness={0.8} />
+          </mesh>
+        ))
+      ) : (
+        <mesh position={[(xL + room) / 2, (S.h + shelfY) / 2, zN + 0.02]}>
+          <planeGeometry args={[room - xL, shelfY - S.h]} />
+          <meshStandardMaterial map={tex.drawerN} roughness={0.8} />
+        </mesh>
+      )}
       <mesh position={[xL + 0.02, (S.h + shelfY) / 2, (zN + fz - 2.6) / 2]} rotation={[0, Math.PI / 2, 0]}>
         <planeGeometry args={[fz - 2.6 - zN, shelfY - S.h]} />
         <meshStandardMaterial map={tex.drawerW} roughness={0.8} />
@@ -1944,8 +1992,27 @@ export function JmBoilerBasement({ item }) {
       <Box p={[(xL + room) / 2, shelfY, zN + 0.3]} s={[room - xL, 0.08, 0.6]} c="#6a4024" />
       <Instances geometry={GEO.sphere} material={BOIL_RED_JAR} items={jars} />
       {/* 서랍 아래 작은 어두운 구멍(미닫이) + 단 위 낮은 상·방석 */}
-      <Box p={[B.hole[0], S.h + 0.45, zN + 0.03]} s={[1.3, 0.9, 0.02]} c="#0b0806" />
-      <Box p={[B.hole[0] + 0.85, S.h + 0.45, zN + 0.06]} s={[0.7, 0.9, 0.04]} c="#7a4a2a" />
+      {B.door ? (
+        // (11/30 지민 결정) 동그라미 친 구멍 → 드나드는 작은 문: 짙은 나무 문틀 + 낮은 상인방 + 옆으로 밀어 둔 미닫이 한 짝
+        <group position={[B.door.x, S.h, zN]}>
+          {[-1, 1].map((sx) => (
+            <Box key={sx} p={[sx * (B.door.w / 2 + 0.05), B.door.h / 2, 0.06]} s={[0.1, B.door.h, 0.12]} c="#2a1a10" />
+          ))}
+          <Box p={[0, B.door.h + 0.07, 0.06]} s={[B.door.w + 0.3, 0.14, 0.14]} c="#2a1a10" />
+          <Box p={[0, 0.02, 0.06]} s={[B.door.w + 0.2, 0.04, 0.14]} c="#3a2414" />
+          <group position={[B.door.w / 2 + 0.38, B.door.h / 2, 0.1]}>
+            <Box p={[0, 0, 0]} s={[0.66, B.door.h - 0.04, 0.04]} c="#7a4a2a" />
+            {[-0.45, 0, 0.45].map((y) => (
+              <Box key={y} p={[0, y * B.door.h, 0.025]} s={[0.6, 0.03, 0.01]} c="#4a2c18" />
+            ))}
+          </group>
+        </group>
+      ) : (
+        <>
+          <Box p={[B.hole[0], S.h + 0.45, zN + 0.03]} s={[1.3, 0.9, 0.02]} c="#0b0806" />
+          <Box p={[B.hole[0] + 0.85, S.h + 0.45, zN + 0.06]} s={[0.7, 0.9, 0.04]} c="#7a4a2a" />
+        </>
+      )}
       <group position={[B.deck[0], S.h, B.deck[1] + 0.1]}>
         <Box p={[0.6, 0.15, 0.1]} s={[0.9, 0.06, 0.55]} c="#3a2a1c" />
         {[-1, 1].map((sx) => [-1, 1].map((sz) => <Box key={`${sx}${sz}`} p={[0.6 + sx * 0.38, 0.06, 0.1 + sz * 0.22]} s={[0.05, 0.12, 0.05]} c="#3a2a1c" />))}
@@ -2066,7 +2133,8 @@ export function JmBoilerBasement({ item }) {
         </mesh>
       </group>
       {/* 꽃무늬 이불 더미 + 작은 서랍장 + 달력 */}
-      <group position={[B.futon[0], 0, B.futon[1]]}>
+      {/* (11/30 마루 1안) 이불·서랍장은 넓힌 마루 위 (futonRot·chestRot) */}
+      <group position={[B.futon[0], B.stageExt ? S.h : 0, B.futon[1]]} rotation={[0, ((B.futonRot ?? 0) * Math.PI) / 180, 0]}>
         {[0, 1, 2].map((i) => (
           <mesh key={i} position={[0, 0.12 + i * 0.18, 0]} scale={[1, 0.09, 0.7]}>
             <boxGeometry args={[2 - i * 0.1, 2, 2 - i * 0.1]} />
@@ -2074,7 +2142,7 @@ export function JmBoilerBasement({ item }) {
           </mesh>
         ))}
       </group>
-      <group position={[B.chest[0], 0, B.chest[1]]}>
+      <group position={[B.chest[0], B.stageExt ? S.h : 0, B.chest[1]]} rotation={[0, ((B.chestRot ?? 0) * Math.PI) / 180, 0]}>
         <Box p={[0, 0.55, 0]} s={[1.2, 1.1, 0.6]} c="#6b4a30" />
         {[0.3, 0.65, 0.95].map((y) => (
           <Box key={y} p={[0, y, 0.31]} s={[1.0, 0.02, 0.02]} c="#3a2a1c" />
@@ -2085,7 +2153,11 @@ export function JmBoilerBasement({ item }) {
         <meshStandardMaterial map={tex.calendar} />
       </mesh>
       {/* 계단 쪽 나무 칸막이 + 깊은 미장 문틀 (영화 속 들어오는 문) */}
-      {B.part && (() => {
+      {B.part?.closed && (
+        // (11/30 지민 결정) 옛 계단실 쪽 문은 막음 → 칸막이 벽 통째 (들어오는 길은 서랍 벽 작은 문 하나)
+        <Box p={[B.part.x, h / 2, 0]} s={[0.25, h, d]} c="#6b4630" />
+      )}
+      {B.part && !B.part.closed && (() => {
         const [a, b] = B.part.door
         return (
           <group>
@@ -2169,20 +2241,32 @@ export function JmBasementDoor({ item }) {
           ))}
         </group>
       )}
-      {/* 작은 문틀 + 노렌 + 문 위 등 */}
-      {[-1, 1].map((s) => (
-        <Box key={s} p={[x - 0.08, dh / 2, dz + s * (dw / 2 + 0.06)]} s={[0.14, dh, 0.12]} c="#2a1a12" />
-      ))}
-      <Box p={[x - 0.08, dh + 0.08, dz]} s={[0.16, 0.16, dw + 0.4]} c="#2a1a12" />
-      <mesh position={[x - 0.16, dh - 0.45, dz]} rotation={[0, -Math.PI / 2, 0]}>
-        <planeGeometry args={[dw - 0.1, 0.8]} />
-        <GlowMaterial glow={0.4} map={getJpSignTexture('釜場', '#2a1a12', '#f3e6c8', (dw - 0.1) / 0.8)} side={THREE.DoubleSide} />
-      </mesh>
-      <Ball p={[x - 0.3, dh + 0.45, dz]} rad={0.14} m={LANTERN_WHITE} />
-      <mesh position={[x - 0.14, dh + 0.9, dz]} rotation={[0, -Math.PI / 2, 0]}>
-        <planeGeometry args={[1.6, 0.45]} />
-        <GlowMaterial glow={0.5} map={getJpSignTexture('地下 釜場', '#f3e6c8', '#2a1a12', 1.6 / 0.45)} side={THREE.DoubleSide} />
-      </mesh>
+      {item.closed ? (
+        // (11/30 지민 결정) 보일러실은 절벽 바깥 계단으로만 → 로비 구석 작은 문은 막음: 문 자리를 같은 나무 판 + 징두리 판 + 띠로 메움
+        <group>
+          <Box p={[x, dh / 2, dz]} s={[0.25, dh, dw]} c="#5a3d2a" />
+          <Box p={[x - 0.15, 0.5, dz]} s={[0.04, 1.0, dw]} c="#3e2819" />
+          <Box p={[x - 0.18, 1.0, dz]} s={[0.06, 0.1, dw]} c="#22150d" />
+          <Box p={[x - 0.14, dh / 2, dz]} s={[0.04, dh, 0.08]} c="#2e1d12" />
+        </group>
+      ) : (
+        <>
+          {/* 작은 문틀 + 노렌 + 문 위 등 */}
+          {[-1, 1].map((s) => (
+            <Box key={s} p={[x - 0.08, dh / 2, dz + s * (dw / 2 + 0.06)]} s={[0.14, dh, 0.12]} c="#2a1a12" />
+          ))}
+          <Box p={[x - 0.08, dh + 0.08, dz]} s={[0.16, 0.16, dw + 0.4]} c="#2a1a12" />
+          <mesh position={[x - 0.16, dh - 0.45, dz]} rotation={[0, -Math.PI / 2, 0]}>
+            <planeGeometry args={[dw - 0.1, 0.8]} />
+            <GlowMaterial glow={0.4} map={getJpSignTexture('釜場', '#2a1a12', '#f3e6c8', (dw - 0.1) / 0.8)} side={THREE.DoubleSide} />
+          </mesh>
+          <Ball p={[x - 0.3, dh + 0.45, dz]} rad={0.14} m={LANTERN_WHITE} />
+          <mesh position={[x - 0.14, dh + 0.9, dz]} rotation={[0, -Math.PI / 2, 0]}>
+            <planeGeometry args={[1.6, 0.45]} />
+            <GlowMaterial glow={0.5} map={getJpSignTexture('地下 釜場', '#f3e6c8', '#2a1a12', 1.6 / 0.45)} side={THREE.DoubleSide} />
+          </mesh>
+        </>
+      )}
     </group>
   )
 }
@@ -2790,7 +2874,134 @@ export function JmDirtFloor({ item }) {
   )
 }
 
+// ── (11/30 지민 결정: 보일러실 가는 길 1안) 영화처럼 절벽 바깥 나무 계단으로 내려가는 길 ──
+// 정원 끝 낡은 쪽문(「釜場」 패·작은 지붕·등) → 꼭대기 나무 단 → 절벽에 붙은 긴 나무 계단(바다 쪽 난간, 물에 박힌 기둥)
+// → 물가 나무 턱 → 절벽 문 → 관이 지나는 어두운 지하 통로(알전구) → 서랍 벽 작은 문으로 보일러실. 걷는 판정은 생성 스크립트(TUN·CLIFF)
+const TUN_WOOD = mat('#6b4a30', { roughness: 0.9 })
+const TUN_WOOD_DK = mat('#3e2a1a', { roughness: 0.95 })
+const TUN_OLD = mat('#7d6a55', { roughness: 1 }) // 비바람에 바랜 나무 (영화 속 바깥 계단)
+const TUN_WALL = mat('#5e4a3a', { roughness: 1 })
+const TUN_BULB = mat('#ffd9a0', { emissive: '#ffb45a', emissiveIntensity: 1.6 })
+function sloped(a, b, thick) {
+  // a·b = [x, y, z] 두 끝을 잇는 막대 (z 방향으로 기울어진 것만)
+  const dy = b[1] - a[1]
+  const dz = Math.abs(b[2] - a[2])
+  const len = Math.hypot(dy, dz)
+  const sgn = b[2] < a[2] ? 1 : -1
+  return { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], s: [thick, thick, len], r: [sgn * Math.atan2(dy, dz), 0, 0] }
+}
+function JmBoilerTunnel({ item }) {
+  const T = item.tunnel
+  const F = T.floor
+  const C = T.ceil
+  const [ax0, az0, ax1, az1] = T.a
+  const [bx0, bz0, bx1, bz1] = T.b
+  const sign = useMemo(() => getJpSignTexture('釜場', '#3a2216', '#e9d6a8', 1.2 / 0.42), [])
+  const st = T.stair
+  const stairY = (z) => F + ((T.top - F) * (z - st.z0)) / (st.z1 - st.z0)
+  const seaX = st.x + st.w / 2 + 0.06
+  const cliffX = st.x - st.w / 2 + 0.12
+  const posts = useMemo(() => {
+    const out = []
+    const n = Math.round(Math.abs(st.z1 - st.z0) / 1.6)
+    for (let i = 0; i <= n; i++) out.push(st.z0 + ((st.z1 - st.z0) * i) / n)
+    return out
+  }, [st.z0, st.z1])
+  const bulbs = []
+  for (let x = bx0 + 2; x < bx1 - 1; x += 5) bulbs.push(x)
+  const beams = []
+  for (let x = ax0 + 0.6; x < bx1; x += 1.8) beams.push(x)
+  const [lx0, lz0, lx1, lz1] = T.ledge
+  const [gx0, gz0, gx1, gz1] = T.landing
+  const G = T.gate
+  const hr = sloped([seaX, stairY(st.z0) + 1.0, st.z0], [seaX, stairY(st.z1) + 1.0, st.z1], 0.08)
+  return (
+    <group>
+      {/* 통로 바닥 널 (마루 높이) + 벽 + 낮은 천장·들보 */}
+      {[T.a, T.b].map(([x0, z0, x1, z1], i) => (
+        <group key={`f${i}`}>
+          <Box p={[(x0 + x1) / 2, F - 0.02, (z0 + z1) / 2]} s={[x1 - x0, 0.04, z1 - z0]} m={TUN_WOOD} />
+          <Box p={[(x0 + x1) / 2, C + 0.06, (z0 + z1) / 2]} s={[x1 - x0, 0.12, z1 - z0]} m={TUN_WOOD_DK} />
+        </group>
+      ))}
+      <Box p={[ax0 + 0.05, (F + C) / 2, (az0 + az1) / 2]} s={[0.1, C - F, az1 - az0]} m={TUN_WALL} />
+      <Box p={[ax1 - 0.05, (F + C) / 2, (bz1 + az1) / 2]} s={[0.1, C - F, az1 - bz1]} m={TUN_WALL} />
+      <Box p={[(ax0 + bx1) / 2, (F + C) / 2, bz0 + 0.05]} s={[bx1 - ax0, C - F, 0.1]} m={TUN_WALL} />
+      <Box p={[(bx0 + bx1) / 2, (F + C) / 2, bz1 - 0.05]} s={[bx1 - bx0, C - F, 0.1]} m={TUN_WALL} />
+      {beams.map((x) => (
+        <Box key={`bm${x}`} p={[x, C - 0.08, x < ax1 ? (az0 + az1) / 2 : (bz0 + bz1) / 2]} s={[0.14, 0.16, x < ax1 ? az1 - az0 : bz1 - bz0]} m={TUN_WOOD_DK} />
+      ))}
+      {/* 북쪽 벽 따라 굵은 관 두 줄 (보일러실 → 바깥) */}
+      {[2.35, 2.05].map((y, i) => (
+        <Cyl key={`pp${y}`} p={[(ax0 + bx1) / 2, y, bz0 + 0.22 + i * 0.05]} rad={0.09 + i * 0.03} h={bx1 - ax0} m={IRON} r={[0, 0, Math.PI / 2]} />
+      ))}
+      {bulbs.map((x) => (
+        <group key={`bl${x}`} position={[x, C - 0.15, (bz0 + bz1) / 2]}>
+          <Cyl p={[0, -0.15, 0]} rad={0.008} h={0.3} c="#1a1a1a" />
+          <Ball p={[0, -0.34, 0]} rad={0.07} m={TUN_BULB} />
+        </group>
+      ))}
+      {/* 절벽 문: 짙은 나무 문틀 + 상인방 */}
+      <group position={[bx1, 0, (bz0 + bz1) / 2]}>
+        {[-1, 1].map((s) => (
+          <Box key={s} p={[0.05, (F + 2.3) / 2, s * ((bz1 - bz0) / 2 - 0.06)]} s={[0.14, 2.3 - F, 0.12]} m={TUN_WOOD_DK} />
+        ))}
+        <Box p={[0.05, 2.38, 0]} s={[0.16, 0.16, bz1 - bz0 + 0.3]} m={TUN_WOOD_DK} />
+        <Ball p={[0.25, 2.1, (bz1 - bz0) / 2 + 0.25]} rad={0.09} m={TUN_BULB} />
+      </group>
+      {/* 물가 나무 턱: 널판 + 물에 박힌 기둥 + 바다 쪽 난간 */}
+      <Box p={[(lx0 + lx1) / 2, F - 0.06, (lz0 + lz1) / 2]} s={[lx1 - lx0, 0.12, lz1 - lz0]} m={TUN_OLD} />
+      {[[lx1 - 0.1, lz0 + 0.1], [lx1 - 0.1, lz1 - 0.1], [(lx0 + lx1) / 2, lz1 - 0.1], [lx1 - 0.1, (lz0 + lz1) / 2]].map(([x, z]) => (
+        <Box key={`lp${x}${z}`} p={[x, (F + 1.0 - 0.6) / 2, z]} s={[0.12, F + 1.0 + 0.6, 0.12]} m={TUN_OLD} />
+      ))}
+      <Box p={[lx1 - 0.1, F + 1.0, (lz0 + lz1) / 2]} s={[0.07, 0.07, lz1 - lz0]} m={TUN_OLD} />
+      <Box p={[(lx0 + lx1) / 2, F + 1.0, lz1 - 0.1]} s={[lx1 - lx0, 0.07, 0.07]} m={TUN_OLD} />
+      <Box p={[(seaX + lx1) / 2, F + 1.0, lz0 + 0.06]} s={[lx1 - seaX, 0.07, 0.07]} m={TUN_OLD} />
+      {/* 절벽 계단: 바다 쪽 기둥·난간, 계단 밑 버팀 기둥(물까지) */}
+      {posts.map((z) => {
+        const y = stairY(z)
+        return (
+          <group key={`sp${z}`}>
+            <Box p={[seaX, y + 0.5, z]} s={[0.1, 1.0, 0.1]} m={TUN_OLD} />
+            <Box p={[seaX, (y - 0.25 - 0.6) / 2, z]} s={[0.12, y - 0.25 + 0.6, 0.12]} m={TUN_WOOD_DK} />
+            <Box p={[cliffX, (y - 0.25 - 0.6) / 2, z]} s={[0.12, y - 0.25 + 0.6, 0.12]} m={TUN_WOOD_DK} />
+            <Box p={[st.x, y - 0.3, z]} s={[st.w, 0.1, 0.1]} m={TUN_WOOD_DK} />
+          </group>
+        )
+      })}
+      <Box p={hr.p} s={hr.s} r={hr.r} m={TUN_OLD} />
+      {(() => {
+        const mid = sloped([seaX, stairY(st.z0) + 0.5, st.z0], [seaX, stairY(st.z1) + 0.5, st.z1], 0.05)
+        return <Box p={mid.p} s={mid.s} r={mid.r} m={TUN_OLD} />
+      })()}
+      {/* 꼭대기 나무 단 + 난간 + 절벽까지 내려가는 긴 기둥 */}
+      <Box p={[(gx0 + gx1) / 2, T.top - 0.08, (gz0 + gz1) / 2]} s={[gx1 - gx0, 0.16, gz1 - gz0]} m={TUN_OLD} />
+      {[[gx1 - 0.08, gz0 + 0.08], [gx1 - 0.08, gz1 - 0.08]].map(([x, z]) => (
+        <Box key={`gp${z}`} p={[x, (T.top + 1.0 - 0.6) / 2, z]} s={[0.14, T.top + 1.0 + 0.6, 0.14]} m={TUN_WOOD_DK} />
+      ))}
+      <Box p={[gx1 - 0.08, T.top + 1.0, (gz0 + gz1) / 2]} s={[0.07, 0.07, gz1 - gz0]} m={TUN_OLD} />
+      <Box p={[(gx0 + gx1) / 2, T.top + 1.0, gz0 + 0.08]} s={[gx1 - gx0, 0.07, 0.07]} m={TUN_OLD} />
+      {/* 정원 끝 낡은 쪽문: 기둥 둘 + 상인방 + 작은 맞배지붕 + 「釜場」 패 + 등 */}
+      <group position={[G.x - 0.15, T.top, (G.z0 + G.z1) / 2]}>
+        {[-1, 1].map((s) => (
+          <Box key={s} p={[0, 1.15, s * ((G.z1 - G.z0) / 2)]} s={[0.16, 2.3, 0.16]} m={TUN_WOOD_DK} />
+        ))}
+        <Box p={[0, 2.25, 0]} s={[0.2, 0.14, G.z1 - G.z0 + 0.5]} m={TUN_WOOD_DK} />
+        {[-1, 1].map((s) => (
+          <Box key={`rf${s}`} p={[s * 0.32, 2.55, 0]} s={[0.75, 0.06, G.z1 - G.z0 + 0.8]} r={[0, 0, -s * 0.5]} m={TUN_WALL} />
+        ))}
+        <mesh position={[-0.12, 1.95, 0]} rotation={[0, -Math.PI / 2, 0]}>
+          <planeGeometry args={[1.2, 0.42]} />
+          <meshStandardMaterial map={sign} side={THREE.DoubleSide} />
+        </mesh>
+        <Cyl p={[-0.2, 1.55, (G.z1 - G.z0) / 2 + 0.25]} rad={0.13} h={0.32} m={TUN_BULB} />
+      </group>
+    </group>
+  )
+}
+
 export const JM_SPIRIT_STYLES = {
+  jmBoilerTunnel: JmBoilerTunnel,
   jmDirtFloor: JmDirtFloor,
   jmAlleyArch: JmAlleyArch,
   jmPinkHouse: JmPinkHouse,

@@ -619,8 +619,8 @@ function TopFloor({ T, id, lift }) {
       {/* ── 바닥 ── */}
       {floor(ox0 + 0.1, oz0, ox1, oz1 - 0.1, tex.checker, 1.6)}
       {floor(2, -12, 20, 6, tex.carpet, 0, 0.03)}
-      {/* 모자이크 바닥: 2층에서 올라오는 계단 구멍(T.hole)은 비움 */}
-      {(T.hole ? [[mx0, mz0, mx1 - 0.1, T.hole[1]], [mx0, T.hole[3], mx1 - 0.1, mz1 - 0.1], [mx0, T.hole[1], T.hole[0], T.hole[3]]] : [[mx0, mz0, mx1 - 0.1, mz1 - 0.1]]).map(([a, b, c, d]) => <group key={`${a}${b}`}>{floor(a, b, c, d, tex.mosaic, 4)}</group>)}
+      {/* 모자이크 바닥: 2층에서 올라오는 계단 구멍(T.hole)은 비움 — (11/30) 구멍이 방 한가운데라 동쪽 조각도 */}
+      {(T.hole ? [[mx0, mz0, mx1 - 0.1, T.hole[1]], [mx0, T.hole[3], mx1 - 0.1, mz1 - 0.1], [mx0, T.hole[1], T.hole[0], T.hole[3]], ...(T.hole[2] < mx1 - 0.2 ? [[T.hole[2], T.hole[1], mx1 - 0.1, T.hole[3]]] : [])] : [[mx0, mz0, mx1 - 0.1, mz1 - 0.1]]).map(([a, b, c, d]) => <group key={`${a}${b}`}>{floor(a, b, c, d, tex.mosaic, 4)}</group>)}
       <mesh position={[T.puzzle.c[0], y + 0.03, T.puzzle.c[1]]} rotation={[-Math.PI / 2, 0, 0]} userData={{ noMerge: true }}>
         <planeGeometry args={[8.2, 8.2]} />
         <meshStandardMaterial ref={rosetteMat} map={tex.rosette} transparent emissive="#ffcf7a" emissiveMap={tex.rosette} emissiveIntensity={0.08} depthWrite={false} />
