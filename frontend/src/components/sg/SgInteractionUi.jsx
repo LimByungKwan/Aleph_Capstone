@@ -3,10 +3,17 @@ import { useGameStore } from '../../store/gameStore.js'
 import { AUDITION_PANEL, useSgAudition } from '../../game/Map/styles/sg_auditionStore.js'
 import { CHEER_PANEL, useSgCheer } from '../../game/Map/styles/sg_cheerStore.js'
 import { useSgStudio } from '../../game/Map/styles/sg_studioStore.js'
+import KpopPlacesDialog from './KpopPlacesDialog.jsx'
+import { KPOP_PLACES_PANEL } from './kpopPlaces.js'
 
 const AuditionPanel = lazy(() => import('./AuditionPanel.jsx'))
 const CheerGame = lazy(() => import('./CheerGame.jsx'))
 const StudioPanel = lazy(() => import('./StudioPanel.jsx'))
+
+export function KpopPlacesInteraction() {
+  const open = useGameStore((s) => s.openPanel?.type === KPOP_PLACES_PANEL)
+  return open ? <KpopPlacesDialog /> : null
+}
 
 export function AuditionInteraction() {
   const near = useSgAudition((s) => s.near)
