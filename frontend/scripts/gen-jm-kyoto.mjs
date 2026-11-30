@@ -722,7 +722,7 @@ const DOCK_TR = { x0: -35.4, x1: -32.2, z0: -194.4, z1: ISLAND.z1 }
 const DOCK_DRY = [DOCK_TR.x0, r2(DOCK_TR.z0 + 28 - 0.2), DOCK_TR.x1, r2(DOCK_TR.z1 + 28 + 0.6)]
 const DOCK_DOOR = { x: r2((DOCK_TR.x0 + DOCK_TR.x1) / 2), w: 2.2, h: 2.7 } // 절벽 얼굴 문 (섬 앞면 장식 jm_yutoya_lower도 이 자리를 비움)
 const YU_Z0 = BASEMENT.z0 - 5 // = 여관 YU.z (보일러실 북쪽 벽이 로컬 z 5)
-const TUN = { x0: 15.6, x1: 17.2, z0: 1.4, z1: 3.0, xe: ISLAND.x1 } // 문 뒤 짧은 통로 [x0~x1, z0~5] + 동쪽 통로 [x1~xe, z0~z1]
+const TUN = { x0: 15.6, x1: 17.2, z0: 1.4, z1: 3.0, xe: ISLAND.x1, ceil: 3.3 } // 문 뒤 짧은 통로 [x0~x1, z0~5] + 동쪽 통로 [x1~xe, z0~z1]
 const CLIFF = { x: 37.0, w: 1.6, z0: -0.8, z1: -16.4, ledge: [36, -0.8, 38.6, 3.8], landing: [36, -18.4, 38.0, -16.4], gate: [-18.2, -16.6], floor: 0.45 }
 for (const [k, rect, rails] of [
   // 통로 자리만큼 북쪽 판을 셋으로 나눔 (통로 위 정원은 덮개 판 + 잔디로 막음 — 아래 9. 보일러실)
@@ -851,7 +851,10 @@ const YU_FEAST = {
   // (11/27 겹침 정리) 손님 신 몸통(반지름 0.5×크기)이 상 가장자리를 파고들어서 방석 바깥쪽으로 0.3m 물림
   ghosts: [[-1.8, 11.7, 1, 1.25], [4.2, 13.9, -1, 1.4], [6.6, 11.7, 1, 1.15], [0.6, 17.5, -1, 1.3], [13.2, 13.9, -1, 1.5], [16.2, 11.7, 1, 1.2], [14.4, 17.5, -1, 1.35]],
 }
-const YU_FLOOR_HOLES = [[18.2, 7, 23.7, 16], [YU_DOMA.x0, YU_DOMA.z0, YU_DOMA.x1, YU_DOMA.z1]]
+// (11/30 지민 결정: 보일러실 → 1층 3안) 보일러실 안 가파른 나무 계단이 1층 계단 옆 빈 골목(帳場 지운 자리) 바닥 뚜껑문으로 올라옴
+//   로컬: 아래 (15.4, 11.25) 흙바닥 0 → 위 (6.2, 11.25) 1층 마루. 폭 1.3. 1층 바닥 구멍은 머리 닿는 위쪽만, 서쪽(꼭대기)만 열고 세 변 난간
+const YU_TRAP = { x0: 6.1, x1: 8.7, z0: 10.6, z1: 11.9, stair: { bx: 15.4, tx: 6.2, z: 11.25, w: 1.3 } }
+const YU_FLOOR_HOLES = [[18.2, 7, 23.7, 16], [YU_DOMA.x0, YU_DOMA.z0, YU_DOMA.x1, YU_DOMA.z1], [YU_TRAP.x0, YU_TRAP.z0, YU_TRAP.x1, YU_TRAP.z1]]
 // 5층: 서쪽 칸막이(x -13, 금빛 문) | 집무실 | 안쪽 문(x 7) | 문 사이 복도 | 큰 문(x 13) | 동쪽 모자이크 방(엘리베이터)
 // (11/27 지민 요청: 3층 좌우 뒤집기) 엘리베이터·계단이 서쪽에 있어서 → 서쪽 = 모자이크 방(엘리베이터·계단이 닿음) + 북서 구석 창고(아기 방),
 //   큰 문(x 0) → 문 사이 복도 → 안쪽 문(x 5) → 동쪽 끝까지 집무실. 값은 예전 방향(집무실이 서쪽)으로 적고 mirror: true로 x를 뒤집음 (그림도 같이)
@@ -985,6 +988,12 @@ const yuLayout = (() => {
       rails.push({ y, a: [x0, z0], b: [x1, z0], face: 'hole' })
     }
   })
+  // (11/30) 1층 뚜껑문 구멍 난간: 북·남·동 세 변 (서쪽 = 보일러실 계단 꼭대기)
+  {
+    const T = YU_TRAP
+    const y = YU_LV[0]
+    rails.push({ y, a: [T.x0, T.z0], b: [T.x1, T.z0], face: 'hole' }, { y, a: [T.x0, T.z1], b: [T.x1, T.z1], face: 'hole' }, { y, a: [T.x1, T.z0], b: [T.x1, T.z1], face: 'hole' })
+  }
   return { slabs, rails }
 })()
 // 연회장 벽 조각 ([x0, x1] 구간들): 방 가운데 문 자리를 뺌
@@ -1391,6 +1400,8 @@ road('jm_dock', null, [-22, -171.5], [28, 0.12, 15], { color: '#6b4a30' })
       futonRot: 90, chestRot: -90, stageExt: { x0: r2(14.1 - C.x), x1: r2(18.05 - C.x), z0: r2(6.75 - C.z), z1: r2(10.6 - C.z) },
       // (11/30 지민 결정) 서랍 아래 작은 어두운 구멍 → 진짜 드나드는 작은 문 (폭 1.1, 마루 위 높이 1.85 — 캐릭터 키 1.6)
       door: { x: r2(16.4 - C.x), w: 1.1, h: 1.85 },
+      // (11/30 3안) 1층으로 오르는 가파른 나무 계단 (난간·버팀 기둥·1층 뚜껑문 그림)
+      stairUp: { bx: r2(YU_TRAP.stair.bx - C.x), tx: r2(YU_TRAP.stair.tx - C.x), z: r2(YU_TRAP.stair.z - C.z), w: YU_TRAP.stair.w, top: r2(TOP + YU.base), trap: [r2(YU_TRAP.x0 - C.x), r2(YU_TRAP.z0 - C.z), r2(YU_TRAP.x1 - C.x), r2(YU_TRAP.z1 - C.z)] },
       pipes: { z: r2(17.9 - C.z), x0: r2(7 - C.x), x1: r2(18 - C.x) }, sink: rel(17.2, 16.9),
       // (11/26 지민이 보낸 영화 장면) 서랍장 앞 반들거리는 마루 단(아래 돌 띠에 까망이 구멍) + 화덕 앞 미장 아치 기둥 2개
       stage: { x0: r2(9.6 - C.x), x1: r2(18.05 - C.x), z0: r2(5.05 - C.z), z1: r2(6.75 - C.z), h: 0.45 }, piers: [rel(9.8, 9.6), rel(9.8, 15.0)], stairX: r2(18.2 - C.x), part: { x: r2(18.2 - C.x), door: [r2(15.6 - C.z), r2(16.8 - C.z)], h: 1.9, closed: true }, coal: rel(9.9, 13.6),
@@ -1411,6 +1422,8 @@ road('jm_dock', null, [-22, -171.5], [28, 0.12, 15], { color: '#6b4a30' })
   wall('jm_boiler_pier_n', at(9.8, 9.6), [0.7, 5.6, 0.9])
   wall('jm_boiler_pier_s', at(9.8, 15.0), [0.7, 5.6, 0.9])
   wall('jm_boiler_stage_ext', at(16.075, 8.675), [3.95, 0.45, 3.85]) // (11/30 마루 1안) 동쪽 칸 넓힌 마루
+  // (11/30 3안) 보일러실 → 1층 계단 옆 골목 뚜껑문: 가파른 나무 계단 (흙바닥 0 → 1층 마루 8.0, 약 41도)
+  terrain.push({ type: 'stairs', id: 'jm_boiler_up_stairs', from: [...at(YU_TRAP.stair.bx, YU_TRAP.stair.z), 0], to: [...at(YU_TRAP.stair.tx, YU_TRAP.stair.z), r2(TOP + YU.base)], width: YU_TRAP.stair.w, stepHeight: 0.25 })
   wall('jm_boiler_futon', at(14.8, 8.9), [1.4, 0.6, 2], { elevation: 0.45 })
   wall('jm_boiler_chest', at(17.7, 8.3), [0.6, 1.1, 1.2], { elevation: 0.45 })
   // 넓힌 마루 남쪽 끝: 문에서 내려오는 길 앞 두 단 (흙바닥 0 → 마루 0.45)
@@ -1430,9 +1443,21 @@ road('jm_dock', null, [-22, -171.5], [28, 0.12, 15], { color: '#6b4a30' })
   wall('jm_boiler_tunnel_floor_b', at(r2((TUN.x1 + TUN.xe) / 2), tz), [r2(TUN.xe - TUN.x1), CLIFF.floor, r2(TUN.z1 - TUN.z0)])
   // 여관 밖(정원 밑) 구간 덮개: 섬 판을 비운 자리 위를 막고 잔디를 깜. 여관 안 구간은 기단(jm_yutoya_base)이 덮음
   const bx = r2((YU.w + 1) / 2)
-  wall('jm_boiler_tunnel_roof', at(r2((bx + TUN.xe) / 2), tz), [r2(TUN.xe - bx), r2(TOP - 3.2), r2(TUN.z1 - TUN.z0)], { elevation: 3.2 })
+  wall('jm_boiler_tunnel_roof', at(r2((bx + TUN.xe) / 2), tz), [r2(TUN.xe - bx), r2(TOP - TUN.ceil - 0.2), r2(TUN.z1 - TUN.z0)], { elevation: r2(TUN.ceil + 0.2) })
   road('jm_boiler_tunnel_lawn', 'grass', at(r2((bx + TUN.xe) / 2), tz), [r2(TUN.xe - bx), 0.04, r2(TUN.z1 - TUN.z0 + 0.1)], { elevation: r2(TOP + 0.01) })
-  wall('jm_boiler_cliff_door_top', at(r2(TUN.xe - 0.15), tz), [0.3, 0.9, r2(TUN.z1 - TUN.z0)], { elevation: 2.3 })
+  wall('jm_boiler_cliff_door_top', at(r2(TUN.xe - 0.15), tz), [0.3, r2(TUN.ceil + 0.2 - 2.3), r2(TUN.z1 - TUN.z0)], { elevation: 2.3 })
+  // (11/30 지민 제보: 통로를 지나면 카메라가 이상함) 통로 벽·천장이 섬 판(카메라가 피하지 않음)뿐이라 카메라가 벽·천장 속으로 들어갔음
+  //   → 통로 천장(2.9 → 3.3m로 높임)·양옆 벽 바깥에 보이지 않는 카메라 막이(충돌 없음)를 둘러 카메라가 통로 안에 머물게
+  {
+    const cam = (id, lx, lz, sz, el) => prop(id, 'jmCollider', at(r2(lx), r2(lz)), sz.map(r2), { collider: false, camera: true, elevation: r2(el) })
+    const len = TUN.xe - TUN.x0
+    cam('jm_boiler_tunnel_cam_ceil', (TUN.x0 + TUN.xe) / 2, (TUN.z0 + TUN.z1) / 2, [len, 0.4, TUN.z1 - TUN.z0 + 0.6], TUN.ceil)
+    cam('jm_boiler_tunnel_cam_ceil_a', (TUN.x0 + TUN.x1) / 2, (TUN.z1 + 5) / 2, [TUN.x1 - TUN.x0 + 0.6, 0.4, 5 - TUN.z1], TUN.ceil)
+    cam('jm_boiler_tunnel_cam_n', (TUN.x0 + TUN.xe) / 2, TUN.z0 - 0.15, [len + 0.3, TUN.ceil, 0.3], 0)
+    cam('jm_boiler_tunnel_cam_s', (TUN.x1 + TUN.xe) / 2, TUN.z1 + 0.15, [TUN.xe - TUN.x1, TUN.ceil, 0.3], 0)
+    cam('jm_boiler_tunnel_cam_w', TUN.x0 - 0.15, (TUN.z0 + 5) / 2, [0.3, TUN.ceil, 5 - TUN.z0], 0)
+    cam('jm_boiler_tunnel_cam_e', TUN.x1 + 0.15, (TUN.z1 + 5) / 2, [0.3, TUN.ceil, 5 - TUN.z1], 0)
+  }
   // 물가 나무 턱 (마루 높이) + 바다 쪽 난간
   {
     const [lx0, lz0, lx1, lz1] = CLIFF.ledge
@@ -1465,7 +1490,7 @@ road('jm_dock', null, [-22, -171.5], [28, 0.12, 15], { color: '#6b4a30' })
     prop('jm_boiler_tunnel', 'jmBoilerTunnel', at(O.x, O.z), [26, TOP, 26], {
       collider: false,
       tunnel: {
-        a: [...q(TUN.x0, TUN.z0), ...q(TUN.x1, 5)], b: [...q(TUN.x1, TUN.z0), ...q(TUN.xe, TUN.z1)], floor: CLIFF.floor, ceil: 2.9, top: TOP,
+        a: [...q(TUN.x0, TUN.z0), ...q(TUN.x1, 5)], b: [...q(TUN.x1, TUN.z0), ...q(TUN.xe, TUN.z1)], floor: CLIFF.floor, ceil: TUN.ceil, top: TOP,
         ledge: [...q(CLIFF.ledge[0], CLIFF.ledge[1]), ...q(CLIFF.ledge[2], CLIFF.ledge[3])],
         stair: { x: r2(CLIFF.x - O.x), w: CLIFF.w, z0: r2(CLIFF.z0 - O.z), z1: r2(CLIFF.z1 - O.z) },
         landing: [...q(CLIFF.landing[0], CLIFF.landing[1]), ...q(CLIFF.landing[2], CLIFF.landing[3])],
@@ -1509,6 +1534,7 @@ for (let k = 1; k <= YU_STAIRS.length; k++) STAIR_LOOK[`jm_yutoya_stairs_${k}`] 
 STAIR_LOOK.jm_yutoya_pav_stairs = 'B'
 STAIR_LOOK.jm_boiler_cliff_stairs = 'W' // (11/30 지민 요청) 완전 목조 (jm_stairs.jsx TimberWood)
 STAIR_LOOK.jm_boiler_stage_step = 'W'
+STAIR_LOOK.jm_boiler_up_stairs = 'W'
 const STAIR_PREVIEW = Object.fromEntries(terrain.filter((t) => t.type === 'stairs' && !/^jm_(grand|yutoya)_bridge_ramp|_slope$|^jm_yutoya_(genkan|stage)_step$/.test(t.id)).map((t) => [t.id, STAIR_LOOK[t.id] ?? 'A']))
 for (const st of terrain.filter((t) => t.type === 'stairs' && STAIR_PREVIEW[t.id])) {
   const [ax, az, ah] = st.from
