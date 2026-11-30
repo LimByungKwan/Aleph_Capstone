@@ -4,6 +4,7 @@ import { Html } from '@react-three/drei'
 import { useRapier } from '@react-three/rapier'
 import * as THREE from 'three'
 import { seaWater, waterHeight } from './jm_water.jsx'
+import { layout } from '../../data/mapData.js'
 
 // ── (11/30 지민 요청: 바다 끝 부표 줄 대신) 깊은 물에서 밀려나기 ──
 // 바다는 어디든 걸어 들어갈 수 있지만, 만들어 둔 곳(물가·여관 섬·다리·바다 역 가는 물 밑 길·선착장 등)에서 멀어지면
@@ -17,6 +18,19 @@ const STRUCT_R = 8 // 이 거리 안에 구조물이 있으면 얕은 곳
 const PUSH = 3.2 // 밀려나는 빠르기 (m/s)
 const CHECK = 0.2 // 깊은 곳인지 다시 재는 간격 (초)
 const DIRS = 16
+
+// (11/30 지민 요청: 여관 → 湯灯駅 가는 길 둘레 투명 벽 없애기)
+//   선착장(여관 섬 서쪽)과 역 사이 바다는 땅·구조물이 멀어서 x -84 ~ -116쯤에서 밀려나 역까지 못 걸어갔음
+//   → 선로를 따라 띠(ROUTE_BAND m 안)는 얕은 곳. 띠 서쪽 끝은 물 밑 바닥(jm_sea_walk_w) 끝보다 안쪽이라 바닥 밖으로 떨어지지 않음
+//   선로 z = 물 밑 바닥 가운데 z (월드), 동쪽 끝 = 여관 섬 서쪽 물가
+const ROUTE_BAND = 14
+const WALK_W = layout.props.find((r) => r.id === 'JM/jm_sea_walk_w') ?? null
+const ROUTE = WALK_W ? { x0: WALK_W.position[0] - WALK_W.size[0] / 2 + ROUTE_BAND + 6, x1: -30, z: WALK_W.position[1] } : null
+function onRoute(x, z) {
+  if (!ROUTE) return false
+  const cx = Math.min(Math.max(x, ROUTE.x0), ROUTE.x1)
+  return Math.hypot(x - cx, z - ROUTE.z) < ROUTE_BAND
+}
 
 export function JmSeaLimit({ playerRef }) {
   const { world, rapier } = useRapier()
@@ -48,6 +62,7 @@ export function JmSeaLimit({ playerRef }) {
         if (Math.max(h.x, h.z) > 40 && h.y >= 4) return true // 맵 경계벽
         const top = c.translation().y + h.y
         if (top < -0.2) return true // 물 밑 깊은 바닥 조각
+        if (h.y <= 0.2 && top <= 0.05 && Math.max(h.x, h.z) >= 20) return true // 넓은 물 밑 바닥(jm_sea_walk_w) — 바닥 끝 판단은 onRoute가 함
       }
       found = true
       return false // 하나 찾으면 그만
@@ -91,7 +106,7 @@ export function JmSeaLimit({ playerRef }) {
 
     if (st.t >= st.next) {
       st.next = st.t + CHECK
-      const isDeep = onWater && !landNear(W, st.local.x, st.local.z) && !structureNear(p, body.handle)
+      const isDeep = onWater && !onRoute(p.x, p.z) && !landNear(W, st.local.x, st.local.z) && !structureNear(p, body.handle)
       if (!isDeep && !st.deep) st.safe = { x: p.x, y: p.y, z: p.z } // 마지막으로 서 있던 얕은 곳
       if (isDeep && !st.deep) {
         // 순간 이동(워프·엘리베이터 등) 뒤라 마지막 얕은 곳이 멀면, 둘레에서 가장 가까운 물가를 찾아 그쪽으로

@@ -7,7 +7,6 @@ import { SeaTramCar, TRAM } from './jm_seaTram.jsx'
 import { JmSeaStation, STATION, TICKET_SPOT } from './jm_seaStation.jsx'
 import { withMerge } from './jm_perf.jsx'
 import { HjSteamTrain } from './hj/HjTrainCars.jsx'
-import { layout } from '../../data/mapData.js'
 import { remoteVehicle, sharedSeconds, useRemoteSeats } from '../../../components/movieZone/hjSync.js'
 import { sendHj } from '../../multiplayer/realtimeStore.js'
 import { GYEONGSEONG_ARRIVE } from '../../../components/movieZone/timeTravel.js'
@@ -408,29 +407,6 @@ export const seaTramDock = (() => {
   return dock
 })()
 const DOOR_SEGS = [[-CAR_LEN / 2, -TRAM.doorZ - TRAM.doorW / 2], [-TRAM.doorZ + TRAM.doorW / 2, TRAM.doorZ - TRAM.doorW / 2], [TRAM.doorZ + TRAM.doorW / 2, CAR_LEN / 2]]
-// 맵 서쪽 벽 밖으로 나간 선로 옆 물 밑 바닥(jm_sea_walk_w, opensBoundary)의 둘레 벽: 벽 밖 부분의 북·남·서쪽
-//   (맵 벽에는 Colliders.jsx westWallSegments가 이 바닥 폭만큼 구멍을 냄 → 여기서 막지 않으면 바다로 떨어짐)
-const WALK_W = layout.props.find((r) => r.id === 'JM/jm_sea_walk_w') ?? null
-function WalkPocketWalls() {
-  if (!WALK_W) return null
-  const [gw] = layout.ground.size
-  const [gcx] = layout.ground.center ?? [0, 0]
-  const westEdge = gcx - gw / 2
-  const [x, z] = WALK_W.position
-  const [w, , d] = WALK_W.size
-  const x0 = x - w / 2
-  if (x0 >= westEdge) return null
-  const len = westEdge - x0
-  const H = 5
-  return (
-    <RigidBody type="fixed" colliders={false} name="JM/sea_walk_walls">
-      {[-1, 1].map((k) => (
-        <CuboidCollider key={k} args={[len / 2, H / 2, 0.5]} position={[x0 + len / 2, H / 2, z + k * (d / 2 + 0.5)]} />
-      ))}
-      <CuboidCollider args={[0.5, H / 2, d / 2 + 1]} position={[x0 - 0.5, H / 2, z]} />
-    </RigidBody>
-  )
-}
 // (11/30) 선착장 → 湯灯駅 정강이 깊이 물(WadeWater 0.28)과 그 띠만의 물튐(WadeSplash)은 뺌
 //   → 바다 전체가 물가에서 3m 들어가면 발목 깊이(0.22)가 되고, 어디서든 물에 들어가면 물방울이 튐 (jm_water.jsx JmOcean·JmSeaSplash)
 function StationCollider() {
@@ -453,8 +429,9 @@ export function JmSeaTramColliders() {
   // 승강장은 처음 자리 계산(첫 프레임) 뒤에 생김 → 그때 한 번 다시 그리게 station도 구독 값에 섞음
   useSyncExternalStore(seaTramDock.sub, () => seaTramDock.station)
   const fl = TRAM.floor
-  if (!active || !seaTramDock.poses.length) return [<StationCollider key="st" />, <WalkPocketWalls key="pw" />]
-  return [<StationCollider key="st" />, <WalkPocketWalls key="pw" />, ...seaTramDock.poses.map(([x, y, z, yaw], i) => (
+  // (11/30 지민 요청: 역 가는 길 둘레 투명 벽 없애기) WalkPocketWalls는 안 씀 — 넓힌 바닥 끝 전에 jm_seaLimit.jsx가 밀어 줌
+  if (!active || !seaTramDock.poses.length) return [<StationCollider key="st" />]
+  return [<StationCollider key="st" />, ...seaTramDock.poses.map(([x, y, z, yaw], i) => (
     <RigidBody key={i} type="fixed" colliders={false} position={[x, y, z]} rotation={[0, yaw, 0]} name="JM/sea_tram_dock">
       {/* 바닥 (윗면 = 차 바닥) */}
       <CuboidCollider args={[CAR_W / 2, 0.1, CAR_LEN / 2]} position={[0, fl - 0.1, 0]} />
