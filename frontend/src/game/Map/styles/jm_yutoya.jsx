@@ -891,54 +891,6 @@ function entryTagTexture() {
     ;['湯', '灯', '屋'].forEach((ch, i) => ctx.fillText(ch, w / 2, 40 + i * 38))
   })
 }
-function irisScreenTexture() {
-  return canvasTexture('jmyu:irisscreen', 512, 256, (ctx, w, h) => {
-    const g = ctx.createLinearGradient(0, 0, 0, h)
-    g.addColorStop(0, '#e9b84a')
-    g.addColorStop(1, '#d49a30')
-    ctx.fillStyle = g
-    ctx.fillRect(0, 0, w, h)
-    for (let i = 0; i < 14; i++) {
-      const x = 20 + i * 36 + Math.sin(i * 2.7) * 8
-      ctx.strokeStyle = '#4f7a3a'
-      ctx.lineWidth = 4
-      for (let k = -1; k <= 1; k++) {
-        ctx.beginPath()
-        ctx.moveTo(x, h)
-        ctx.quadraticCurveTo(x + k * 10, h * 0.6, x + k * 18, h * (0.35 + Math.abs(k) * 0.12))
-        ctx.stroke()
-      }
-      if (i % 2 === 0) {
-        ctx.fillStyle = i % 4 ? '#6a4aa0' : '#8a6ac8'
-        for (let p = 0; p < 3; p++) {
-          ctx.beginPath()
-          ctx.ellipse(x + (p - 1) * 8, h * 0.32 + (p === 1 ? -8 : 0), 7, 13, (p - 1) * 0.6, 0, Math.PI * 2)
-          ctx.fill()
-        }
-      }
-    }
-  })
-}
-function sunHillsTexture() {
-  return canvasTexture('jmyu:sunhills', 256, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#2a3a2e'
-    ctx.fillRect(0, 0, w, h)
-    ctx.fillStyle = '#d9b84a'
-    ctx.beginPath()
-    ctx.arc(w * 0.55, h * 0.38, 26, 0, Math.PI * 2)
-    ctx.fill()
-    ;[[0.15, 0.3], [0.38, 0.22], [0.62, 0.32], [0.85, 0.26]].forEach(([x, y], i) => {
-      ctx.fillStyle = i % 2 ? '#3f7a4a' : '#2f6a3c'
-      ctx.beginPath()
-      ctx.moveTo(w * (x - 0.16), h)
-      ctx.quadraticCurveTo(w * x, h * y - 10, w * (x + 0.16), h)
-      ctx.fill()
-    })
-    ctx.strokeStyle = '#c9a24a'
-    ctx.lineWidth = 6
-    ctx.strokeRect(3, 3, w - 6, h - 6)
-  })
-}
 // (11/27 지민이 보낸 영화 장면) 금 병풍: 등꽃 넝쿨이 위에서 늘어지고 아래에 국화·붓꽃
 function wisteriaScreenTexture() {
   return canvasTexture('jmyu:wisteriascreen', 512, 320, (ctx, w, h) => {
@@ -1058,8 +1010,6 @@ function YuEntryScreen({ E, base }) {
 }
 function YuEntryHall({ ix, iz, base, H, door, doorH, doma }) {
   const tag = useMemo(() => entryTagTexture(), [])
-  const iris = useMemo(() => irisScreenTexture(), [])
-  const hills = useMemo(() => sunHillsTexture(), [])
   const wisteria = useMemo(() => wisteriaScreenTexture(), [])
   const posts = useMemo(() => {
     const out = []
@@ -1121,37 +1071,8 @@ function YuEntryHall({ ix, iz, base, H, door, doorH, doma }) {
           <Ball p={[0, 0.06, -0.08]} rad={0.15} m={GLOBE} />
         </group>
       ))}
-      {/* 접수대 뒤 금 병풍(붓꽃, 4폭 지그재그) */}
-      <group position={[12.6, base, 12.25]} rotation={[0, Math.PI, 0]}>
-        {range(4).map((k) => (
-          <mesh key={k} position={[(k - 1.5) * 0.88, 0.95, k % 2 ? 0.12 : 0]} rotation={[0, k % 2 ? -0.28 : 0.28, 0]}>
-            <planeGeometry args={[0.9, 1.7]} />
-            <meshStandardMaterial map={iris} side={THREE.DoubleSide} roughness={0.5} metalness={0.15} />
-          </mesh>
-        ))}
-        <Box p={[0, 1.82, 0.06]} s={[3.6, 0.05, 0.08]} c="#2a1a12" />
-      </group>
-      {/* 접수대 앞판: 해와 산 그림 + 붉은 난간 (帳場 상자 위에 덧댐) */}
-      <group position={[12.6, base, 11.0]} rotation={[0, Math.PI, 0]}>
-        <mesh position={[0, 0.55, 0.47]}>
-          <planeGeometry args={[2.6, 0.8]} />
-          <meshStandardMaterial map={hills} />
-        </mesh>
-        <Box p={[0, 1.5, 0.42]} s={[3.5, 0.08, 0.08]} c="#a9543a" />
-        <Box p={[0, 1.25, 0.42]} s={[3.5, 0.06, 0.06]} c="#a9543a" />
-        {[-1.7, -0.57, 0.57, 1.7].map((x) => (
-          <group key={x}>
-            <Box p={[x, 1.25, 0.42]} s={[0.08, 0.5, 0.08]} c="#a9543a" />
-            <Box p={[x, 1.55, 0.42]} s={[0.12, 0.08, 0.12]} m={GOLD_M} />
-          </group>
-        ))}
-      </group>
-      {/* 쌓아 둔 보라 방석 */}
-      <group position={[15.8, base, 11.3]}>
-        {range(8).map((k) => (
-          <Box key={k} p={[0, 0.06 + k * 0.11, 0]} s={[0.75, 0.1, 0.75]} c={k % 2 ? '#6a3a8a' : '#7a4a9a'} />
-        ))}
-      </group>
+      {/* (11/30 지민 요청) 帳場 접수대·붓꽃 병풍·보라 방석은 없앰 — 계단과 가림벽 사이 막다른 골목에 끼어
+          앞면이 계단 벽만 보고 통로를 막았음 */}
     </group>
   )
 }
@@ -1574,7 +1495,7 @@ function YuGroundHall({ W, D, Y }) {
         <planeGeometry args={[1.8, 0.65]} />
         <GlowMaterial glow={0.5} map={getJpSignTexture('大湯', '#1e3a8a', '#f5f0e6', 1.8 / 0.65)} side={THREE.DoubleSide} />
       </mesh>
-      {/* 앞쪽: 신발장 2개 + 접수대(帳場) */}
+      {/* 앞쪽: 신발장 2개 (11/30 帳場 접수대는 없앰) */}
       {[-1, 1].map((s) => (
         <group key={s} position={[s * 3.2, base, iz - 0.6]}>
           <Box p={[0, 0.65, 0]} s={[1.6, 1.3, 0.5]} c="#5a3d2a" />
@@ -1583,15 +1504,6 @@ function YuGroundHall({ W, D, Y }) {
           )}
         </group>
       ))}
-      <group position={[12.6, base, 11.0]} rotation={[0, Math.PI, 0]}>
-        <Box p={[0, 0.5, 0]} s={[3.4, 1, 0.9]} c="#4a2f1f" />
-        <Box p={[0, 1.03, 0]} s={[3.6, 0.06, 1.0]} c="#2b1d14" />
-        <Box p={[0, 0.5, 0.46]} s={[3.2, 0.7, 0.02]} m={GOLD_M} />
-        <mesh position={[0, 3.2, 0]}>
-          <planeGeometry args={[1.6, 0.6]} />
-          <GlowMaterial glow={0.5} map={getJpSignTexture('帳場', '#3d2a1e', '#f3e6c8', 1.6 / 0.6)} side={THREE.DoubleSide} />
-        </mesh>
-      </group>
       {/* 동쪽 벽 아래 긴 의자 */}
       {[-3, 3].map((z) => (
         <group key={z} position={[ix - 0.5, base, z]}>
