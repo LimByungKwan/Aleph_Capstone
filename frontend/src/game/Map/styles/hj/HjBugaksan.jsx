@@ -433,13 +433,15 @@ function makePassMesh() {
 const passMesh = makePassMesh()
 
 // 숙정문·석축 상자 (보이는 모양 = 충돌): [x, y, z, 가로, 높이, 세로]
+const EAST_WALL_RESUME = 22 // 동쪽 석축이 다시 시작하는 z (등산로 들머리 · 첫 오르막 옆은 비움)
 const PASS_WALLS = (() => {
   const list = []
   const L = BUGAK_DEPTH - 6
   list.push([PASS.x0 - 0.45, 1.75, 3 + L / 2, 0.9, 3.5, L]) // 고갯길 서쪽 석축
-  // 동쪽 석축은 등산로 들머리(z 10.6~13.4)만 비워요
+  // 동쪽 석축은 등산로 들머리(z 10.6~22)를 비워요
+  // [11/30] 예전엔 z 13.4까지만 비워서 첫 오르막 계단 왼쪽(0.2m 옆)을 석축이 따라 올라가 모퉁이에서 몸이 걸렸어요 → 계단이 석축에서 2m 넘게 멀어지는 z 22까지 잘라요
   list.push([PASS.x1 + 0.45, 1.75, (3 + 10.6) / 2, 0.9, 3.5, 10.6 - 3])
-  list.push([PASS.x1 + 0.45, 1.75, (13.4 + 3 + L) / 2, 0.9, 3.5, 3 + L - 13.4])
+  list.push([PASS.x1 + 0.45, 1.75, (EAST_WALL_RESUME + 3 + L) / 2, 0.9, 3.5, 3 + L - EAST_WALL_RESUME])
   for (const [a, b] of [[-46, PASS.x0 - 0.9], [PASS.x1 + 0.9, 44]]) list.push([(a + b) / 2, 1.3, 0.45, b - a, 2.6, 0.9]) // 궁궐 쪽 석축
   // 숙정문 석축 (HjSukjeongmun.jsx): 무지개문 3개만 비우고 기둥 돌 + 문 위 돌, 그 위 문루 바닥까지
   const mid = (PASS.x0 + PASS.x1) / 2
