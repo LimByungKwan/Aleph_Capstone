@@ -720,7 +720,8 @@ const BASEMENT = { x0: 6, x1: 23.7, z0: -199, z1: -185.6 }
 const DOCK_TR = { x0: -35.4, x1: -32.2, z0: -194.4, z1: ISLAND.z1 }
 // 물 높이 예외(jmOcean dry, 소품 좌표 = 구역 z + 28)에 도랑 바닥을 넣음 — 안 넣으면 계단 첫 단이 바닷물(0.22)에 잠겨 보임
 const DOCK_DRY = [DOCK_TR.x0, r2(DOCK_TR.z0 + 28 - 0.2), DOCK_TR.x1, r2(DOCK_TR.z1 + 28 + 0.6)]
-const DOCK_DOOR = { x: r2((DOCK_TR.x0 + DOCK_TR.x1) / 2), w: 2.2, h: 2.7 } // 절벽 얼굴 문 (섬 앞면 장식 jm_yutoya_lower도 이 자리를 비움)
+// (11/30 걸어 보니 계단 첫 단에서 머리가 문 위 벽(2.7)에 걸려 머뭇거림 → 3.2로)
+const DOCK_DOOR = { x: r2((DOCK_TR.x0 + DOCK_TR.x1) / 2), w: 2.2, h: 3.2 } // 절벽 얼굴 문 (섬 앞면 장식 jm_yutoya_lower도 이 자리를 비움)
 const YU_Z0 = BASEMENT.z0 - 5 // = 여관 YU.z (보일러실 북쪽 벽이 로컬 z 5)
 const TUN = { x0: 15.6, x1: 17.2, z0: 1.4, z1: 3.0, xe: ISLAND.x1, ceil: 3.3 } // 문 뒤 짧은 통로 [x0~x1, z0~5] + 동쪽 통로 [x1~xe, z0~z1]
 const CLIFF = { x: 37.0, w: 1.6, z0: -0.8, z1: -16.4, ledge: [36, -0.8, 38.6, 3.8], landing: [36, -18.4, 38.0, -16.4], gate: [-18.2, -16.6], floor: 0.45 }
@@ -1326,7 +1327,7 @@ for (const s of [-1, 1]) bench(`jm_bench_ryokan_${s < 0 ? 'w' : 'e'}`, [s * 32, 
   const sx = r2((DOCK_TR.x0 + DOCK_TR.x1) / 2)
   const zb = r2(DOCK_TR.z1 - 0.6) // 계단 아래 끝 (절벽 문 바로 안쪽)
   const zt = r2(DOCK_TR.z0 + 0.4) // 계단 위 끝 (정원)
-  terrain.push({ type: 'stairs', id: 'jm_dock_stairs', from: [sx, zb, 0], to: [sx, zt, TOP], width: 2.6 })
+  terrain.push({ type: 'stairs', id: 'jm_dock_stairs', from: [sx, zb, 0.12], to: [sx, zt, TOP], width: 2.6 }) // 시작 높이 = 선착장(0.12) — 첫 단 턱 없앰
   // 도랑 바닥 돌 (섬 판을 비운 자리라 바닥이 없으면 바다 물면이 비침) — 문 밖 선착장(0.12)과 높이를 맞춤
   road('jm_dock_cliff_floor', 'stone', [sx, r2((DOCK_TR.z0 + DOCK_TR.z1) / 2)], [r2(DOCK_TR.x1 - DOCK_TR.x0), 0.06, r2(DOCK_TR.z1 - DOCK_TR.z0)], { elevation: 0.08 })
   // 지붕: 계단 위 머리 높이가 2.2m 넘는 곳부터 절벽 얼굴까지 덮고 위에 잔디 (정원이 이어짐). 그보다 위쪽은 지붕 덮인 입구(그림)
