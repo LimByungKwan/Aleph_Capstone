@@ -939,7 +939,11 @@ function SeaTrainRun({ item, path, runs }) {
     out.dx = mid.dx
     out.dz = mid.dz
     runs[0] = out
-  })
+    // 우선순위 -1 (11/30): 전차·기차를 먼저 움직임. 이 자리를 읽는 코드 — 앉은 캐릭터를 좌석에 붙이는 palaceSeating(Player),
+    //   바다 구간 차 밖 카메라(jm_seaRide), 같이 탄 사람(RemotePlayer) — 보다 늦게 돌면 한 프레임 전 자리를 따라가서
+    //   달리는 동안 캐릭터·카메라가 매 프레임 조금씩 뒤처졌다 따라붙어 기차가 뚝뚝 끊겨 보였음 (레일바이크 #143과 같은 원인)
+    //   음수 우선순위는 화면 자동 그리기를 끄지 않음 (R3F: 양수일 때만 끔)
+  }, -1)
   return (
     <>
       {[0, 1].map((c) => (
