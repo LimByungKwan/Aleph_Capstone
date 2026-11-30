@@ -1,5 +1,5 @@
 {
-  "dataset_version": "1.0.0",
+  "dataset_version": "1.1.0",
   "project": "SceneWalk AI - Joseon & Colonial Filming Location Time Detective",
   "guardrail_policy": {
     "strict_grounding": true,
@@ -39,7 +39,29 @@
       "sources": [
         "국가유산청 궁능유적본부 경복궁관리소",
         "한국관광공사 TourAPI 촬영지 관광 DB"
-      ]
+      ],
+      "docent_qa": {
+        "easy": {
+          "about": "여기는 경복궁 근정전, 임금님이 즉위식 같은 큰 행사를 하던 가장 중요한 건물이에요. 어좌 뒤에는 해와 달, 다섯 봉우리를 그린 일월오봉도가 있어요.",
+          "why": "근정전은 국보 제223호라서 오래된 나무 구조를 지키려고 안으로는 들어갈 수 없어요. 대신 바깥 월대와 회랑에서 안을 들여다볼 수 있어요.",
+          "visit": "진짜 근정전은 서울 경복궁에서 바깥에서 볼 수 있어요. 사극 속 어좌 장면은 용인 대장금파크 같은 세트장에서도 볼 수 있어요."
+        },
+        "en": {
+          "about": "This is Geunjeongjeon, the main throne hall of Gyeongbokgung, where coronations and major state ceremonies took place. Behind the throne stands the Irworobongdo screen with the sun, moon and five peaks.",
+          "why": "Geunjeongjeon is National Treasure No. 223, so visitors cannot enter, to protect its wooden structure. You can still look inside from the stone terrace and the outer corridor.",
+          "visit": "You can see the real hall from outside at Gyeongbokgung Palace in Seoul. Throne scenes from historical dramas are often filmed at Yongin Daejanggeum Park."
+        },
+        "zh": {
+          "about": "这里是景福宫勤政殿，朝鲜王朝举行登基大典等国家重大仪式的正殿。御座后方挂着描绘日月与五峰的《日月五峰图》。",
+          "why": "勤政殿是韩国第223号国宝，为保护内部木结构，游客不能进入殿内，只能在月台和回廊外向内观看。",
+          "visit": "您可以在首尔景福宫从外面参观真正的勤政殿。古装剧中的御座场景也常在龙仁大长今主题公园拍摄。"
+        },
+        "ja": {
+          "about": "ここは景福宮の勤政殿で、即位式など国の大切な儀式が行われた正殿です。玉座の後ろには太陽と月、五つの峰を描いた日月五峰図があります。",
+          "why": "勤政殿は国宝第223号で、木造の内部を守るため中には入れません。外の月台や回廊から内部を眺めることができます。",
+          "visit": "本物の勤政殿はソウルの景福宮で外から見学できます。時代劇の玉座の場面は龍仁テジャングムパークでもよく撮影されます。"
+        }
+      }
     },
     {
       "id": "gyeonghoeru_2f",
@@ -74,7 +96,29 @@
       "sources": [
         "국가유산청 궁능유적본부 경복궁관리소",
         "한국관광공사 TourAPI 촬영지 관광 DB"
-      ]
+      ],
+      "docent_qa": {
+        "easy": {
+          "about": "여기는 연못 위에 지은 2층 누각 경회루예요. 나라에 좋은 일이 있거나 외국 손님이 오면 잔치를 열던 곳이에요.",
+          "why": "경회루는 국보 제224호라서 나무 누각을 지키려고 평소엔 2층에 올라갈 수 없어요. 정해진 기간에 미리 예약한 사람만 해설사와 함께 올라갈 수 있어요.",
+          "visit": "진짜 경회루는 서울 경복궁에서 볼 수 있어요. 수원 화성행궁에서도 비슷한 궁궐 분위기를 느낄 수 있어요."
+        },
+        "en": {
+          "about": "This is Gyeonghoeru, a two-story wooden pavilion built in a pond. It hosted royal banquets for happy national events and foreign envoys.",
+          "why": "Gyeonghoeru is National Treasure No. 224, so its upper floor is usually closed to protect the wooden pavilion. Only visitors who book the special tour in advance may go up with a guide.",
+          "visit": "You can see the real Gyeonghoeru at Gyeongbokgung Palace in Seoul. Hwaseong Haenggung in Suwon offers a similar royal atmosphere."
+        },
+        "zh": {
+          "about": "这里是建在池塘中的两层木结构楼阁庆会楼，国家有喜事或外国使臣来访时在此举行宴会。",
+          "why": "庆会楼是韩国第224号国宝，为保护木楼，平时禁止登上二层，只有在规定期间提前预约特别参观的游客才能在讲解员陪同下进入。",
+          "visit": "您可以在首尔景福宫看到真正的庆会楼，也可以在水原华城行宫感受相似的宫廷氛围。"
+        },
+        "ja": {
+          "about": "ここは池の中に建てられた二階建ての楼閣、慶会楼です。国の慶事や外国の使節を迎えるときに宴が開かれました。",
+          "why": "慶会楼は国宝第224号で、木造の楼閣を守るため普段は二階に上がれません。決められた期間に事前予約した人だけが解説員と一緒に入れます。",
+          "visit": "本物の慶会楼はソウルの景福宮で見られます。水原の華城行宮でも似た宮廷の雰囲気を楽しめます。"
+        }
+      }
     },
     {
       "id": "geoncheonggung_inner",
@@ -124,7 +168,29 @@
       "sources": [
         "국가유산청 궁능유적본부 경복궁관리소",
         "국사편찬위원회 한국사데이터베이스"
-      ]
+      ],
+      "docent_qa": {
+        "easy": {
+          "about": "여기는 경복궁 가장 안쪽에 있는 건청궁이에요. 1887년 이곳 앞 연못 물로 우리나라에서 처음으로 전등을 켠 곳이기도 해요.",
+          "why": "건청궁은 1895년 을미사변이 일어난 슬픈 역사의 현장이라 유적을 지키고 조용히 관리하려고 안으로는 들어갈 수 없어요.",
+          "visit": "진짜 건청궁은 서울 경복궁 북쪽에서 볼 수 있어요. 문경새재 오픈세트장에서도 비슷한 시대 분위기를 볼 수 있어요."
+        },
+        "en": {
+          "about": "This is Geoncheonggung, a residence built deep in the north of Gyeongbokgung in 1873. In 1887 the first electric lights in Korea were lit here, using water from the pond in front.",
+          "why": "Geoncheonggung is where the 1895 Eulmi Incident happened, so the interior is closed to protect the site and keep it a solemn place.",
+          "visit": "You can see the real Geoncheonggung in the north of Gyeongbokgung in Seoul. The Mungyeong Saejae open set also recreates this era."
+        },
+        "zh": {
+          "about": "这里是位于景福宫最北边的乾清宫，建于1873年。1887年这里利用门前池塘的水，点亮了韩国第一盏电灯。",
+          "why": "乾清宫是1895年乙未事变发生的历史现场，为保护遗址并保持庄重，内部禁止普通游客进入。",
+          "visit": "您可以在首尔景福宫北部看到真正的乾清宫，闻庆鸟岭开放式片场也再现了这个时代的氛围。"
+        },
+        "ja": {
+          "about": "ここは景福宮のいちばん奥にある乾清宮で、1873年に建てられました。1887年には前の池の水を使って韓国で初めて電灯がともりました。",
+          "why": "乾清宮は1895年の乙未事変が起きた歴史の現場なので、遺構を守り静かに保つため中には入れません。",
+          "visit": "本物の乾清宮はソウルの景福宮の北側で見られます。聞慶セジェのオープンセットでも当時の雰囲気を感じられます。"
+        }
+      }
     },
     {
       "id": "gwanghwamun_axis",
@@ -159,7 +225,29 @@
       "sources": [
         "국가유산청 광화문 월대 복원 기록",
         "한국관광공사 TourAPI 촬영지 관광 DB"
-      ]
+      ],
+      "docent_qa": {
+        "easy": {
+          "about": "여기는 경복궁 정문 광화문 앞의 넓은 단, 월대예요. 임금님과 백성이 만나고 큰 의식이 열리던 곳이에요.",
+          "why": "일제강점기에 조선총독부를 지으면서 광화문을 옮기고 월대를 묻어 버려서 오랫동안 원래 길이 막혀 있었어요. 2023년에야 월대가 제자리를 되찾았어요.",
+          "visit": "진짜 광화문 월대는 서울 경복궁 앞에서 직접 걸어 볼 수 있어요. 서울역사박물관에서도 옛 육조거리 이야기를 볼 수 있어요."
+        },
+        "en": {
+          "about": "This is the Woldae, the raised ceremonial terrace in front of Gwanghwamun, the main gate of Gyeongbokgung. The king and the people met here and major rituals were held.",
+          "why": "During the colonial period, Gwanghwamun was moved and the terrace was buried when the Government-General building went up, blocking the palace's main axis for decades. The terrace was restored to its place in 2023.",
+          "visit": "You can walk on the restored terrace in front of Gwanghwamun in Seoul. The Seoul Museum of History also tells the story of the old royal avenue."
+        },
+        "zh": {
+          "about": "这里是景福宫正门光化门前的月台，是国王与百姓交流、举行国家重要仪式的地方。",
+          "why": "日据时期修建朝鲜总督府时，光化门被迁走、月台被掩埋，宫殿原本的中轴线长期被阻断，直到2023年月台才恢复原貌。",
+          "visit": "您可以在首尔光化门前亲自走上复原的月台，也可以在首尔历史博物馆了解昔日六曹大街的故事。"
+        },
+        "ja": {
+          "about": "ここは景福宮の正門、光化門の前にある月台です。王と民が出会い、国の大切な儀式が行われた場所です。",
+          "why": "日本統治時代に朝鮮総督府が建てられた際、光化門が移され月台が埋められたため、長い間本来の中心軸がふさがれていました。月台は2023年に元の場所に戻りました。",
+          "visit": "復元された月台はソウルの光化門前で実際に歩けます。ソウル歴史博物館でも昔の六曹通りの話を知ることができます。"
+        }
+      }
     },
     {
       "id": "former_governor_hall",
@@ -194,7 +282,29 @@
       "sources": [
         "국사편찬위원회 한국사데이터베이스",
         "한국관광공사 TourAPI 촬영지 관광 DB"
-      ]
+      ],
+      "docent_qa": {
+        "easy": {
+          "about": "여기는 일제강점기에 경복궁 앞을 가로막고 세워졌던 조선총독부 건물을 가상으로 되살린 곳이에요. 1926년에 완공된 큰 돌 건물이었어요.",
+          "why": "이 건물은 1995년부터 1996년까지 역사를 바로 세우기 위해 철거되어서 지금은 실제로 존재하지 않아요.",
+          "visit": "시대극 세트로는 합천영상테마파크에서 비슷한 모습을 볼 수 있어요. 철거된 첨탑 일부는 천안 독립기념관 야외 전시장에 있어요."
+        },
+        "en": {
+          "about": "This is a virtual restoration of the Japanese Government-General building, which blocked the front of Gyeongbokgung. The large stone building was completed in 1926.",
+          "why": "The building was demolished in 1995–1996 to restore the palace and national spirit, so it no longer exists in reality.",
+          "visit": "You can see a similar set at Hapcheon Image Theme Park. Parts of its demolished spire are displayed outdoors at the Independence Hall of Korea in Cheonan."
+        },
+        "zh": {
+          "about": "这里是对日据时期挡在景福宫前的朝鲜总督府大楼的虚拟复原，这座石造建筑于1926年竣工。",
+          "why": "为恢复景福宫原貌和民族精神，这座建筑于1995年至1996年被拆除，现实中已不复存在。",
+          "visit": "您可以在陕川影像主题公园看到类似的场景，被拆除的尖塔部分陈列在天安独立纪念馆的户外展区。"
+        },
+        "ja": {
+          "about": "ここは日本統治時代に景福宮の前をふさいで建てられた朝鮮総督府の建物を仮想で復元した場所です。1926年に完成した大きな石造りの建物でした。",
+          "why": "この建物は宮殿の姿を取り戻すため1995年から1996年にかけて解体され、今は実在しません。",
+          "visit": "似たセットは陜川映像テーマパークで見られます。解体された尖塔の一部は天安の独立記念館の屋外展示場にあります。"
+        }
+      }
     },
     {
       "id": "gyeongseong_station_vip",
@@ -244,7 +354,29 @@
       "sources": [
         "국가유산청 문화역서울284 기록",
         "한국관광공사 TourAPI 촬영지 관광 DB"
-      ]
+      ],
+      "docent_qa": {
+        "easy": {
+          "about": "여기는 1925년에 지은 붉은 벽돌 기차역, 옛 경성역의 귀빈실이에요. 1층엔 대합실과 귀빈실, 2층엔 고급 양식당이 있었어요.",
+          "why": "옛 서울역은 사적 제284호라서 지금은 '문화역서울284'로 쓰이고, 귀빈실 일부와 위층은 건물을 지키려고 자유롭게 들어갈 수 없어요.",
+          "visit": "서울역 옆 문화역서울284에 가면 진짜 옛 역사를 볼 수 있어요. 시대극 세트로는 논산 선샤인랜드도 있어요."
+        },
+        "en": {
+          "about": "This is the VIP room of the old Gyeongseong Station, a red-brick station completed in 1925. The ground floor had waiting rooms and a VIP room, and the upper floor had a fine Western restaurant.",
+          "why": "The old Seoul Station is Historic Site No. 284 and now operates as Culture Station Seoul 284, so some VIP rooms and upper areas are closed to protect the building.",
+          "visit": "Visit Culture Station Seoul 284 next to Seoul Station to see the real building. Nonsan Sunshine Land is a popular set for this era."
+        },
+        "zh": {
+          "about": "这里是1925年竣工的红砖火车站旧京城站的贵宾室。一楼有候车室和贵宾室，二楼有当时最高级的西餐厅。",
+          "why": "旧首尔站是韩国第284号史迹，现作为“文化站首尔284”运营，部分贵宾室和上层区域为保护建筑不对外自由开放。",
+          "visit": "您可以前往首尔站旁的文化站首尔284参观真正的老车站，论山阳光乐园也是这个时代常用的拍摄片场。"
+        },
+        "ja": {
+          "about": "ここは1925年に完成した赤レンガの駅、旧京城駅の貴賓室です。一階には待合室と貴賓室、二階には高級な洋食店がありました。",
+          "why": "旧ソウル駅は史跡第284号で、今は「文化駅ソウル284」として使われており、一部の貴賓室と上の階は建物を守るため自由に入れません。",
+          "visit": "ソウル駅の隣の文化駅ソウル284で本物の旧駅舎を見られます。時代劇のセットとしては論山サンシャインランドもあります。"
+        }
+      }
     },
     {
       "id": "gyeongseong_press_salon",
@@ -278,7 +410,29 @@
       "sources": [
         "국사편찬위원회 한국사데이터베이스",
         "한국관광공사 TourAPI 촬영지 관광 DB"
-      ]
+      ],
+      "docent_qa": {
+        "easy": {
+          "about": "여기는 1920~30년대 경성의 모던 다방과 신문사 2층 인쇄실이에요. 지식인과 예술가들이 모여 이야기하고, 몰래 민족의식을 알리는 인쇄물을 만들던 곳이에요.",
+          "why": "그 시절 상가와 신문사 다락방은 도시 개발로 사라졌거나 낡은 나무 건물이라 안전 때문에 들어갈 수 없어요.",
+          "visit": "서울 정동길과 익선동에 가면 근대 건물의 흔적과 개화기 옷 체험을 즐길 수 있어요."
+        },
+        "en": {
+          "about": "This is a 1920s–30s Gyeongseong coffee house and the printing room above a newspaper office. Intellectuals and artists gathered here, and printed materials spreading national awareness were made in secret.",
+          "why": "Shops and newspaper lofts from that time were lost to urban development or are closed for safety because the old wooden buildings are fragile.",
+          "visit": "Visit Jeongdong-gil and Ikseon-dong in Seoul to see traces of modern-era buildings and try period costumes."
+        },
+        "zh": {
+          "about": "这里是1920～30年代京城的摩登茶房和报社二楼印刷室，知识分子和艺术家在此聚会，并秘密印制唤起民族意识的出版物。",
+          "why": "当时的商铺和报社阁楼大多因城市开发而消失，或因木结构老化存在安全问题而禁止进入。",
+          "visit": "您可以前往首尔贞洞路和益善洞，感受近代建筑的痕迹并体验开化期服装。"
+        },
+        "ja": {
+          "about": "ここは1920～30年代の京城のモダンな喫茶店と新聞社二階の印刷室です。知識人や芸術家が集まり、民族意識を伝える印刷物がひそかに作られました。",
+          "why": "当時の商店や新聞社の屋根裏は都市開発でなくなったか、古い木造で安全のため入れません。",
+          "visit": "ソウルの貞洞キルや益善洞で近代建築の名残や開化期の衣装体験を楽しめます。"
+        }
+      }
     },
     {
       "id": "seodaemun_prison_wall",
@@ -328,7 +482,29 @@
       "sources": [
         "국가유산청 문화유산 포털",
         "서대문형무소역사관 사료 DB"
-      ]
+      ],
+      "docent_qa": {
+        "easy": {
+          "about": "여기는 서대문형무소의 격벽장이에요. 갇힌 독립운동가들이 운동 시간에도 서로 말하거나 얼굴을 보지 못하게 부채꼴 높은 벽으로 칸을 나눈 곳이에요.",
+          "why": "서대문형무소역사관의 일부 옥사와 격벽장은 문화재를 지키고 안전하게 관리하려고 안으로 들어가거나 다니는 길이 정해져 있어요.",
+          "visit": "서울 서대문구의 서대문형무소역사관에 가면 옥사와 격벽장을 직접 볼 수 있어요."
+        },
+        "en": {
+          "about": "This is the exercise yard at Seodaemun Prison, divided by tall fan-shaped walls so that imprisoned independence activists could not talk to or see each other even during exercise.",
+          "why": "Some cell blocks and the exercise yard at Seodaemun Prison History Hall have restricted entry or set routes to protect the heritage site and keep visitors safe.",
+          "visit": "Visit Seodaemun Prison History Hall in Seoul to see the cell blocks and the exercise yard in person."
+        },
+        "zh": {
+          "about": "这里是西大门刑务所的隔墙运动场，用扇形高墙分隔，使被关押的独立运动家即使在放风时也无法交谈或见面。",
+          "why": "西大门刑务所历史馆的部分狱舍和运动场，为保护文化遗产和确保安全，限制进入或规定了参观路线。",
+          "visit": "您可以前往首尔西大门区的西大门刑务所历史馆，亲眼看到狱舍和隔墙运动场。"
+        },
+        "ja": {
+          "about": "ここは西大門刑務所の隔壁場です。投獄された独立運動家が運動の時間でも話したり顔を合わせたりできないよう、扇形の高い壁で区切られていました。",
+          "why": "西大門刑務所歴史館の一部の獄舎と隔壁場は、文化財を守り安全に管理するため立ち入りが制限され、見学ルートが決められています。",
+          "visit": "ソウル西大門区の西大門刑務所歴史館で獄舎と隔壁場を実際に見られます。"
+        }
+      }
     }
   ]
 }

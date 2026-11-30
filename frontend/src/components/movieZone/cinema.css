@@ -363,3 +363,170 @@
   .special-dialog__head, .special-dialog__foot, .special-dialog__body { padding-left: 12px; padding-right: 12px; }
 }
 [data-hj-interior] .map-place-label { visibility: hidden; }
+
+/* ── [3. 개발 > 프론트엔드] AI 시간 해설사 채팅 (혜진 · 경복궁 / 경성거리) — 아이보리 메신저 카드, 미니맵 왼쪽 ── */
+.hj-docent-fab,
+.hj-docent {
+  position: fixed;
+  left: 14px; /* 왼쪽 아래 계정 상자 위 (가운데 아래 [채팅] 버튼·오른쪽 미니맵과 겹치지 않게) */
+  bottom: 64px;
+  z-index: 30;
+}
+.hj-docent-fab {
+  padding: 11px 16px;
+  border: 1px solid #d8c9a6;
+  border-radius: 999px;
+  background: #fffaf0;
+  color: #4a3a22;
+  font: 600 14px/1.2 inherit;
+  box-shadow: 0 6px 18px rgb(60 40 10 / 22%);
+  cursor: pointer;
+}
+.hj-docent-fab:hover { background: #fff3dc; }
+.hj-docent-fab:focus-visible { outline: 2px solid #b8862f; outline-offset: 2px; }
+.hj-docent-fab__dot {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #d9443a;
+}
+.hj-docent {
+  display: flex;
+  flex-direction: column;
+  width: min(380px, calc(100vw - 32px));
+  height: min(560px, calc(100dvh - 150px));
+  border: 1px solid #e2d5b8;
+  border-radius: 16px;
+  background: #fffaf0;
+  color: #3b2f1e;
+  box-shadow: 0 12px 32px rgb(60 40 10 / 26%);
+  overflow: hidden;
+  animation: hj-docent-in 180ms ease-out;
+}
+@keyframes hj-docent-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .hj-docent { animation: none; } }
+.hj-docent__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #ecdfc3;
+  background: #f7eedb;
+}
+.hj-docent__avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid #e2d5b8;
+  font-size: 20px;
+}
+.hj-docent__who { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.hj-docent__who strong { font-size: 15px; }
+.hj-docent__status { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #6d7d4a; }
+.hj-docent__status i { width: 7px; height: 7px; border-radius: 50%; background: #4caf50; }
+.hj-docent__clear,
+.hj-docent__close {
+  border: 1px solid #e2d5b8;
+  border-radius: 8px;
+  background: #fffdf8;
+  color: #5b4a30;
+  font-size: 12px;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+.hj-docent__close { width: 30px; padding: 6px 0; }
+.hj-docent__tabs { display: flex; gap: 4px; padding: 8px 10px; border-bottom: 1px solid #f0e5cd; overflow-x: auto; }
+.hj-docent__tabs button {
+  flex: 1 0 auto;
+  border: 1px solid #e8dcc0;
+  border-radius: 999px;
+  background: #fffdf8;
+  color: #5b4a30;
+  font-size: 12px;
+  padding: 5px 9px;
+  cursor: pointer;
+}
+.hj-docent__tabs button.is-on { background: #8a5a1f; border-color: #8a5a1f; color: #fff; }
+.hj-docent__list { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.hj-docent__notice {
+  align-self: center;
+  max-width: 92%;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #efe4c9;
+  color: #6a5431;
+  font-size: 12px;
+  text-align: center;
+}
+.hj-docent__msg { display: flex; gap: 8px; max-width: 88%; }
+.hj-docent__msg p { margin: 0; padding: 9px 12px; border-radius: 14px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
+.hj-docent__msg.is-ai { align-self: flex-start; }
+.hj-docent__msg.is-ai p { background: #fff; border: 1px solid #ecdfc3; border-top-left-radius: 4px; }
+.hj-docent__msg.is-user { align-self: flex-end; }
+.hj-docent__msg.is-user p { background: #8a5a1f; color: #fff; border-top-right-radius: 4px; }
+.hj-docent__msg-avatar { flex: none; font-size: 18px; line-height: 32px; }
+.hj-docent__source { display: block; margin: 4px 2px 0; font-size: 11px; color: #8b7a5c; }
+.hj-docent__actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+.hj-docent__actions button,
+.hj-docent__actions a {
+  border: 1px solid #e2d5b8;
+  border-radius: 8px;
+  background: #fffdf8;
+  color: #5b4a30;
+  font-size: 12px;
+  padding: 4px 8px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.hj-docent__msg.is-pending p { color: #8b7a5c; display: flex; align-items: center; gap: 8px; }
+.hj-docent__dots { display: inline-flex; gap: 3px; }
+.hj-docent__dots i { width: 5px; height: 5px; border-radius: 50%; background: #b9a57f; animation: hj-docent-dot 1s infinite ease-in-out; }
+.hj-docent__dots i:nth-child(2) { animation-delay: 0.15s; }
+.hj-docent__dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes hj-docent-dot { 50% { opacity: 0.25; transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .hj-docent__dots i { animation: none; } }
+.hj-docent__chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px 0; }
+.hj-docent__chips button {
+  flex: none;
+  border: 1px solid #d8c9a6;
+  border-radius: 999px;
+  background: #fff3dc;
+  color: #6a4a1c;
+  font-size: 12px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.hj-docent__chips button:disabled { opacity: 0.5; cursor: default; }
+.hj-docent__input { display: flex; gap: 6px; padding: 10px; }
+.hj-docent__input input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #e2d5b8;
+  border-radius: 10px;
+  background: #fff;
+  color: #3b2f1e;
+  font-size: 14px;
+  padding: 9px 11px;
+}
+.hj-docent__input input:focus { outline: 2px solid #c79a4a; outline-offset: 0; }
+.hj-docent__input button {
+  border: 0;
+  border-radius: 10px;
+  background: #8a5a1f;
+  color: #fff;
+  font-weight: 600;
+  padding: 0 14px;
+  cursor: pointer;
+}
+.hj-docent__input button:disabled { opacity: 0.45; cursor: default; }
+@media (max-width: 640px) {
+  .hj-docent-fab { left: 10px; bottom: 60px; }
+  .hj-docent { right: 8px; left: 8px; width: auto; bottom: 8px; height: min(520px, calc(100dvh - 90px)); }
+}

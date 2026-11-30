@@ -291,12 +291,7 @@ export const COURT = [-14.2, 14.2, -18.2, -7.8]
 export const BACK_PATH = { fromAz: 9.5, toAz: 72 }
 
 // 경회루 연못가 버드나무 [ax, az, 크기]
-export const WILLOWS = [
-  [-35.6, 9, 1],
-  [-35.6, 22.5, 0.95],
-  [-30.5, 26.3, 1],
-  [-21.5, 26.3, 0.9],
-]
+export const WILLOWS = [] // 11/30 요청으로 경회루 주변 나무를 모두 없앴어요 (미니맵·충돌 스크립트도 이 목록을 써요)
 
 // 후원 소나무 [ax, az, 크기]
 export const TREES = [
