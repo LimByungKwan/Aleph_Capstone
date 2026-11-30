@@ -594,6 +594,7 @@ function SeoulTrain() {
   const seats = useMemo(() => trainSeats(), [])
   const vehicle = useMemo(() => ({ id: 'seoul_time_train', label: '시간 열차', stopped: true, w: T_W, l: 50, reach: 5.2, seats: [] }), [])
   useEffect(() => registerVehicle(vehicle), [vehicle])
+  // [11/30] 탈것 자리를 카메라보다 먼저 옮겨요 (1인칭 떨림 방지)
   useFrame(() => {
     if (!ref.current) return
     const { IN, DWELL, OUT, GAP } = SCHEDULE
@@ -625,7 +626,7 @@ function SeoulTrain() {
     const leaving = pos > ROUTE.station
     vehicle.forceExit = !midIn && leaving ? GYEONGSEONG_ARRIVE : null
     vehicle.exitTransition = !midIn && leaving ? 'toGyeongseong' : null
-  })
+  }, -2)
   const people = seats.filter((s) => s.taken)
   return (
     <group position={[0, 0, TRACK_Z]} rotation-y={Math.PI / 2}>
