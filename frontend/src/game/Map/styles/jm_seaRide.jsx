@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { requestPalaceWarp, usePalaceSeatStore } from '../../../components/movieZone/palaceSeating.js'
@@ -79,6 +79,7 @@ function makeOverlay() {
 export function SeaRideView({ runs }) {
   const ui = useMemo(() => ({ el: null, camOn: false, journey: false, far: false, said: new Set(), capUntil: 0, endAt: 0, last: {}, exit: null, guard: null }), [])
   const tmp = useMemo(() => ({ c: new THREE.Vector3(), f: new THREE.Vector3(), want: new THREE.Vector3(), wantLook: new THREE.Vector3(), cam: new THREE.Vector3(), lk: new THREE.Vector3() }), [])
+  const [writerOn, setWriterOn] = useState(false) // 차 밖 카메라를 마지막에 다시 쓰는 부품을 붙였는지 (아래 SeaChaseCamWriter)
   useEffect(() => {
     ui.el = makeOverlay()
     return () => {
@@ -298,6 +299,26 @@ export function SeaRideView({ runs }) {
     // 혜진 님 구역 입장 카드(가운데 위)가 떠 있으면 안내판을 그 아래로 내림
     set('top', useZoneEntryStore.getState().areaWelcome ? '300px' : '76px')
     set('capOp', now < ui.capUntil ? '1' : '0')
+    // 차 밖 카메라를 쓰는 동안만 아래 SeaChaseCamWriter를 붙임 (붙였다 떼는 것은 장면이 바뀔 때만이라 드묾)
+    if (chase !== ui.writerOn) {
+      ui.writerOn = chase
+      setWriterOn(chase)
+    }
+  })
+  return writerOn ? <SeaChaseCamWriter ui={ui} tmp={tmp} /> : null
+}
+
+// 차 밖 카메라를 이번 프레임 마지막에 한 번 더 씀 (11/30)
+//   혜진 님 탈것 1인칭(IndoorView, 탈것에 앉으면 매 프레임 카메라를 탄 사람 눈에 놓음)도 같은 우선순위(0)로 카메라를 써서,
+//   먼저 등록된 쪽이 지고 나중에 등록된 쪽이 이김 → 화면마다(맵이 언제 불렸는지에 따라) 어떤 사람은 계획한 차 밖 장면,
+//   어떤 사람은 차 안 1인칭만 보였음. 공용·남의 파일은 고치지 않고: 이 부품은 차 밖 장면이 시작될 때 붙어서
+//   (= 항상 IndoorView보다 늦게 등록) 같은 우선순위 안에서 마지막에 돌고, 위에서 계산해 둔 자리(tmp.cam·tmp.lk)를 그대로 다시 씀
+function SeaChaseCamWriter({ ui, tmp }) {
+  useFrame(({ camera }) => {
+    if (!ui.camOn || !ui.writerOn) return
+    camera.position.copy(tmp.cam)
+    camera.lookAt(tmp.lk)
+    camera.updateMatrixWorld()
   })
   return null
 }
