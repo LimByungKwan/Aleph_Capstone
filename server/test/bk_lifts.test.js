@@ -205,4 +205,24 @@ describe('전망대 엘리베이터 동기화', () => {
     a.ws.close()
     await a.closed
   })
+  test('서버가 다시 켜져 상태를 잊어도: 화면이 알려준 층(at)에서 시작해 호출이 됨 (11/30 전망층에서 1층 호출 안 되던 버그)', async () => {
+    const a = await join()
+    const tower = 'BK/tower-restart'
+    a.send({ t: 'lift.call', towerId: tower, to: 0, at: 1 }) // 화면은 전망층에 있다고 알고 있음
+    const trip = await a.next('lift.trip')
+    assert.deepEqual([trip.from, trip.to], [1, 0])
+    a.ws.close()
+    await a.closed
+  })
+
+  test('이미 그 층인데 부르면(화면이 다른 층으로 알고 있음) 지금 상태를 다시 알려줌', async () => {
+    const a = await join()
+    const tower = 'BK/tower-mismatch'
+    a.send({ t: 'lift.call', towerId: tower, to: 0, at: 0 }) // 서버: 1층
+    let state = await a.next('lift.state')
+    while (state.towerId !== tower) state = await a.next('lift.state') // 접속 때 받은 다른 엘리베이터 상태는 건너뜀
+    assert.deepEqual(state, { t: 'lift.state', towerId: tower, at: 0, trip: null, boarding: null })
+    a.ws.close()
+    await a.closed
+  })
 })

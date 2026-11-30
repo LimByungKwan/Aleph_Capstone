@@ -86,6 +86,7 @@ function SwingCore({ cfg, x, z, Static, Carrier, onNight }) {
   useEffect(() => registerVehicle(vehicle), [vehicle])
   const remoteTaken = useRemoteTaken()
 
+  // [11/30] 탈것 자리를 카메라보다 먼저 옮겨요 (1인칭 떨림 방지)
   useFrame(() => {
     const t = sharedSeconds()
     const r = rideAt(t, cfg.sched)
@@ -127,7 +128,7 @@ function SwingCore({ cfg, x, z, Static, Carrier, onNight }) {
     const night = THREE.MathUtils.clamp(live.stars * 1.6, 0, 1)
     BULB_MAT.emissiveIntensity = 0.7 + night * 2.0
     onNight?.(night)
-  })
+  }, -2)
 
   return (
     <group ref={root} position={[x, 0, z]}>

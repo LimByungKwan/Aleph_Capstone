@@ -479,6 +479,7 @@ export default function Carousel() {
     return new THREE.MeshStandardMaterial({ map: t, color: t ? '#ffffff' : '#f3ead2', roughness: 0.55, side: THREE.DoubleSide })
   }, [])
 
+  // [11/30] 탈것 자리를 카메라보다 먼저 옮겨요 (1인칭 떨림 방지)
   useFrame(() => {
     const g = spin.current
     if (!g) return
@@ -531,7 +532,7 @@ export default function Carousel() {
     ceilMats.ceiling.emissiveIntensity = 0.05 + night * 0.55
     ceilMats.fascia.emissiveIntensity = 0.05 + night * 0.5
     ceilMats.drum.emissiveIntensity = 0.04 + night * 0.4
-  })
+  }, -2)
 
   // 전구 (지붕 둘레 위·아래 줄, 천장 들보, 가운데 기둥 위, 둘레 거울 장식)
   const bulbs = useMemo(() => {

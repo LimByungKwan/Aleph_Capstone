@@ -124,20 +124,23 @@ export function DocentGuideScene() {
       const a = tour.active
       if (p && a && !a.leavingAt && Math.hypot(p.x - a.pos[0], p.z - a.pos[2]) > LEAVE_RADIUS) tour.end()
       const busy = useGameStore.getState().inputLocked || useSpecialAccess.getState().panel || usePalaceSeatStore.getState().seated?.vehicle
-      if (p && !a && !busy && !tour.chatOpen) {
-        const stop = stopToStart(p.x, p.z)
-        if (stop) {
-          // [11/30] 건물 앞 자리(stop.pos) 옆에 서요 — 내 옆에 서면 건물로 걸어가는 길을 막았어요
-          // 카메라 기준 오른쪽으로 2m 비켜, 건물 입구를 가리지 않고 화면엔 보여요
-          camera.getWorldDirection(cam)
-          v.set(cam.x, 0, cam.z)
-          if (v.lengthSq() < 1e-4) v.set(stop.pos[0] - p.x, 0, stop.pos[2] - p.z)
-          v.normalize()
-          const x = stop.pos[0] - v.z * 2.0
-          const z = stop.pos[2] + v.x * 2.0
-          tour.start(stop, [x, p.y - FEET, z], Math.atan2(p.x - x, p.z - z))
-        }
-      }
+      // [11/30] 가까이 가면 캡슐만 보여 주고(near), 해설사는 캡슐을 눌렀을 때만 나와요
+      tour.setNear(p && !busy && !tour.chatOpen ? stopToStart(p.x, p.z) : null)
+    }
+    // 캡슐을 눌렀으면 바로 세워요 (0.25초 기다리지 않게)
+    const tour = useDocentTour.getState()
+    const stop = tour.near
+    const p = tour.callRequested && !tour.active && stop ? lastPlayerPosition() : null
+    if (p) {
+      // 건물 앞 자리(stop.pos) 옆에 서요 — 내 옆에 서면 건물로 걸어가는 길을 막았어요
+      // 카메라 기준 오른쪽으로 2m 비켜, 건물 입구를 가리지 않고 화면엔 보여요
+      camera.getWorldDirection(cam)
+      v.set(cam.x, 0, cam.z)
+      if (v.lengthSq() < 1e-4) v.set(stop.pos[0] - p.x, 0, stop.pos[2] - p.z)
+      v.normalize()
+      const x = stop.pos[0] - v.z * 2.0
+      const z = stop.pos[2] + v.x * 2.0
+      tour.start(stop, [x, p.y - FEET, z], Math.atan2(p.x - x, p.z - z))
     }
     // 움직임: 나타나기(통통) · 사라지기 · 말할 때 손짓 · 발밑 빛 고리
     const a = useDocentTour.getState().active
@@ -195,6 +198,7 @@ export function DocentGuideCard() {
   const active = useDocentTour((s) => s.active)
   const muted = useDocentTour((s) => s.muted)
   const lang = useDocentTour((s) => s.lang)
+  const near = useDocentTour((s) => s.near)
   const idx = active?.idx
   const loc = active ? localizedStop(active.stop, lang) : null
   const lines = loc?.lines
@@ -246,7 +250,21 @@ export function DocentGuideCard() {
 
   useEffect(() => () => globalThis.speechSynthesis?.cancel(), [])
 
-  if (!active || leaving) return null
+  if (!active || leaving) {
+    // [11/30] 해설 자리 가까이 오면 [AI 해설사] 캡슐 — 누르면 해설사가 나와서 해설해요
+    if (!near || (active && !leaving)) return null
+    const np = personaFor(near.area)
+    const nu = GUIDE_UI[lang] ?? GUIDE_UI.easy
+    return (
+      <button type="button" className="hj-guide-capsule ui-interactive" onClick={() => useDocentTour.getState().call()}>
+        <span className="hj-guide-capsule__icon" aria-hidden="true">{np.icon}</span>
+        <span className="hj-guide-capsule__text">
+          <strong>{nu.call}</strong>
+          <small>{localizedStop(near, lang).name}</small>
+        </span>
+      </button>
+    )
+  }
   const tour = useDocentTour.getState()
   const persona = personaFor(active.stop.area)
   const finished = idx >= lines.length

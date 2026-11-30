@@ -141,7 +141,8 @@ export function updatePalaceSeating(player, locked) {
       const fare = fareOf(vehicle)
       if (fare) {
         const left = useWallet.getState().tickets[fare] ?? 0
-        vehicle.boardHint.prompt = left > 0 ? `${vehicle.label} 타기 · ${FARE_NAME[fare]} 1장 (가진 표 ${left}장)` : `${FARE_NAME[fare]}가 없어요 · 역·정류장 매표소에서 사세요`
+        // [11/30] 관리자 무료 이용이 켜져 있으면 표 없이 타요 (안내 문구도 맞춰요)
+        vehicle.boardHint.prompt = useWallet.getState().free?.() ? `${vehicle.label} 타기 · 🔑 관리자 무료` : left > 0 ? `${vehicle.label} 타기 · ${FARE_NAME[fare]} 1장 (가진 표 ${left}장)` : `${FARE_NAME[fare]}가 없어요 · 역·정류장 매표소에서 사세요`
         vehicle.boardHint.fare = fare
       }
       nearby = vehicle.boardHint

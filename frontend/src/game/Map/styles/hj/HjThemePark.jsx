@@ -352,6 +352,7 @@ function BalloonRide() {
   useEffect(() => registerVehicle(vehicle), [vehicle])
   const remoteTaken = useRemoteTaken()
   const phi0 = Math.atan2(BALLOON_PAD.z - B_CENTER[1], BALLOON_PAD.x - B_CENTER[0])
+  // [11/30] 탈것 자리를 카메라보다 먼저 옮겨요 (1인칭 떨림 방지)
   useFrame(() => {
     const g = ref.current
     if (!g) return
@@ -393,7 +394,7 @@ function BalloonRide() {
     // 바구니 네 귀퉁이에 서서 타요 (앉지 않음) · 다른 사람이 선 자리는 비켜요
     markTaken(vehicle, remoteTaken.current)
     for (const seat of vehicle.seats) seat.pose = 'stand'
-  })
+  }, -2)
   return (
     <group ref={ref} position={[BALLOON_PAD.x, 0, BALLOON_PAD.z]}>
       <Balloon skin={0} burner={flame} />

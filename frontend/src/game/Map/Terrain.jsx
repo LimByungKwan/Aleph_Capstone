@@ -9,7 +9,7 @@ import { Cyl, GEO, Instances, mat, texMat } from './styles/kit.jsx'
 import { getTiledTexture, TILE_METERS } from './styles/textures.js'
 import { meadowBlend } from './meadowBlend.js'
 import { DeckGate, TowerDecor, towerDecorColliders } from './styles/dateCourse.jsx'
-import { registerLift, sendLift, useLiftCall } from './styles/bk_liftSync.js'
+import { registerLift, registerLiftRide, sendLift, useLiftCall } from './styles/bk_liftSync.js'
 import { LiftCallHud } from './styles/bk_liftCall.jsx'
 
 // 구역 파일의 "terrain" 항목을 그림: 언덕(hill), 데크 산책로(deck), 계단(stairs), 들어갈 수 있는 전망 타워(tower)
@@ -367,7 +367,17 @@ function Elevator({ tower, playerRef }) {
   const doorEnabled = useRef([null, null])
   useLayoutEffect(() => {
     liftStates.set(tower.id, state.current)
+    // 다른 사람 캐릭터를 운행 중 발판에 붙여 그리도록 (RemotePlayer → liftRideY)
+    const unregisterRide = registerLiftRide(tower.id, {
+      cx, cz, baseY,
+      radius: T.liftRadius + 0.3,
+      minY: baseY + levels[0] - 1,
+      maxY: baseY + levels[1] + 3,
+      riderHalf: RIDER_HALF_HEIGHT,
+      state: state.current,
+    })
     return () => {
+      unregisterRide()
       liftStates.delete(tower.id)
       releaseRider(ride, rapier.RigidBodyType.Dynamic)
     }
@@ -387,7 +397,11 @@ function Elevator({ tower, playerRef }) {
   const P = LIFT_PAUSE
   const M = Math.max(1.5, Math.abs(levels[1] - levels[0]) / LIFT_AVG_SPEED)
   const TOTAL = 2 * D + 2 * P + M
-  const send = (t, extra = {}) => sendLift({ t, towerId: tower.id, ...extra })
+  // at: 이 화면이 알고 있는 층 (서버가 다시 켜져 엘리베이터 상태를 잊었을 때 이 층에서 시작하게)
+  const send = (t, extra = {}) => {
+    const s = state.current
+    sendLift({ t, towerId: tower.id, at: s.trip ? s.trip.to : s.at, ...extra })
+  }
 
   // 알림 받기 (멀티: 서버가 모두에게 / 혼자: 이 화면의 같은 규칙) → 모든 화면이 같은 장면
   useEffect(

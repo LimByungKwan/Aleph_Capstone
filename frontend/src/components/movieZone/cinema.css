@@ -641,3 +641,40 @@
   cursor: pointer;
 }
 .hj-guide-card__langs button.is-on { border-color: #8a5a1f; background: #8a5a1f; color: #fff; font-weight: 700; }
+/* [11/30] AI 해설사 캡슐: 해설 자리 가까이 오면 화면 아래에 떠요 · 누르면 해설사가 나와요 */
+.hj-guide-capsule {
+  position: fixed;
+  left: 50%;
+  bottom: 64px;
+  z-index: 31;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px 8px 8px;
+  border: 3px solid #8a5a1f;
+  border-radius: 999px;
+  background: #fffaf0;
+  color: #2a2016;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 35%);
+  transform: translateX(-50%);
+  cursor: pointer;
+  animation: hj-capsule-in 260ms ease-out;
+}
+.hj-guide-capsule:hover { background: #fff3dc; }
+.hj-guide-capsule:focus-visible { outline: 3px solid #c79a4a; outline-offset: 3px; }
+.hj-guide-capsule__icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #8a5a1f;
+  font-size: 22px;
+  animation: hj-capsule-bob 1.6s ease-in-out infinite;
+}
+.hj-guide-capsule__text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.25; }
+.hj-guide-capsule__text strong { font-size: 16px; }
+.hj-guide-capsule__text small { font-size: 12px; font-weight: 600; color: #8a5a1f; }
+@keyframes hj-capsule-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+@keyframes hj-capsule-bob { 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .hj-guide-capsule, .hj-guide-capsule__icon { animation: none; } }

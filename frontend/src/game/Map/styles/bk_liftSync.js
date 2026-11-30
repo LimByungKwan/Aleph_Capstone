@@ -46,3 +46,28 @@ useRealtimeStore.subscribe((state, prev) => {
 //   mode: 'call'(다른 층에 있음 → 호출) | 'coming'(오는 중) | 'rider'(발판 위) | 'hold'(문 앞, 곧 떠남) | null
 export const useLiftCall = create(() => ({ towerId: null, mode: null, level: -1, seconds: 0, riders: 0, to: -1, actions: {} }))
 export const LIFT_LEVEL_NAMES = ['1층', '전망층']
+
+// ── 다른 사람 캐릭터를 엘리베이터에 붙여 그리기 (담당: 병관)
+// 다른 사람 위치는 0.1초마다 오고 천천히 따라가서(RemotePlayer FOLLOW), 빠르게 오르내리는 발판을 못 따라감
+//   → 올라갈 땐 바닥에 파묻히고 내려갈 땐 공중에 뜸. 그래서 운행 중 발판 위에 있는 사람은
+//   "내 화면의 발판 높이"에 바로 붙여 그림 (혜진님 탈것 좌석과 같은 방식)
+const rides = new Map() // towerId → { cx, cz, baseY, radius, minY, maxY, riderHalf, state }
+
+/** Elevator가 자기 위치·상태를 등록 → 해제 함수 */
+export function registerLiftRide(towerId, info) {
+  rides.set(towerId, info)
+  return () => rides.get(towerId) === info && rides.delete(towerId)
+}
+
+/** 받은 위치(캡슐 중심)가 운행 중인 엘리베이터 발판 위면 → 내 화면 발판 기준 캡슐 중심 높이, 아니면 null */
+export function liftRideY(x, y, z) {
+  for (const r of rides.values()) {
+    const s = r.state
+    const riding = s.phase === 'depart' || s.phase === 'moving' || s.phase === 'arrive' || (s.phase === 'opening' && s.door < 0.85)
+    if (!riding) continue
+    if (Math.hypot(x - r.cx, z - r.cz) > r.radius) continue
+    if (y < r.minY || y > r.maxY) continue
+    return r.baseY + s.y + r.riderHalf
+  }
+  return null
+}

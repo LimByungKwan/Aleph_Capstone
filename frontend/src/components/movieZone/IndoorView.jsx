@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
+import * as THREE from 'three'
 import { CAMERA_MAX_DISTANCE } from '../../game/config.js'
 import { indoorAt } from './palaceGuide.js'
 import { usePalaceSeatStore } from './palaceSeating.js'
@@ -14,15 +15,20 @@ const SEATED_DISTANCE = 2.2
 // (공용 FollowCamera는 건드리지 않고, 기본 카메라 컨트롤의 최대 거리만 잠깐 바꿔요)
 const FIRST_PERSON_DISTANCE = 0.3
 const FEET_OFFSET = 1.0 // 몸통 중심 → 발
-const LOOK_HEIGHT = 0.6 // FollowCamera와 같은 바라보는 높이 (몸통 중심 위)
+// [11/30] 탈것 눈높이: 좌판 윗면에서 (앉으면 0.85m · 서서 타면 1.6m)
+const SEATED_EYE = 0.85
+const STAND_EYE = 1.6
+const eye = new THREE.Vector3()
+const look = new THREE.Vector3()
 
 export default function IndoorView({ playerRef }) {
   const controls = useThree((s) => s.controls)
   const scene = useThree((s) => s.scene)
+  const camera = useThree((s) => s.camera)
+  const rideSeat = useRef(null) // 지금 탄 자리 (바뀌면 그 자리 앞쪽을 보게 돌려요)
   const inside = useRef(null)
   const savedDistance = useRef(CAMERA_MAX_DISTANCE)
   const playerObject = useRef(null)
-  const lowered = useRef(false)
 
   // 화면을 떠날 때(컴포넌트가 사라질 때) 원래대로
   useEffect(
@@ -51,18 +57,26 @@ export default function IndoorView({ playerRef }) {
     if (!playerObject.current?.parent) playerObject.current = findPlayer(scene)
     // [11/30] 몸 숨기기는 매 프레임 확인해요 (캐릭터를 늦게 찾으면 1인칭에서 내 얼굴이 화면 가득 보였어요)
     if (playerObject.current && (mode === 'fp' || mode === 'ride')) playerObject.current.visible = false
-    // [11/30] 앉아서 타는 탈것(기차·전차·관람차…)은 눈높이를 45cm 낮춰요 — 머리 높이가 지붕에 닿아 바깥 풍경이 비쳐 보였어요
-    const seatedRide = mode === 'ride' && usePalaceSeatStore.getState().seated?.pose !== 'stand'
-    if (seatedRide !== lowered.current) {
-      controls.setFocalOffset?.(0, seatedRide ? -0.45 : 0, 0, true)
-      lowered.current = seatedRide
-    }
-    // [11/30] 탈것이 움직이면 카메라가 부드럽게 따라오느라(0.12초) 0.4~1m 뒤처져 곤돌라·객차 밖으로 빠졌어요
-    // (관람차가 출렁이고 기차 안에서 바깥 풍경이 보이던 원인) → 타는 동안은 매 프레임 바로 붙여요
-    if (mode === 'ride' && player.currPos) {
-      const p = player.currPos
-      controls.moveTo(p.x, p.y + LOOK_HEIGHT, p.z, false)
-    }
+    // [11/30] 탈것 1인칭: 카메라를 탄 사람 눈 위치에 매 프레임 직접 놓아요.
+    //  예전엔 카메라 컨트롤이 몸을 한 프레임 늦게 따라가고 머리 뒤 0.3m에 있어서
+    //  관람차·기차가 움직이면 화면이 덜덜 떨리고, 곤돌라·객차 밖으로 빠지고, 벽만 크게 보였어요.
+    //  둘러보기(마우스 드래그)는 카메라 컨트롤의 방향(가로·세로 각도)을 그대로 써요.
+    const seat = usePalaceSeatStore.getState().seated
+    if (mode === 'ride' && seat) {
+      if (rideSeat.current !== seat) {
+        rideSeat.current = seat
+        // 처음 타면 그 자리가 바라보는 쪽(앞)을 보게
+        if (Number.isFinite(seat.yaw)) controls.rotateTo?.(seat.yaw + Math.PI, Math.PI / 2 - 0.08, false)
+      }
+      const base = Number.isFinite(seat.surfaceY) ? seat.surfaceY : seat.position[1] - 0.91
+      eye.set(seat.position[0], base + (seat.pose === 'stand' ? STAND_EYE : SEATED_EYE), seat.position[2])
+      const az = controls.azimuthAngle
+      const polar = controls.polarAngle
+      look.set(-Math.sin(polar) * Math.sin(az), -Math.cos(polar), -Math.sin(polar) * Math.cos(az)).add(eye)
+      camera.position.copy(eye)
+      camera.lookAt(look)
+      camera.updateMatrixWorld()
+    } else rideSeat.current = null
     if (mode === inside.current) return
     if (!inside.current) savedDistance.current = Math.max(3, controls.distance)
     if (mode === 'fp' || mode === 'ride') {

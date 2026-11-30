@@ -273,6 +273,7 @@ export function HjTram({ item }) {
   // 타는 것 목록에 등록 → 정차 중일 때 옆에서 E로 타고, 정차하면 E로 내려요 (palaceSeating.js)
   const vehicle = useMemo(() => ({ id: item.id, label: '전차', stopped: true, w, l, seats: [] }), [item.id, w, l])
   useEffect(() => registerVehicle(vehicle), [vehicle])
+  // [11/30] 탈것 자리를 카메라보다 먼저 옮겨요 (1인칭 떨림 방지)
   useFrame(({ clock }) => {
     if (!ref.current) return
     // 정류장(양 끝)에서 9초 정차 → 18초 이동 → 정차 → 되돌아옴
@@ -291,7 +292,7 @@ export function HjTram({ item }) {
     ref.current.position.z = z0 + (z1 - z0) * eased
     vehicle.stopped = stopped
     updateVehicleWorld(vehicle, ref.current, seats, [w / 2 + 1.2, 0.1, 0])
-  })
+  }, -2)
   return (
     <group ref={ref}>
       {/* 차체 + 실내 + 승객 (HjTramCar.jsx) */}

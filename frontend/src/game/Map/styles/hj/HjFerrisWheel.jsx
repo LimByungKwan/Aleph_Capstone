@@ -145,6 +145,7 @@ export default function FerrisWheel() {
     return { spokes, bulbs, truss }
   }, [r])
 
+  // [11/30] 탈것 자리를 카메라보다 먼저 옮겨요 (1인칭 떨림 방지)
   useFrame(() => {
     const t = sharedSeconds()
     const { phi, bottom } = wheelAt(t)
@@ -163,7 +164,7 @@ export default function FerrisWheel() {
     LIGHT_MAT.emissiveIntensity = 0.2 + night * 2.0
     LED_MAT.emissiveIntensity = 0.1 + night * 1.8
     GLASS_MAT.opacity = 0.26 - night * 0.08 // 밤엔 유리를 조금 더 맑게 (야경이 잘 보이게)
-  })
+  }, -2)
 
   return (
     <group position={[x, 0, z]} rotation-y={Math.PI / 2}>
