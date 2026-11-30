@@ -9,7 +9,7 @@ import { characters, useCharacterStore } from './game/Player/characterStore.js'
 import { useUiStore } from './components/movieZone/uiStore.js'
 import UiRoot from './components/movieZone/UiRoot.jsx'
 import AdminLauncher from './components/admin/AdminLauncher.jsx'
-import { AuditionInteraction, CheerInteraction, StudioInteraction } from './components/sg/SgInteractionUi.jsx' // main #122: 패널은 열 때만 받음
+import { AuditionInteraction, CheerInteraction, KpopPlacesInteraction, StudioInteraction } from './components/sg/SgInteractionUi.jsx' // main #122: 패널은 열 때만 받음
 import KpopGuide from './components/sg/KpopGuide.jsx'
 import KeyHints from './components/sg/KeyHints.jsx'
 import HubMapInteraction from './components/minimap/HubMapInteraction.jsx' // main c3fd90e: 시계탑 지도 → 허브 지도
@@ -175,6 +175,7 @@ function GameUi() {
       <StudioInteraction />
       <AdminLauncher />
       <CheerInteraction />
+      <KpopPlacesInteraction />
       <AuditionInteraction />
       <KpopGuide />
       <KeyHints />

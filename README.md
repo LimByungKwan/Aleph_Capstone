@@ -27,6 +27,20 @@ Aleph 교육과정 중 만든 캡스톤 프로젝트 "SceneWalk AI"입니다. �
 - [K-POP 구역 소개 및 핵심 기능](docs/zone-intros/K-POP_%EA%B5%AC%EC%97%AD%20%EC%86%8C%EA%B0%9C%2B%ED%95%B5%EC%8B%AC%EA%B8%B0%EB%8A%A5.mp4)
 - [데이트 코스 구역 소개 및 핵심 기능](docs/zone-intros/%EB%8D%B0%EC%9D%B4%ED%8A%B8%EC%BD%94%EC%8A%A4_%EA%B5%AC%EC%97%AD%EC%86%8C%EA%B0%9C%2B%ED%95%B5%EC%8B%AC%EA%B8%B0%EB%8A%A5.mp4)
 
+### K-POP 구역과 연결할 실제 장소 후보 (SG)
+
+TourAPI 상세 조회에서 아래 장소의 주소, 좌표, 소개글을 확인했습니다. AI 가이드인 루미 화면 연동은 아직 구현되지 않았습니다.
+
+SUNSET WAVE 야외무대 앞의 ‘실제 장소 안내’ 표지판에서 E를 누르면 아래 5곳의 Google 지도 링크를 볼 수 있습니다. 링크를 여는 데 API 키는 필요하지 않습니다.
+
+| 가상 공간 | 실제 장소 | TourAPI `contentId` | 연결 이유 |
+| --- | --- | --- | --- |
+| SUNGRAY 공연 돔 | [KSPO DOME](https://www.ksponco.or.kr/olympicpark/index.do) | `2758179` | 실제 콘서트가 열리는 대형 실내 공연장 |
+| SUNSET WAVE 야외무대 | [노들섬](https://k-mice.visitkorea.or.kr/mice/upload/ebooks/202411111740301631.pdf) | `2638475` | 한강 위에서 음악과 야외 공간을 함께 즐길 수 있는 복합문화공간 |
+| 뮤직비디오 촬영 골목 | [용마랜드](https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=732175f5-762e-4a46-846c-d0fdb390435b) | `2761437` | 크레용팝 ‘빠빠빠’ 뮤직비디오 촬영지 |
+| 오디션·레코딩 스튜디오 | [하이커 그라운드](https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=13118897-962b-4fe3-b8fb-7550f1ae182d) | `2834048` | XR 스튜디오에서 K-POP 뮤직비디오 제작을 체험할 수 있는 공간 |
+| SUNGRAY 공식 팝업스토어 | [케이팝 스퀘어 홍대](https://korean.visitseoul.net/shopping/K-popSQUARE/KOPet9p1i) | `3306249` | K-POP 굿즈와 팝업 전시를 함께 볼 수 있는 매장 |
+
 ## 기술 스택 및 저장소 구조
 
 | 경로 | 기술 및 역할 |
