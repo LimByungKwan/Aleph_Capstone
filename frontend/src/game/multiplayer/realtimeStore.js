@@ -232,7 +232,14 @@ if (USE_SERVER && typeof window !== 'undefined') {
 if (USE_SERVER) {
   useSessionStore.subscribe((state, prev) => {
     if ((state.user?.id === prev.user?.id && state.user?.name === prev.user?.name) || !wanted) return
-    ws?.close() // onclose가 다시 연결함
     retryMs = 1000
+    if (ws) {
+      ws.close() // onclose가 다시 연결함
+      return
+    }
+    // [지민] 소켓이 이미 없으면(4002로 끊겨 다시 안 붙는 중·재시도 대기 중) 닫을 게 없어 영영 안 붙었음 → 바로 새로 연결
+    //   (11/30 같은 크롬에서 다른 계정으로 다시 로그인했는데 그 창만 멀티에서 빠져 있던 문제)
+    clearTimeout(retryTimer)
+    open()
   })
 }
