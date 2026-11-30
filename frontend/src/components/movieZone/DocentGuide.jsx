@@ -127,16 +127,14 @@ export function DocentGuideScene() {
       if (p && !a && !busy && !tour.chatOpen) {
         const stop = stopToStart(p.x, p.z)
         if (stop) {
-          // 화면에 잘 보이게: 내 오른쪽 1.1m · 카메라 쪽으로 0.3m 물러서서 나를 봐요
-          // (건물 쪽·앞쪽으로 세우면 전각 기단·벽 안에 묻혀 말풍선만 보였어요)
+          // [11/30] 건물 앞 자리(stop.pos) 옆에 서요 — 내 옆에 서면 건물로 걸어가는 길을 막았어요
+          // 카메라 기준 오른쪽으로 2m 비켜, 건물 입구를 가리지 않고 화면엔 보여요
           camera.getWorldDirection(cam)
           v.set(cam.x, 0, cam.z)
           if (v.lengthSq() < 1e-4) v.set(stop.pos[0] - p.x, 0, stop.pos[2] - p.z)
           v.normalize()
-          const rx = -v.z
-          const rz = v.x
-          const x = p.x - v.x * 0.3 + rx * 1.1
-          const z = p.z - v.z * 0.3 + rz * 1.1
+          const x = stop.pos[0] - v.z * 2.0
+          const z = stop.pos[2] + v.x * 2.0
           tour.start(stop, [x, p.y - FEET, z], Math.atan2(p.x - x, p.z - z))
         }
       }

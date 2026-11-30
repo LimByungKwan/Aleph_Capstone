@@ -8,7 +8,7 @@ import { DOCENT_SCRIPTS_I18N } from './docentScriptsI18n.js'
 // 말풍선과 목소리로 차례로 해설해요. 끝나면 [💬 더 물어보기]로 채팅창(TimeDocentChat)을 열어요.
 // 멀어지거나 ✕를 누르면 인사하고 사라져요. 같은 자리는 5분 동안 다시 나타나지 않아요.
 
-export const TRIGGER_RADIUS = 5 // 이 거리 안에 들어오면 나타나요 (m)
+export const TRIGGER_RADIUS = 3 // 이 거리 안에 들어오면 나타나요 (m) — 11/30: 건물 바로 앞에 와야 (걸어가는 길에 미리 나타나지 않게)
 export const LEAVE_RADIUS = 14 // 해설사에게서 이만큼 멀어지면 사라져요
 const REPEAT_MS = 5 * 60 * 1000
 const FADE_MS = 700
