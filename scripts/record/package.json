@@ -1,0 +1,10 @@
+{
+  "name": "scenewalk-record",
+  "private": true,
+  "type": "module",
+  "description": "구역 소개·핵심 기능 녹화 (병관). 배포 사이트를 Playwright로 녹화",
+  "scripts": {
+    "login": "node login.mjs",
+    "record": "node record.mjs"
+  }
+}
