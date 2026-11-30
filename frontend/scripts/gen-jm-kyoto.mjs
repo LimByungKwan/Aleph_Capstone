@@ -141,8 +141,18 @@ for (const s of [-1, 1]) {
   wall(`jm_tunnel_hall_back_${k}`, [s * ts(4.4), r2(TUN_Z - ts(0.3))], [ts(5.2), ts(6.4), ts(0.6)])
   wall(`jm_tunnel_hall_front_${k}`, [s * ts(4.4), r2(TUN_Z - ts(8.7))], [ts(5.2), ts(6.4), ts(0.6)])
   // 대합실 기둥 + 기둥을 등진 의자 한 쌍 (jm_tunnel.jsx JmWaitingHall COLS_X·COLS_Z)
-  //   (11/30) 의자 그림(CurvedBench 길이 1.8, 기둥에서 앞 끝까지 0.79)에 맞춰 1.9×1.7 → 1.82×1.6
-  for (const cx of [-2.6, 2.6]) for (const dz of [-1.9, 1.9]) if (s < 0) wall(`jm_hall_col_${cx < 0 ? 'w' : 'e'}${dz < 0 ? 'n' : 's'}`, [ts(cx), r2(TUN_Z + ts(-4.5 + dz))], [ts(1.82), 1.1, ts(1.6)])
+  //   (11/30 지민 요청: 기둥·의자 겹침) 의자를 기둥에서 0.7 떨어뜨림(jm_tunnel.jsx BENCH_OFF) → 의자 두 개 + 기둥 = 1.82 × (0.7 + 0.43) × 2
+  //   + 기둥 몸통(높이 3.7)도 판정: 예전엔 의자 높이(1.1)까지만 막아서 의자 위로 올라가면 기둥을 뚫고 지나갔음
+  for (const cx of [-2.6, 2.6]) for (const dz of [-1.9, 1.9]) if (s < 0) {
+    const id = `jm_hall_col_${cx < 0 ? 'w' : 'e'}${dz < 0 ? 'n' : 's'}`
+    wall(id, [ts(cx), r2(TUN_Z + ts(-4.5 + dz))], [ts(1.82), 1.1, ts(2.26)])
+    wall(`${id}_pillar`, [ts(cx), r2(TUN_Z + ts(-4.5 + dz))], [ts(0.66), ts(3.7), ts(0.66)])
+  }
+  // 벽에 붙은 반기둥(반지름 0.2, 받침 0.29): 양옆 벽 x ±6.48 (기둥 줄 z) + 터널 쪽·풀밭 쪽 벽 x ±2.6
+  if (s < 0) {
+    const half = [[-6.48, -2.6], [-6.48, -6.4], [6.48, -2.6], [6.48, -6.4], [-2.6, -0.72], [2.6, -0.72], [-2.6, -8.28], [2.6, -8.28]]
+    half.forEach(([hx, hz], i) => wall(`jm_hall_halfcol_${i + 1}`, [ts(hx), r2(TUN_Z + ts(hz))], [ts(0.42), ts(3.7), ts(0.42)]))
+  }
 }
 const TUN_FRONT = r2(TUN_Z + ts(9))
 const TUN_BACK = r2(TUN_Z - ts(9))
