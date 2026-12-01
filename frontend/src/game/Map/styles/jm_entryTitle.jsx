@@ -7,7 +7,7 @@ import { findPlayer } from '../../Player/findPlayer.js'
 
 // 애니 구역 입장 안내 (11/26 지민 결정: 「터널을 나서는 순간 세로쓰기 제목」) — 담당: 지민
 // 터널 안을 걷는 동안 화면 가장자리가 점점 어두워지고, 풀밭 쪽 출구를 나서는 순간 확 밝아지며
-// 화면 왼쪽(조작 안내 아래)에 세로 글씨 「네 이름을 / 기억해 둬」가 한 글자씩 써지고, 그 왼쪽 옆 칸에 검댕이 도장이 "쿵" 찍힌 뒤 「애니메이션 구역」
+// 화면 왼쪽(조작 안내 아래)에 세로 글씨 「ようこそ / 환영합니다」가 한 글자씩 써지고, 그 왼쪽 옆 칸에 검댕이 도장이 "쿵" 찍힌 뒤 「애니메이션 구역」
 // (11/26 지민 요청: 한글, 왼쪽 자리 / 11/30 지민 결정: 원작 상징 '이름' 오마주 문구 + 검댕이 도장, 쪽빛 인주. 대사를 그대로 옮기지 않음)
 // 바람 소리 + 도장 찍히는 쿵 소리 (Web Audio 합성, 파일 없음).
 // 버튼 없음, 걷는 걸 막지 않음. 6초 뒤 사라지고, 다시 지나가도 60초 안에는 또 뜨지 않음.
@@ -16,9 +16,10 @@ import { findPlayer } from '../../Player/findPlayer.js'
 const SHOW_MS = 6000
 const COOLDOWN_MS = 60000
 // 세로쓰기는 오른쪽 줄부터 읽음: 첫 줄 = 오른쪽, 둘째 줄 = 왼쪽 (' ' = 반 칸 띄움)
+// (12/01 지민 결정) 오마주 문구 대신 그냥 환영 인사로: 「ようこそ / 환영합니다」 — 구역 간판처럼 일본어 + 한국어
 const TITLE_LINES = [
-  ['네', ' ', '이', '름', '을'],
-  ['기', '억', '해', ' ', '둬'],
+  ['よ', 'う', 'こ', 'そ'],
+  ['환', '영', '합', '니', '다'],
 ]
 
 export function JmEntryTitle({ item }) {
@@ -255,7 +256,7 @@ const CSS = `
   position: absolute; left: 4%; top: max(202px, 26%); display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 6px;
   z-index: 1; animation: jm-et-out 0.9s ease-in 5s forwards; }
 /* 12/01 지민: 글씨 뒤 크림색 종이 판(11/30)은 뺌. 흰 번짐도 옅게 해서 글씨 자체가 또렷하게 */
-.jm-et__main { writing-mode: vertical-rl; font-family: 'Noto Serif KR', 'Nanum Myeongjo', 'Batang', 'AppleMyungjo', serif; font-weight: 700;
+.jm-et__main { writing-mode: vertical-rl; font-family: 'Noto Serif KR', 'Nanum Myeongjo', 'Batang', 'AppleMyungjo', 'Yu Mincho', 'Hiragino Mincho ProN', serif; font-weight: 700;
   font-size: var(--f); line-height: 1.05; color: #1f1a14; letter-spacing: 0.08em;
   text-shadow: 0 0 12px rgba(255,248,230,0.4), 0 0 3px rgba(255,248,230,0.55); }
 .jm-et__main span { display: inline-block; opacity: 0; clip-path: inset(0 0 100% 0); filter: blur(2px);
