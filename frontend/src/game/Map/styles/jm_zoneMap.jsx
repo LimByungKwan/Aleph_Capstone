@@ -57,7 +57,8 @@ export const JM_REAL_PLACES = {
 const FACILITIES = [
   { id: 'tunnel', name: '붉은 탑 터널 (입구)', go: [0, 30] },
   { id: 'field', name: '풀밭 언덕 · 마른 강 징검돌', go: [0, -8] },
-  { id: 'stage', name: '전망 무대', go: [33, 15.6] },
+  // 12/01: 무대 계단이 서쪽(옛 언덕 자리)으로 옮겨짐 → 계단 밑 바로 옆 풀밭. x를 20 이상으로 둬야 노선도에서 동쪽 갈래로 그려짐
+  { id: 'stage', name: '전망 무대', go: [20.5, -4.6] },
   { id: 'gate', name: '마을 문 「灯籠横丁」', go: [0, -56] },
   { id: 'cross', name: '음식점 거리 사거리', go: [0, -77] },
   { id: 'garden', name: '배추밭 정원', go: [62, -112] },
