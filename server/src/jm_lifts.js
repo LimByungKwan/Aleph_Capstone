@@ -56,6 +56,15 @@ export function createJmLifts({ broadcast, send, now = () => Date.now(), options
   const herbs = new Map() // id → { i, until, timer }
   const herbLast = new WeakMap()
   const herbLeft = (h) => Math.max(0, Math.round((h.until - now()) / timeScale))
+  // (12/01 지민 결정) 온천장 2층 동쪽 날개 「願い札所」 소원 패: 누가 한 줄 쓰면 패 벽의 다음 자리(36칸을 돌아가며)에 걸림
+  //   화면 → 서버: { t:'jm.wish.add', id, text }  (1 ~ 16자, 한 사람당 8초에 한 번)
+  //   서버 → 모두(쓴 사람 포함): { t:'jm.wish.add', id, slot, text }  / 새로 들어온 사람: { t:'jm.wish.state', id, list:[{ slot, text }] }
+  //   DB 저장 없음 — 서버가 다시 켜지면 빈 벽 (발표 시연용)
+  const WISH_SLOTS = options.wishSlots ?? 36
+  const WISH_GAP = options.wishGapMs ?? 8000
+  const wishes = new Map() // id → { slots: [text | null], next }
+  const wishLast = new WeakMap()
+  const cleanWish = (text) => (typeof text === 'string' ? text.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 16) : '')
 
   return {
     handle(ws, peer, msg) {
@@ -85,6 +94,20 @@ export function createJmLifts({ broadcast, send, now = () => Date.now(), options
         }
         return true
       }
+      if (msg?.t === 'jm.wish.add') {
+        const t = now()
+        if (t - (wishLast.get(ws) ?? -Infinity) < WISH_GAP) return true
+        const text = cleanWish(msg.text)
+        if (typeof msg.id !== 'string' || msg.id.length > 40 || !text || (!wishes.has(msg.id) && wishes.size >= 4)) return true
+        wishLast.set(ws, t)
+        let w = wishes.get(msg.id)
+        if (!w) wishes.set(msg.id, (w = { slots: Array(WISH_SLOTS).fill(null), next: 0 }))
+        const slot = w.next
+        w.slots[slot] = text
+        w.next = (slot + 1) % WISH_SLOTS
+        broadcast({ t: 'jm.wish.add', id: msg.id, slot, text })
+        return true
+      }
       if (typeof msg.t !== 'string' || !msg.t.startsWith('jm.lift.')) return false
       if (msg.t !== 'jm.lift.go') return true
       const lift = get(msg.id)
@@ -101,6 +124,7 @@ export function createJmLifts({ broadcast, send, now = () => Date.now(), options
     /** 새로 들어온 사람에게 지금 칸 상태 */
     welcome(ws) {
       for (const [id, h] of herbs) send(ws, { t: 'jm.bath.herbState', id, i: h.i, left: herbLeft(h) })
+      for (const [id, w] of wishes) send(ws, { t: 'jm.wish.state', id, list: w.slots.flatMap((text, slot) => (text ? [{ slot, text }] : [])) })
       // (11/27 코드 리뷰) 아직 아무도 안 탄 엘리베이터도 1층 상태를 보냄 → 혼자 모드로 다른 층에 있던 화면이 서버 층으로 맞춤
       for (const id of Object.keys(table)) get(id)
       for (const [id, lift] of lifts) {
