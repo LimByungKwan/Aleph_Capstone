@@ -1278,17 +1278,11 @@ prop('jm_yutoya', 'jmYutoya', [YU.x, YU.z], [YU.w, 34, YU.d], {
     T.columns.forEach(([x, z], i) => wall(`jm_yutoya_top_col_${i + 1}`, at(x, z), [0.9, r2(T.h - 0.3), 0.9], { elevation: ty }))
     T.benches.forEach(([x, z], i) => wall(`jm_yutoya_top_bench_${i + 1}`, at(x, z), [3.0, 1.0, 1.0], { elevation: ty }))
     wall('jm_yutoya_top_pile', at(...T.pile), [3.2, 1.3, 3.2], { elevation: ty })
-    // (11/30 지민 결정: 누각 판매점 1안) 1층 누각 앞 패 판은 없애고 2층 누각 안(북쪽 회랑 쪽 문)을 약탕 패 매점으로 (jm_yuBath.jsx)
-    //   매점 칸 = 누각 가운데 칸(폭 cw) × 누각 깊이. 칸 안은 1층 누각 지붕이 1.4m 솟아 있어 높은 마루(deckH)를 깔고 점원만 앉힘
-    //   → 손님은 북쪽 회랑에 서서 문턱 판매대 너머로 1 ~ 4로 삼. 칸 전체 + 내민 선반을 충돌로 막음
+    // (12/01 지민 결정) 약탕 패 매점은 1층 누각 아래칸 판매 창구(jm_yuBath.jsx)로 옮김 — 11/30 2층 누각 매점(높은 마루·밑판 충돌)은 없앰
     {
       const cw = r2(YU_GUEST.w + 0.2)
-      const skirtW = r2(YU_PAV.x1 - YU_PAV.x0 + 1.6) // 1층 누각 지붕 처마(누각 ±3.7)까지 가리는 밑판 폭
-      const shop = { x0: r2(-cw / 2), x1: r2(cw / 2), z0: YU_PAV.z0, z1: YU_PAV.z1, deckH: 1.45, skirtW }
       const stall = { x0: r2(-cw / 2), x1: r2(cw / 2), z0: YU_PAV.z0, z1: YU_PAV.z1, y: YU_LV[0], ...YU_STALL }
-      prop('jm_yutoya_bath_fx', 'jmYuBath', [YU.x, YU.z], [YU.w, 4, YU.d], { collider: false, elevation: TOP, bath: { y: YU_LV[1], stall, shop } })
-      wall('jm_yutoya_herb_deck', at(0, r2((shop.z0 - 0.78 + shop.z1) / 2)), [cw, shop.deckH, r2(shop.z1 - shop.z0 + 0.78)], { elevation: el(YU_LV[1]) })
-      wall('jm_yutoya_herb_skirt', at(0, r2(shop.z0 - 0.3)), [skirtW, shop.deckH, 0.2], { elevation: el(YU_LV[1]) })
+      prop('jm_yutoya_bath_fx', 'jmYuBath', [YU.x, YU.z], [YU.w, 4, YU.d], { collider: false, elevation: TOP, bath: { y: YU_LV[1], stall } })
     }
     prop('jm_yutoya_top', 'jmYuTop', [YU.x, YU.z], [YU.w, 6, YU.d], { collider: false, elevation: TOP, top: T })
   }
@@ -2259,6 +2253,36 @@ const LAMP_STYLES = new Set(['jmLantern', 'jmLanternLine', 'jmGasLamp', 'jmTwinL
 prop('jm_sea_walk_w', 'jmSeaWalk', [-158, -130.5], [76, 0.3, 40], { rotationDeg: 0, elevation: -0.3, opensBoundary: true }) // 그림 없음(충돌 바닥만) — jm_seaLine.jsx jmSeaWalk
 // (11/30 지민 요청: 바다 투명 벽 → 부표 줄도 없앰) 맵 끝 부표 줄 대신, 만들어 둔 곳에서 멀어지면 깊은 물에서 밀려남 (jm_seaLimit.jsx)
 //   맵 서쪽 끝(x -130)·북쪽 끝(z -225) 공용 벽은 맨 끝 안전망으로 남음 (밀려나기가 그보다 앞에서 멈춤). jmBuoyLine 그림은 jm_water.jsx에 남겨 둠
+
+// (12/01 지민) 화면에서 광선 검사로 맞춘 최종 자리 — 위 생성 결과를 덮어씀 (63b6e0b 벤치·스탬프 겹침 정리, b04c605 마을 문 원, c39ab04 ④ 표지판)
+//   좌표는 jm_anime.json·places.json 최종 값 그대로(구역 좌표, 월드 z = 구역 z - 85). 위 생성 코드를 고쳐 같은 자리가 나오면 여기서 빼기
+{
+  const HAND = {
+    jm_bench_river_1: { position: [-19.7, -13.93], elevation: 0.05 }, // 강바닥 돌·다리 묻힘
+    jm_bench_river_2: { position: [10, -14], elevation: 0 }, // 벚나무 줄기 안
+    jm_bench_plaza_w: { position: [-10.6, -120.9], elevation: 7.47 }, // 난간 장식줄에 무릎
+    jm_bench_plaza_e: { position: [10.6, -120.9], elevation: 7.47 },
+    jm_bench_garden_1: { elevation: 6.12 }, // 바닥보다 낮아 다리 묻힘
+    jm_bench_garden_2: { position: [73.6, -99.5], rotationDeg: -90, elevation: 6.12 }, // 산울타리가 등받이를 뚫음
+    jm_bench_s2: { position: [-43.2, -102.4], rotationDeg: 90, elevation: 10.04 }, // 벽을 보고 앉던 방향 반대로
+    jm_bench_s3_1: { elevation: 6.12 },
+    jm_bench_s3_2: { elevation: 6.12 },
+    jm_bench_s4: { position: [62, -83.6], rotationDeg: 0, elevation: 6.12 }, // 바위에 박힘 → 연못을 봄
+    jm_bench_s6: { position: [-45, -52.6], elevation: 10.52 }, // 석등·덤불
+    jm_bench_ryokan_w: { position: [-31.4, -171], elevation: 7.44 }, // 가스등
+    jm_bench_ryokan_e: { position: [31.4, -171], elevation: 7.44 },
+  }
+  for (const [id, v] of Object.entries(HAND)) {
+    const it = props.find((q) => q.id === id)
+    if (!it) throw new Error(`손으로 맞춘 자리: ${id} 가 없어요`)
+    Object.assign(it, v)
+  }
+  // ④ 표지판: 계단 출구 한가운데 → 계단 끝 옆 (jm_portal.jsx room.sign = [x, z, y회전] 공간 안 좌표)
+  const room4 = props.find((q) => q.id === 'jm_scene_4')
+  room4.room = { ...room4.room, sign: [5.8, 5.6, -1.13] }
+  // 스탬프 원 자리 (반지름은 places.json에서 직접 관리: ④ 2.3, ⑥ 2, 요괴 과자점 1.5)
+  Object.assign(placePositions, { spot_jm_sakura_river: [57.8, 6, -165.3], spot_jm_town_gate: [0, 6, -135.5] })
+}
 
 const zone = {
   zoneId: 'JM',
