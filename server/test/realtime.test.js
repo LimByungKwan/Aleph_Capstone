@@ -421,3 +421,55 @@ describe('onePerUser: false (배포 설정): 같은 계정 여러 창이 모두 
     await Promise.all([a.closed, b.closed])
   })
 })
+
+// 12/01: 창(시크릿 창)을 닫아 창 닫힘 알림이 못 와도, 폴링이 멈춘 접속은 pollStaleMs 뒤 끊고 다른 사람 화면에서 지움
+describe('HTTP 폴링: 조용해진 접속 정리', () => {
+  let srv
+  let rt
+  let wsUrl
+  before(async () => {
+    srv = createServer()
+    rt = attachRealtime(srv, {
+      supabase: { anon: fakeClient, asUser: fakeClient },
+      allowedOrigins: [ORIGIN],
+      options: { allowGuests: false, onePerUser: false, pollStaleMs: 150, pollSweepMs: 30 },
+    })
+    srv.listen(0)
+    await new Promise((r) => srv.once('listening', r))
+    wsUrl = `ws://127.0.0.1:${srv.address().port}${REALTIME_PATH}`
+  })
+  after(() => {
+    rt.close()
+    srv.close()
+  })
+
+  test('폴링이 멈추면 끊고 leave를 보냄, 계속 물어 오는 접속은 그대로', async () => {
+    const ws = new WebSocket(wsUrl, { origin: ORIGIN })
+    const inbox = []
+    ws.on('message', (raw) => inbox.push(JSON.parse(raw.toString())))
+    await new Promise((r) => ws.once('open', r))
+    ws.send(JSON.stringify({ t: 'hello', token: GOOD }))
+
+    const req = { headers: { origin: ORIGIN }, socket: { remoteAddress: '127.0.0.1' } }
+    const alive = rt.poll.open(req).body.sid
+    const gone = rt.poll.open(req).body.sid
+    rt.poll.exchange(alive, { in: [JSON.stringify({ t: 'hello', token: ADMIN })] }, ORIGIN)
+    rt.poll.exchange(gone, { in: [JSON.stringify({ t: 'hello', token: ADMIN })] }, ORIGIN)
+    await new Promise((r) => setTimeout(r, 30))
+    const ids = (sid) => rt.poll.exchange(sid, { in: [] }, ORIGIN).body.out.map((t) => JSON.parse(t)).find((m) => m.t === 'welcome')?.id
+    const goneId = ids(gone)
+    ids(alive)
+    assert.equal(rt.count(), 3)
+
+    // gone은 더 이상 안 물어 옴(창 닫힘), alive는 50ms마다 물어 옴
+    const end = Date.now() + 400
+    while (Date.now() < end) {
+      rt.poll.exchange(alive, { in: [] }, ORIGIN)
+      await new Promise((r) => setTimeout(r, 50))
+    }
+    assert.ok(inbox.some((m) => m.t === 'leave' && m.id === goneId))
+    assert.equal(rt.count(), 2)
+    assert.equal(rt.poll.exchange(gone, { in: [] }, ORIGIN).body.close.code, 1006) // 늦게 물어 오면 끊겼다고 알림 → 화면이 다시 붙음
+    ws.close()
+  })
+})

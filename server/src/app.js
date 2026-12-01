@@ -181,8 +181,18 @@ export function createApp({ supabase, allowedOrigins = [], limits = {}, onSessio
     if (r.status !== 200) return res.status(r.status).json({ error: { code: r.status === 403 ? 'FORBIDDEN' : 'UNAVAILABLE', message: '멀티 접속을 열 수 없어요.' } })
     res.json(r.body)
   })
-  app.post('/realtime/poll/:sid', (req, res) => {
-    const r = realtimePoll()?.exchange(String(req.params.sid), req.body, req.headers.origin) ?? { status: 404 }
+  // 창을 닫을 때 화면은 navigator.sendBeacon으로 text/plain 본문을 보냄 (JSON 형식이면 사전 확인(preflight)이 필요해
+  // 닫히는 중에 요청이 사라질 수 있음) → 여기서만 text도 받아서 JSON으로 읽음
+  app.post('/realtime/poll/:sid', express.text({ type: 'text/plain', limit: '10kb' }), (req, res) => {
+    let body = req.body
+    if (typeof body === 'string') {
+      try {
+        body = JSON.parse(body)
+      } catch {
+        body = null
+      }
+    }
+    const r = realtimePoll()?.exchange(String(req.params.sid), body, req.headers.origin) ?? { status: 404 }
     if (r.status !== 200) return res.status(404).json({ error: { code: 'NOT_FOUND', message: '멀티 접속이 끊겼어요.' } })
     res.set('Cache-Control', 'no-store').json(r.body)
   })

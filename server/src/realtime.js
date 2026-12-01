@@ -47,6 +47,8 @@ const DEFAULTS = {
   helloTimeoutMs: 10_000,
   allowGuests: true, // 배포 서버(index.js)는 false. 기본값 true는 손님으로 붙는 다른 기능 테스트(bk_*.test.js)용
   heartbeatMs: 30_000, // 응답 없는 연결(와이파이 끊김 등) 정리 + Render가 연결을 끊지 않게 유지
+  pollStaleMs: 15_000, // HTTP 폴링 접속이 이만큼 조용하면 끊음 (창을 닫은 캐릭터가 오래 남지 않게)
+  pollSweepMs: 5_000, // 폴링 접속 점검 간격 → 닫은 뒤 최대 약 20초 안에 사라짐
   maxMessagesPerSecond: 40, // 화면은 10번/초 보냄. 4배 넘게 보내면 비정상으로 보고 끊음
   // 메시지 1개 최대 크기. 첫 인사(hello)에 로그인 토큰(JWT)이 들어가 1KB를 넘는 계정이 있음
   //   (11/30 지민_테스트 hello 1.1KB → 1024에서 1009로 끊겨 멀티에 못 들어옴) → 넉넉히 4KB. 다른 메시지는 수백 바이트
@@ -377,13 +379,24 @@ export function attachRealtime(httpServer, { supabase, allowedOrigins = [], opti
       peer.alive = false
       ws.ping()
     }
-    // 끊겼는데 화면이 결과를 안 가져간 폴링 접속은 1분 뒤 지움
-    for (const [sid, sock] of polls) if (sock.closed && Date.now() - sock.lastSeen > 60_000) polls.delete(sid)
   }, cfg.heartbeatMs)
+
+  // 폴링 접속 정리 (12/01): 화면은 0.12초(가려진 탭은 1초)마다 물어 옴 → pollStaleMs 넘게 조용하면 창이 닫힌 것으로 보고 끊음
+  //   (heartbeat에 맡기면 60~90초 동안 캐릭터가 남았음. 창 닫힘 알림(sendBeacon)이 못 온 경우의 안전망)
+  //   크롬은 5분 넘게 가려진 탭의 타이머를 1분에 한 번으로 늦춤 → 그런 탭은 끊겼다가 다시 보일 때 화면이 다시 붙음
+  const pollSweep = setInterval(() => {
+    const now = Date.now()
+    for (const [sid, sock] of polls) {
+      if (!sock.closed && now - sock.lastSeen > cfg.pollStaleMs) sock.terminate()
+      // 끊겼는데 화면이 결과를 안 가져간 폴링 접속은 1분 뒤 지움
+      else if (sock.closed && now - sock.lastSeen > 60_000) polls.delete(sid)
+    }
+  }, cfg.pollSweepMs)
 
   wss.on('close', () => {
     clearInterval(tick)
     clearInterval(heartbeat)
+    clearInterval(pollSweep)
   })
 
   return {

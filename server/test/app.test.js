@@ -620,3 +620,39 @@ describe('기타', () => {
     assert.equal(res.status, 404)
   })
 })
+
+// 12/01: 창을 닫을 때 화면이 navigator.sendBeacon으로 text/plain 본문을 보냄 → 폴링 경로가 JSON으로 읽어야 함
+describe('멀티 HTTP 폴링: 창 닫힘 알림(text/plain 본문)', () => {
+  let srv
+  let url
+  let got
+  before(async () => {
+    const realtimePoll = () => ({
+      exchange: (sid, body, origin) => {
+        got = { sid, body, origin }
+        return { status: 200, body: { out: [] } }
+      },
+    })
+    srv = createApp({ supabase, allowedOrigins: ['https://aleph-capstone.vercel.app'], realtimePoll }).listen(0)
+    await new Promise((r) => srv.once('listening', r))
+    url = `http://127.0.0.1:${srv.address().port}/realtime/poll/abc`
+  })
+  after(() => srv.close())
+
+  test('text/plain 본문도 JSON으로 읽어서 넘김 (sendBeacon 문자열)', async () => {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain;charset=UTF-8', origin: 'https://aleph-capstone.vercel.app' },
+      body: JSON.stringify({ in: ['{"t":"bye"}'], close: true }),
+    })
+    assert.equal(res.status, 200)
+    assert.deepEqual(got, { sid: 'abc', body: { in: ['{"t":"bye"}'], close: true }, origin: 'https://aleph-capstone.vercel.app' })
+  })
+
+  test('JSON 본문은 그대로, 깨진 text 본문은 빈 본문(null)으로 넘김', async () => {
+    await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ in: [] }) })
+    assert.deepEqual(got.body, { in: [] })
+    await fetch(url, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{oops' })
+    assert.equal(got.body, null)
+  })
+})
