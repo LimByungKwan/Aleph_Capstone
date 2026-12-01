@@ -1928,6 +1928,9 @@ for (const p of props) if (p.style === 'jmCanal' && p.beach === 'sea') p.hideWat
     for (const w of props.filter((q) => q.id.startsWith('jm_scene_4_arch_wall_'))) w.position = [r2(w.position[0] + dx), w.position[1]]
     const lamp = props.find((q) => q.id === 'jm_alley4_lamp')
     if (lamp) lamp.position = [r2(nx - 8.6), r2(zc + 3.2)] // 아치 앞길을 막지 않게 가로 거리 쪽 가게 모퉁이로
+    // (12/01 지민 요청) 동쪽 단 끝 난간 틈도 계단과 같이 옮김 — 옛 틈(2m 남쪽)에 남은 난간이 계단 꼭대기·터널 입구를 가로막고 있었음
+    const east = terrain.find((t) => t.id === 'jm_town_east')?.rails?.find((r) => r.edge === 'east')
+    if (east) east.gaps = [[r2(zc - st.width / 2 - 0.12), r2(zc + st.width / 2 + 0.12)]]
   }
 }
 

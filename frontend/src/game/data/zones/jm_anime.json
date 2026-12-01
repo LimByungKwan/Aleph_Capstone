@@ -46,7 +46,7 @@
 {"edge":"north"},
 {"edge":"south"}]},
 {"type":"platform","id":"jm_town_east","rect":[16,-95,46,-63],"height":8.4,"surface":"stone","rails":[{"edge":"west","gaps":[[-80,-74]]},
-{"edge":"east","gaps":[[-81.5,-76.5]]},
+{"edge":"east","gaps":[[-79.62,-74.38]]},
 {"edge":"north"},
 {"edge":"south"}]},
 {"type":"stairs","id":"jm_crossing_slope","from":[54,-77,6],"to":[46,-77,8.4],"width":5,"smooth":true,"walls":false},
