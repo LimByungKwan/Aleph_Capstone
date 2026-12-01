@@ -1,7 +1,7 @@
 // 애니메이션 구역(JM) 명장면 6곳의 실제 성지 자료 — 담당: 지민 (11/27 웹 조사)
 // relation: '공식' = 제작사·감독이 모델이라고 밝힌 곳 / '팬 성지' = 팬·관광 매체가 모델로 꼽는 곳
 //   → 6곳 모두 제작사 1차 발표를 확인하지 못해서 '팬 성지'로 둠 (관계는 description에 적음)
-// photo: 위키미디어 공용의 자유 라이선스 사진만 (작가·라이선스 표시 필수). 없으면 null
+// photo: 위키미디어 공용의 자유 라이선스 사진만 (작가·라이선스 표시 필수). 없으면 null. 성지 자체가 아닌 사진이면 caption에 밝히기
 //   사진 파일은 public/jm-real/ 에 복사해 둠 (위키미디어 바로 불러오기는 요청이 몰리면 429로 막힘). 출처는 public/jm-real/CREDITS.md
 // 자료를 바꾸면 sources(근거 링크)도 같이 바꾸기
 
@@ -80,10 +80,11 @@ export const JM_REAL_SPOTS = {
     access: 'JR 히토요시역에서 버스 약 20분, 「新曽谷入口」에서 걸어서 약 5분',
     visit: '논 사이 농로로 걸어가요. 논에 들어가거나 길을 막지 않기',
     officialUrl: 'https://www.vill.sagara.lg.jp/',
-    photo: null,
+    // (12/01) 신사 자체의 자유 이용 사진이 위키미디어 공용에 없어서, 같은 사가라무라(深水)의 논·강 풍경으로 대신함 → caption으로 화면에 밝힘
+    photo: { src: local('sagara-village.jpg'), page: 'https://commons.wikimedia.org/wiki/File:%E7%9B%B8%E8%89%AF%E6%9D%91_20150924.jpg', author: '690 Noda', license: 'CC BY 3.0', caption: '신사가 있는 사가라무라의 논과 강 풍경 (신사 사진은 아니에요)' },
     mapQuery: '雨宮神社 相良村',
     description: '논 한가운데 동그랗게 솟은 작은 신사 숲이에요. 원작자의 고향인 구마모토 히토요시·구마 지역이 작품 모델 지역으로 현과 함께 홍보되고 있고, 이 신사는 애니메이션 오프닝에 나온 곳으로 알려져 있어요.',
-    note: '자유 이용 사진이 없어 사진은 비워 뒀어요.',
+    note: '신사 자체의 자유 이용 사진이 없어 마을 풍경 사진으로 대신했어요.',
     sources: ['https://kumanichi.com/articles/1996528', 'https://www.fun-japan.jp/jp/articles/13743'],
   },
 }

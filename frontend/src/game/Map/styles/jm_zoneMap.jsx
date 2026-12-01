@@ -57,7 +57,8 @@ export const JM_REAL_PLACES = {
 const FACILITIES = [
   { id: 'tunnel', name: '붉은 탑 터널 (입구)', go: [0, 30] },
   { id: 'field', name: '풀밭 언덕 · 마른 강 징검돌', go: [0, -8] },
-  { id: 'stage', name: '전망 무대', go: [33, 15.6] },
+  // 12/01: 무대 계단이 서쪽(옛 언덕 자리)으로 옮겨짐 → 계단 밑 바로 옆 풀밭. x를 20 이상으로 둬야 노선도에서 동쪽 갈래로 그려짐
+  { id: 'stage', name: '전망 무대', go: [20.5, -4.6] },
   { id: 'gate', name: '마을 문 「灯籠横丁」', go: [0, -56] },
   { id: 'cross', name: '음식점 거리 사거리', go: [0, -77] },
   { id: 'garden', name: '배추밭 정원', go: [62, -112] },
@@ -108,56 +109,136 @@ function getPlan() {
 const SCENE_NO = { spot_jm_crossing: '①', spot_jm_stairs: '②', spot_jm_shrine: '③', spot_jm_sakura_river: '④', spot_jm_onsen: '⑤', spot_jm_hill: '⑥' }
 const WORK_OF = (p) => (p.work ?? '').replace(/^애니메이션\s*/, '')
 
-function Rect({ r, fill, rx = 0.6, stroke }) {
-  return (
-    <rect x={r.x - r.w / 2} y={r.z - r.d / 2} width={r.w} height={r.d} rx={rx} fill={fill} stroke={stroke}
-      strokeWidth={stroke ? 0.4 : 0} transform={r.rot ? `rotate(${r.rot} ${r.x} ${r.z})` : undefined} />
-  )
+// ── 노선도 (12/01, C안) ─────────
+// 실제 평면도는 작은 사각형뿐이라 이름이 안 읽혀서, 남(터널)→북(온천장) 한 줄 노선으로 바꿈
+// 줄기 = 마을 큰길 위 시설(x가 가운데), 가지 = 왼쪽·오른쪽 명장면(+ 같은 작품 가게)·시설. 세로 순서는 실제 z 순서 그대로
+const R = { W: 400, H: 580, top: 64, bottom: 520, z0: -50, z1: -245, trunk: 200, gap: 50 }
+const rz = (z) => R.bottom - ((R.z0 - z) / (R.z0 - R.z1)) * (R.bottom - R.top) // z0(남)→아래, z1(북)→위
+const NO = (id) => '①②③④⑤⑥'.indexOf(SCENE_NO[id]) + 1
+const SHORT_WORK = (p) => WORK_OF(p).replace(/[「」]/g, '').replace('센과 치히로의 행방불명', '센과 치히로')
+
+// 줄기 역 이름표는 짧게 (긴 이름은 오른쪽 목록·마우스 올렸을 때 나옴)
+const TRUNK_LABEL = { tunnel: '붉은 탑 터널 · 입구', field: '풀밭 언덕 · 징검돌', gate: '마을 문 「灯籠横丁」', cross: '음식점 거리 사거리', bridge: '온천장 붉은 다리', yard: '온천장 앞마당' }
+const trunkW = (label) => Math.max(96, label.length * 12.5 + 26)
+
+let routeCache = null
+function getRoute() {
+  if (routeCache) return routeCache
+  const places = mapPlaces.filter((p) => p.zone === 'JM')
+  const spots = places.filter((p) => p.type === 'spot' && SCENE_NO[p.id])
+  const shops = places.filter((p) => p.type === 'cafe')
+  const trunk = FACILITIES.filter((f) => Math.abs(f.go[0]) < 20).map((f) => ({ ...f, y: rz(f.go[1]) }))
+  const branches = []
+  for (const s of spots) {
+    const [x, , z] = s.position
+    const shop = shops.find((c) => c.work === s.work)
+    branches.push({ kind: 'spot', id: s.id, place: s, shop, side: x < -20 ? -1 : 1, y0: rz(z) }) // 가운데(⑤)는 오른쪽 가지로
+  }
+  for (const f of FACILITIES.filter((f) => Math.abs(f.go[0]) >= 20)) {
+    branches.push({ kind: 'facility', id: f.id, fac: f, side: Math.sign(f.go[0]), y0: rz(f.go[1]) })
+  }
+  // 같은 쪽 가지끼리 겹치지 않게 위에서부터 아래로 밀어냄 (줄은 실제 높이 y0에서 비스듬히 나감)
+  for (const side of [-1, 1]) {
+    const list = branches.filter((b) => b.side === side).sort((a, b) => a.y0 - b.y0)
+    let last = -Infinity
+    for (const b of list) { b.y = Math.max(b.y0, last + R.gap); last = b.y }
+  }
+  routeCache = { trunk, branches }
+  return routeCache
 }
 
-function Plan({ hover, setHover, travel }) {
-  const { layers, scenes, roads } = getPlan()
-  const places = mapPlaces.filter((p) => p.zone === 'JM')
-  const W = VIEW.x1 - VIEW.x0
-  const H = VIEW.z1 - VIEW.z0
+function RouteMap({ hover, setHover, travel, here }) {
+  const { trunk, branches } = getRoute()
+  const ev = (id, go, name) => ({
+    onClick: () => travel(go, name), onPointerEnter: () => setHover(id), onPointerLeave: () => setHover(null), style: { cursor: 'pointer' },
+  })
+  const placeGo = (p) => [p.position[0], p.position[2]]
+  const yTop = Math.min(...trunk.map((t) => t.y))
+  const yBot = Math.max(...trunk.map((t) => t.y))
+  const hereY = here ? rz(here[1]) : null
+  // 팻말이 줄기 역 바로 옆이면 그 역 이름표를 분홍 테두리로 + 이름표 왼쪽에 「지금 여기」 (겹치지 않게)
+  const hereStation = hereY == null ? null : trunk.find((t) => Math.abs(t.y - hereY) < 24) ?? null
+  const tagY = hereStation ? hereStation.y : hereY
+  const tagRight = hereStation ? R.trunk - trunkW(TRUNK_LABEL[hereStation.id] ?? hereStation.name) / 2 - 6 : R.trunk - 16
   return (
-    <svg viewBox={`${VIEW.x0} ${VIEW.z0} ${W} ${H}`} style={{ width: '100%', height: '100%', display: 'block' }} role="img" aria-label="애니메이션 구역 지도">
-      <rect x={VIEW.x0} y={VIEW.z0} width={W} height={H} fill={COLORS.sea} />
-      {['land', 'hill', 'forest', 'river', 'dirt', 'water'].map((k) => (
-        <g key={k}>{layers[k].map((r, i) => <Rect key={i} r={r} fill={COLORS[k]} rx={k === 'forest' ? 3 : 0.8} />)}</g>
-      ))}
-      <g>{roads.map((r, i) => <Rect key={i} r={r} fill={COLORS.dirt} rx={0.3} />)}</g>
-      <g>{scenes.map((r, i) => <Rect key={i} r={r} fill={COLORS.scene} rx={3} stroke="#c9a46a" />)}</g>
-      <g>{layers.bridge.map((r, i) => <Rect key={i} r={r} fill={COLORS.bridge} rx={0.4} />)}</g>
-      <g>{layers.house.map((r, i) => <Rect key={i} r={r} fill={COLORS.house} rx={0.4} />)}</g>
-      <g>{layers.big.map((r, i) => <Rect key={i} r={r} fill={COLORS.big} rx={0.8} />)}</g>
-      {/* 시설 핀 (작은 흰 점) */}
-      {FACILITIES.map((f) => (
-        <circle key={f.id} cx={f.go[0]} cy={f.go[1]} r={hover === f.id ? 2.6 : 1.9} fill="#fffaf0" stroke="#5b3a29" strokeWidth={0.6}
-          style={{ cursor: 'pointer' }} onClick={() => travel(f.go, f.name)} onPointerEnter={() => setHover(f.id)} onPointerLeave={() => setHover(null)}>
-          <title>{f.name}</title>
-        </circle>
-      ))}
-      {/* 명장면(주황 원 + 번호) · 가게(갈색 사각) */}
-      {places.map((p) => {
-        const [x, , z] = p.position
-        const on = hover === p.id
-        const go = () => travel([x, z], p.name)
-        const ev = { onClick: go, onPointerEnter: () => setHover(p.id), onPointerLeave: () => setHover(null), style: { cursor: 'pointer' } }
-        return p.type === 'spot' ? (
-          <g key={p.id} {...ev}>
-            <circle cx={x} cy={z} r={on ? 5 : 4} fill="#e8792a" stroke="#fff" strokeWidth={0.8} />
-            <text x={x} y={z + 1.6} fontSize={4.6} textAnchor="middle" fill="#fff" fontWeight={700} style={{ pointerEvents: 'none' }}>{SCENE_NO[p.id]?.replace(/[①-⑥]/, (c) => '①②③④⑤⑥'.indexOf(c) + 1) ?? '★'}</text>
-            <title>{p.name}</title>
-          </g>
-        ) : (
-          <g key={p.id} {...ev}>
-            <rect x={x - (on ? 3.2 : 2.6)} y={z - (on ? 3.2 : 2.6)} width={on ? 6.4 : 5.2} height={on ? 6.4 : 5.2} rx={1} fill="#7a4a24" stroke="#fff" strokeWidth={0.7} />
-            <title>{p.name}</title>
+    <svg viewBox={`0 0 ${R.W} ${R.H}`} style={{ width: '100%', height: '100%', display: 'block' }} role="img" aria-label="애니메이션 구역 노선도">
+      <rect width={R.W} height={R.H} fill="#f6efdf" />
+      <text x={R.trunk} y={26} fontSize={14} textAnchor="middle" fill="#7a6250">↑ 북쪽 (온천장 섬)</text>
+      {/* 가지 줄 */}
+      {branches.map((b) => {
+        const x = R.trunk + b.side * 112
+        const sea = b.id === 'pier'
+        return (
+          <path key={`l-${b.id}`} d={`M${R.trunk} ${b.y0} L${R.trunk + b.side * 70} ${b.y} L${x} ${b.y}`} fill="none"
+            stroke={sea ? '#5b9db8' : '#b98a5e'} strokeWidth={4} strokeDasharray={sea ? '8 6' : undefined} strokeLinejoin="round" />
+        )
+      })}
+      {/* 줄기 (마을 큰길) */}
+      <line x1={R.trunk} y1={yTop} x2={R.trunk} y2={yBot} stroke="#a0522d" strokeWidth={8} strokeLinecap="round" />
+      {/* 줄기 역 (마을 시설) */}
+      {trunk.map((t) => {
+        const on = hover === t.id
+        const label = TRUNK_LABEL[t.id] ?? t.name
+        const w = trunkW(label)
+        const isHere = hereStation?.id === t.id
+        return (
+          <g key={t.id} {...ev(t.id, t.go, t.name)}>
+            <rect x={R.trunk - w / 2} y={t.y - 15} width={w} height={30} rx={15} fill={on ? '#fff2dc' : '#fffaf0'} stroke={isHere ? '#d6336c' : '#a0522d'} strokeWidth={on || isHere ? 4 : 3} />
+            <text x={R.trunk} y={t.y + 5} fontSize={14} textAnchor="middle" fill="#3a2a20" fontWeight={700}>{label}</text>
+            <title>{t.name}</title>
           </g>
         )
       })}
-      <text x={VIEW.x1 - 6} y={VIEW.z0 + 9} fontSize={6} textAnchor="end" fill="#2b3a42" fontWeight={700}>북 ↑</text>
+      {/* 가지 끝: 명장면(주황 원 + 번호, 작품 이름) · 같은 작품 가게(갈색 사각) · 시설(흰 원) */}
+      {branches.map((b) => {
+        const x = R.trunk + b.side * 112
+        if (b.kind === 'facility') {
+          const on = hover === b.id
+          return (
+            <g key={b.id} {...ev(b.id, b.fac.go, b.fac.name)}>
+              <circle cx={x} cy={b.y} r={on ? 11 : 9} fill="#fffaf0" stroke="#5b3a29" strokeWidth={3} />
+              <text x={x} y={b.y + 27} fontSize={13} textAnchor="middle" fill="#3a2a20" fontWeight={700}>{b.fac.name.split(/\s*[·「(]/)[0]}</text>
+              <title>{b.fac.name}</title>
+            </g>
+          )
+        }
+        const p = b.place
+        const sx = x
+        const on = hover === p.id
+        const shopX = x + b.side * 40
+        return (
+          <g key={b.id}>
+            {b.shop && (
+              <g {...ev(b.shop.id, placeGo(b.shop), b.shop.name)}>
+                <line x1={sx} y1={b.y} x2={shopX} y2={b.y} stroke="#b98a5e" strokeWidth={3} />
+                <rect x={shopX - (hover === b.shop.id ? 10 : 8)} y={b.y - (hover === b.shop.id ? 10 : 8)} width={hover === b.shop.id ? 20 : 16} height={hover === b.shop.id ? 20 : 16} rx={3} fill="#7a4a24" stroke="#fff" strokeWidth={2} />
+                <title>{b.shop.name}</title>
+              </g>
+            )}
+            <g {...ev(p.id, placeGo(p), p.name)}>
+              <circle cx={sx} cy={b.y} r={on ? 16 : 14} fill="#e8792a" stroke="#fff" strokeWidth={3} />
+              <text x={sx} y={b.y + 6} fontSize={16} textAnchor="middle" fill="#fff" fontWeight={700}>{NO(p.id)}</text>
+              <text x={sx + b.side * 14} y={b.y + 32} fontSize={13} textAnchor="middle" fill="#5b1a12" fontWeight={700}>{SHORT_WORK(p)}</text>
+              <title>{p.name}</title>
+            </g>
+          </g>
+        )
+      })}
+      {/* 지금 여기 (팻말 자리) */}
+      {hereY != null && (
+        <g style={{ pointerEvents: 'none' }}>
+          {!hereStation && <circle cx={R.trunk} cy={hereY} r={9} fill="#d6336c" stroke="#fff" strokeWidth={3} />}
+          <path d={`M${tagRight} ${tagY} l-12 -8 v16 z`} fill="#d6336c" />
+          <rect x={tagRight - 96} y={tagY - 14} width={86} height={28} rx={14} fill="#d6336c" />
+          <text x={tagRight - 53} y={tagY + 5} fontSize={14} textAnchor="middle" fill="#fff" fontWeight={700}>지금 여기</text>
+        </g>
+      )}
+      {/* 범례 */}
+      <g fontSize={13} fill="#5b4636">
+        <circle cx={40} cy={R.H - 24} r={9} fill="#e8792a" /><text x={55} y={R.H - 19}>명장면</text>
+        <rect x={120} y={R.H - 32} width={16} height={16} rx={3} fill="#7a4a24" /><text x={142} y={R.H - 19}>같은 작품 가게</text>
+        <circle cx={262} cy={R.H - 24} r={8} fill="#fffaf0" stroke="#5b3a29" strokeWidth={3} /><text x={276} y={R.H - 19}>마을 시설</text>
+      </g>
     </svg>
   )
 }
@@ -170,7 +251,7 @@ const CSS = `
 .jm-map header p{margin:4px 0 0;font-size:13px;color:#7a6250}
 .jm-map .x{border:none;background:#efe4cf;border-radius:10px;width:34px;height:34px;font-size:20px;cursor:pointer;color:#3a2a20}
 .jm-map .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px;padding:8px 22px 20px}
-.jm-map .plan{aspect-ratio:192/250;max-height:calc(100dvh - 150px);border-radius:12px;overflow:hidden;border:2px solid #8a6a4a;justify-self:center;width:100%}
+.jm-map .plan{aspect-ratio:400/580;max-height:calc(100dvh - 150px);border-radius:12px;overflow:hidden;border:2px solid #8a6a4a;justify-self:center;width:100%}
 .jm-map nav{overflow:auto;max-height:calc(100dvh - 150px);padding-right:4px}
 .jm-map h3{font-size:14px;margin:10px 0 6px;color:#5b3a29}
 .jm-map .note{font-size:12px;color:#8a7260;margin:-2px 0 6px}
@@ -178,8 +259,8 @@ const CSS = `
 .jm-map li{display:flex;align-items:center;gap:6px;border:1px solid #e3d5bc;border-radius:10px;background:#fff;padding:6px 8px}
 .jm-map li[data-on]{border-color:#e8792a;box-shadow:0 0 0 2px #e8792a33}
 .jm-map li .go{flex:1;text-align:left;border:none;background:none;cursor:pointer;color:inherit;font:inherit;font-size:13px;padding:2px}
-.jm-map li .go b{display:block;font-size:13px}
-.jm-map li .go small{color:#8a7260;font-size:11.5px}
+.jm-map li .go b{display:block;font-size:14.5px}
+.jm-map li .go small{color:#7a6250;font-size:12.5px}
 .jm-map li .jump{font-size:12px;white-space:nowrap;color:#fff;border:none;border-radius:999px;padding:5px 11px;background:#a0522d;cursor:pointer;font-family:inherit;font-weight:700}
 .jm-map li .jump:hover{background:#7f3f22}
 .jm-map .dot{width:18px;height:18px;border-radius:50%;background:#e8792a;color:#fff;font-size:11px;display:grid;place-items:center;flex:none;font-weight:700}
@@ -194,6 +275,8 @@ function JmZoneMapDialog() {
   const places = mapPlaces.filter((p) => p.zone === 'JM')
   const spots = places.filter((p) => p.type === 'spot').sort((a, b) => (SCENE_NO[a.id] ?? '').localeCompare(SCENE_NO[b.id] ?? ''))
   const shops = places.filter((p) => p.type === 'cafe')
+  const signId = useGameStore((s) => s.openPanel?.placeId)
+  const here = useMemo(() => layout.props.find((p) => p.id === signId)?.position ?? null, [signId]) // 창을 연 팻말 자리 = 「지금 여기」
 
   useEffect(() => {
     const node = dialog.current
@@ -230,7 +313,7 @@ function JmZoneMapDialog() {
         <button type="button" className="x" aria-label="지도 닫기" onClick={closeJmZoneMap}>×</button>
       </header>
       <div className="grid">
-        <div className="plan"><Plan hover={hover} setHover={setHover} travel={travel} /></div>
+        <div className="plan"><RouteMap hover={hover} setHover={setHover} travel={travel} here={here} /></div>
         <nav aria-label="이동할 곳">
           <h3>명장면 (스탬프)</h3>
           <ul>{spots.map((p) => row(p, <span className="dot">{'①②③④⑤⑥'.indexOf(SCENE_NO[p.id]) + 1 || '★'}</span>))}</ul>

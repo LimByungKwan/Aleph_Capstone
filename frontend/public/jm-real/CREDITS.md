@@ -9,3 +9,6 @@
 | kamado-shrine.jpg | https://commons.wikimedia.org/wiki/File:Haiden_of_Kamado_Shrine_3.jpg | そらみみ | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | shiratani.jpg | https://commons.wikimedia.org/wiki/File:Yaku-Island_Shiratani-Unsui-Gorge.jpg | MaedaAkihiko | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | kodakarayu.jpg | https://commons.wikimedia.org/wiki/File:Kodakara-Yu_Entrance.jpg | TANAKA Juuyoh (田中十洋) | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
+| sagara-village.jpg | https://commons.wikimedia.org/wiki/File:%E7%9B%B8%E8%89%AF%E6%9D%91_20150924.jpg | 690 Noda | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+
+(12/01) sagara-village.jpg는 아마미야 신사 사진이 아니라 같은 사가라무라(深水)의 논·강 풍경이에요. 위키미디어 공용에 신사 자체의 자유 이용 사진이 없어서 마을 풍경으로 대신했고, 화면에도 그렇게 표시해요.
