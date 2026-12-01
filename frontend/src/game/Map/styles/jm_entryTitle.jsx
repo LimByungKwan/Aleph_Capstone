@@ -249,22 +249,25 @@ const CSS = `
   background: radial-gradient(ellipse at center, rgba(0,0,0,0) 38%, rgba(5,4,3,0.82) 100%); }
 .jm-et__dark.is-on { opacity: 1; }
 .jm-et__flash { position: absolute; inset: 0; background: #fff8e6; opacity: 0; animation: jm-et-flash 1.6s ease-out; }
-.jm-et__title { position: absolute; left: 4%; top: max(210px, 26%); display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 6px;
+/* --f = 큰 글씨 크기. 12/01 지민: 낮은 창(높이 600)에서 왼쪽 아래 채팅 최근 글 목록(아래 100px부터 최대 5줄 ≈ 250px)과 겹침
+   → 제목 아래 끝이 (창 높이 − 250px) 위에 머물도록 창 높이에 맞춰 글씨를 줄임. 제목 높이 ≈ 5 × --f, 위 시작 202px(조작 안내 아래 끝 196px) */
+.jm-et__title { --f: clamp(20px, min(4.2vw, 5.4vh, calc((100vh - 470px) / 5)), 48px);
+  position: absolute; left: 4%; top: max(202px, 26%); display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 6px;
   z-index: 1; animation: jm-et-out 0.9s ease-in 5s forwards; }
-/* 11/30 지민: 물·지도판 같은 복잡한 배경 위에서 글씨가 묻힘 → 글씨 뒤에 가장자리가 흐린 크림색 종이 판 */
-.jm-et__title::before { content: ''; position: absolute; inset: -14px -16px; z-index: -1; border-radius: 12px;
-  background: rgba(255,248,230,0.8); box-shadow: 0 0 22px 12px rgba(255,248,230,0.6);
-  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); opacity: 0; animation: jm-et-fade 0.5s ease 0.2s forwards; }
+/* 12/01 지민: 글씨 뒤 크림색 종이 판(11/30)은 뺌. 흰 번짐도 옅게 해서 글씨 자체가 또렷하게 */
 .jm-et__main { writing-mode: vertical-rl; font-family: 'Noto Serif KR', 'Nanum Myeongjo', 'Batang', 'AppleMyungjo', serif; font-weight: 700;
-  font-size: clamp(24px, min(4.2vw, 5.4vh), 48px); line-height: 1.05; color: #1f1a14; letter-spacing: 0.08em;
-  text-shadow: 0 0 18px rgba(255,248,230,0.9), 0 0 4px rgba(255,248,230,0.9); }
+  font-size: var(--f); line-height: 1.05; color: #1f1a14; letter-spacing: 0.08em;
+  text-shadow: 0 0 12px rgba(255,248,230,0.4), 0 0 3px rgba(255,248,230,0.55); }
 .jm-et__main span { display: inline-block; opacity: 0; clip-path: inset(0 0 100% 0); filter: blur(2px);
   animation: jm-et-brush 0.55s cubic-bezier(.3,.7,.4,1) forwards; }
 .jm-et__main .jm-et__gap { display: inline-block; height: 0.45em; animation: none; opacity: 0; }
-.jm-et__col { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-top: 2.4em; margin-left: 4px; }
-.jm-et__sub { writing-mode: vertical-rl; font-family: 'Noto Serif KR', serif; font-size: 16px; font-weight: 700; letter-spacing: 0.3em; color: #2a2018;
-  text-shadow: 0 0 10px rgba(255,248,230,0.95); opacity: 0; animation: jm-et-fade 0.8s ease 3.3s forwards; }
-.jm-et__seal { position: relative; width: clamp(44px, 6vh, 58px); aspect-ratio: 1; background: rgba(255,248,230,0.72); border-radius: 4px;
+/* 도장·구역 이름 칸도 --f 비율로 → 이 칸이 큰 글씨 두 줄보다 길어져 제목 전체가 아래로 늘어나지 않게 */
+.jm-et__col { display: flex; flex-direction: column; align-items: center; gap: calc(var(--f) * 0.2); padding-top: calc(var(--f) * 0.4); margin-left: 4px; }
+.jm-et__sub { writing-mode: vertical-rl; font-family: 'Noto Serif KR', serif; font-size: max(11px, calc(var(--f) * 0.34)); font-weight: 800; letter-spacing: 0.15em; color: #17110b;
+  /* 12/01: 출구 앞 구역 지도판 색칸 위에서 작은 글씨가 섞임 → 넓은 흰 번짐 대신 1px 크림 테두리(사방)만 또렷하게 */
+  text-shadow: 1px 0 0 rgba(255,248,230,0.85), -1px 0 0 rgba(255,248,230,0.85), 0 1px 0 rgba(255,248,230,0.85), 0 -1px 0 rgba(255,248,230,0.85),
+    0 0 5px rgba(255,248,230,0.35); opacity: 0; animation: jm-et-fade 0.8s ease 3.3s forwards; }
+.jm-et__seal { position: relative; width: clamp(32px, calc(var(--f) * 1.2), 58px); aspect-ratio: 1; background: rgba(255,248,230,0.72); border-radius: 4px;
   opacity: 0; animation: jm-et-seal 0.32s cubic-bezier(.5,0,.75,0) 2.8s forwards, jm-et-shake 0.25s linear 3.1s; }
 .jm-et__ink { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #1f4fa8; opacity: 0;
   animation: jm-et-ink 0.5s ease-out 3.1s forwards; }
@@ -276,7 +279,7 @@ const CSS = `
 @keyframes jm-et-ink { 0% { opacity: 0.9; transform: translate(0, 0) } 100% { opacity: 0; transform: translate(var(--x), var(--y)) } }
 @keyframes jm-et-out { to { opacity: 0; transform: translateY(-8px) } }
 @media (prefers-reduced-motion: reduce) {
-  .jm-et__main span, .jm-et__sub, .jm-et__seal, .jm-et__ink, .jm-et__title::before { animation-duration: 0.01s; animation-delay: 0s !important; }
+  .jm-et__main span, .jm-et__sub, .jm-et__seal, .jm-et__ink { animation-duration: 0.01s; animation-delay: 0s !important; }
   .jm-et__flash { display: none; }
 }
 `
