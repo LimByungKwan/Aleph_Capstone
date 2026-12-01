@@ -1190,7 +1190,7 @@ function useWaterMaterial(color, rx, rz, herb = false) {
     const t = clock.elapsedTime
     mats.n1.offset.set(Math.sin(t * 0.13) * 0.4 + t * 0.03, Math.cos(t * 0.11) * 0.4 - t * 0.02)
     mats.m.normalScale.setScalar(0.5 + Math.sin(t * 0.9) * 0.12)
-    // (11/27 누각 기능 1) 큰 목욕탕 탕은 누각 앞 약탕 패 색으로 천천히 바뀜 (jm_yuBath.jsx)
+    // (11/27 누각 기능 1) 큰 목욕탕 탕은 약탕 패 색으로 천천히 바뀜 (12/01부터 1층 누각 아래칸 창구에서 삼, jm_yuBath.jsx)
     if (herb) {
       HERB_TMP.set(HERBS[useYuHerb.getState().i]?.color ?? color)
       mats.m.color.lerp(HERB_TMP, 0.03)
@@ -1737,7 +1737,8 @@ function YuPavilion({ Y }) {
         <Box key={`gf${s}`} p={[s * (cw / 2 + 0.06), base + 1.8, f + 0.02]} s={[0.14, 3.6, 0.12]} m={GOLD_M} />
       ))}
       {/* (11/26) 손님용 엘리베이터는 로비로 옮김 → 누각 문은 모두 닫힌 붉은 문 (장식) */}
-      <ClosedDoors x={0} y={base} z={f - 0.12} cw={cw} />
+      {/* (12/01 지민 결정: 2안 판매 창구) 1층 아래칸 붉은 문 자리는 약탕 패 창구 (그림은 jm_yuBath.jsx) */}
+      {!Y.herbStall && <ClosedDoors x={0} y={base} z={f - 0.12} cw={cw} />}
       {/* (11/30 지민 결정) 2층 누각 뒤 문은 약탕 패 매점 입구라 열어 둠 (매점 그림은 jm_yuBath.jsx) */}
       {[1, 2, 3].filter((k) => k < OF && !(k === 1 && Y.herbShop)).map((k) => (
         <ClosedDoors key={`gd${k}`} x={0} y={lv[k]} z={pav.z0 + 0.12} cw={cw} />

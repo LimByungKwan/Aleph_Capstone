@@ -769,6 +769,8 @@ const YU_VOID = { x0: -9, x1: 9, z0: -8, z1: 7.5 }
 const YU_PAV = { x0: -3, x1: 3, z0: -8, z1: -4 }
 // (11/27 지민 결정: 누각 기능 3) 누각 위 전망대: 뒤 길에서 나무 계단 → 누각 뒤 문(높이 4.0) → 안 바닥 → 앞 붉은 두짝문 → 앞 발코니(4.2)에서 큰 목욕탕 내려다봄
 const YU_LOOK = { floor: 4.0, deck: 4.2, stairZ: -13.8, open: 2.8 }
+// (12/01 지민 결정: 2안 판매 창구) 약탕 패 매점을 2층 누각 → 1층 누각 아래칸 붉은 문 자리 창구로 (위칸 전망대는 그대로)
+const YU_STALL = { sill: 1.35, top: 2.95 }
 const YU_BRIDGE = { z: 1.0, w: 2.4, arch: 1.0, lv: 1 }
 const YU_STAIR_W = 2.0
 // (11/25 밤 지민 요청) 계단은 가운데 뚫린 네모(void)를 따라 빙 돌아 올라감
@@ -1037,7 +1039,7 @@ function roomWallPieces(band) {
 }
 prop('jm_yutoya', 'jmYutoya', [YU.x, YU.z], [YU.w, 34, YU.d], {
   collider: false, elevation: TOP, signs: [{ text: '湯灯屋' }],
-  yutoya: { herbShop: true, look: YU_LOOK, lv: YU_LV, wt: YU.wt, base: YU.base, door: YU.door, doorH: YU.doorH, void: YU_VOID, pav: YU_PAV, bridge: YU_BRIDGE,
+  yutoya: { herbShop: true, herbStall: true, look: YU_LOOK, lv: YU_LV, wt: YU.wt, base: YU.base, door: YU.door, doorH: YU.doorH, void: YU_VOID, pav: YU_PAV, bridge: YU_BRIDGE,
     stairs: YU_STAIRS, stairW: YU_STAIR_W, bath: YU_BATH, hallBath: YU_HALL_BATH, lobby: YU_LOBBY, rooms: YU_ROOMS, officeLv: YU_OF, top: true, feastDoor: { x0: YU_FEAST.door.x0, x1: YU_FEAST.door.x1, h: YU_FEAST.door.h }, elev: YU_ELEV, guest: YU_GUEST, floorHoles: YU_FLOOR_HOLES, baseRoom: YU_BASE_ROOM, office: YU_OFFICE, pillars: YU_PILLARS, doma: YU_DOMA, entry: YU_ENTRY, ...yuLayout },
 })
 {
@@ -1127,7 +1129,9 @@ prop('jm_yutoya', 'jmYutoya', [YU.x, YU.z], [YU.w, 34, YU.d], {
         const L = YU_LOOK
         wall('jm_yutoya_pavilion_back_1', at(0, r2(YU_PAV.z0 + 0.15)), [cw, L.floor, 0.3], { elevation: el(YU_LV[0]) })
         wall('jm_yutoya_pavilion_back_1u', at(0, r2(YU_PAV.z0 + 0.15)), [cw, r2(hh - L.floor - L.open), 0.3], { elevation: el(YU_LV[0] + L.floor + L.open) })
-        wall('jm_yutoya_pavilion_front_1', at(0, r2(YU_PAV.z1 - 0.15)), [cw, L.deck, 0.3], { elevation: el(YU_LV[0]) })
+        // (12/01 지민 결정: 2안 판매 창구) 앞 붉은 문 자리 = 약탕 패 창구: 판매대 벽 0 ~ 1.35(판매대 판까지 홀 쪽 0.25 내밂, 점프 1.27로 못 넘음) + 창구 위 벽 2.95 ~ deck
+        wall('jm_yutoya_pavilion_front_1', at(0, r2(YU_PAV.z1 + 0.25 - 0.55 / 2)), [cw, YU_STALL.sill, 0.55], { elevation: el(YU_LV[0]) })
+        wall('jm_yutoya_pavilion_front_1u', at(0, r2(YU_PAV.z1 - 0.15)), [cw, r2(L.deck - YU_STALL.top), 0.3], { elevation: el(YU_LV[0] + YU_STALL.top) })
         wall('jm_yutoya_pavilion_look_floor', at(0, pz), [cw, 0.2, r2(YU_PAV.z1 - YU_PAV.z0 - 0.3)], { elevation: el(YU_LV[0] + L.floor - 0.2) })
         const bw = r2(YU_PAV.x1 - YU_PAV.x0 + 0.4)
         wall('jm_yutoya_pavilion_deck', at(0, r2(YU_PAV.z1 + 0.5)), [bw, 0.4, 1.4], { elevation: el(YU_LV[0] + L.deck - 0.4) })
@@ -1281,7 +1285,8 @@ prop('jm_yutoya', 'jmYutoya', [YU.x, YU.z], [YU.w, 34, YU.d], {
       const cw = r2(YU_GUEST.w + 0.2)
       const skirtW = r2(YU_PAV.x1 - YU_PAV.x0 + 1.6) // 1층 누각 지붕 처마(누각 ±3.7)까지 가리는 밑판 폭
       const shop = { x0: r2(-cw / 2), x1: r2(cw / 2), z0: YU_PAV.z0, z1: YU_PAV.z1, deckH: 1.45, skirtW }
-      prop('jm_yutoya_bath_fx', 'jmYuBath', [YU.x, YU.z], [YU.w, 4, YU.d], { collider: false, elevation: TOP, bath: { y: YU_LV[1], shop } })
+      const stall = { x0: r2(-cw / 2), x1: r2(cw / 2), z0: YU_PAV.z0, z1: YU_PAV.z1, y: YU_LV[0], ...YU_STALL }
+      prop('jm_yutoya_bath_fx', 'jmYuBath', [YU.x, YU.z], [YU.w, 4, YU.d], { collider: false, elevation: TOP, bath: { y: YU_LV[1], stall, shop } })
       wall('jm_yutoya_herb_deck', at(0, r2((shop.z0 - 0.78 + shop.z1) / 2)), [cw, shop.deckH, r2(shop.z1 - shop.z0 + 0.78)], { elevation: el(YU_LV[1]) })
       wall('jm_yutoya_herb_skirt', at(0, r2(shop.z0 - 0.3)), [skirtW, shop.deckH, 0.2], { elevation: el(YU_LV[1]) })
     }
