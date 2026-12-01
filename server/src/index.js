@@ -19,7 +19,9 @@ let realtime = null
 // 다른 기기에서 로그인하면(새 로그인 우선) 그 계정의 멀티 접속도 바로 끊음
 const onSessionReplaced = (userId) => realtime?.kickUser(userId)
 
-const server = createApp({ supabase, allowedOrigins, onSessionReplaced }).listen(port, () => {
+// 멀티 접속 HTTP 폴링 (WebSocket이 배포 앞단에서 막힐 때, realtime.js 주석)
+const realtimePoll = () => realtime?.poll
+const server = createApp({ supabase, allowedOrigins, onSessionReplaced, realtimePoll }).listen(port, () => {
   console.log(`[scenewalk-api] http://localhost:${port}  (허용 화면 주소: ${allowedOrigins.join(', ')})`)
 })
 

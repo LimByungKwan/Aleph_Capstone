@@ -83,8 +83,9 @@ async function rpc(db, name, args) {
  * @param {string[]} deps.allowedOrigins 화면 주소 (CORS)
  * @param {object} [deps.limits] 로그인 시도 제한 (테스트에서 작게 바꿔 씀)
  * @param {(userId: string) => void} [deps.onSessionReplaced] 다른 기기의 로그인을 끊었을 때 (멀티 접속에서 그 계정 연결을 바로 끊음)
+ * @param {() => any} [deps.realtimePoll] 멀티 접속 HTTP 폴링 (realtime.js의 poll — 서버가 뜬 뒤에 생겨서 함수로 받음)
  */
-export function createApp({ supabase, allowedOrigins = [], limits = {}, onSessionReplaced = () => {} }) {
+export function createApp({ supabase, allowedOrigins = [], limits = {}, onSessionReplaced = () => {}, realtimePoll = () => null }) {
   const app = express()
 
   // 로그인 시도 제한 (rateLimit.js 주석 참고)
@@ -173,6 +174,18 @@ export function createApp({ supabase, allowedOrigins = [], limits = {}, onSessio
 
   // ── 상태 확인 (Render 헬스 체크, 시연 전 서버 깨우기) ──
   app.get('/health', (_req, res) => res.json({ ok: true }))
+
+  // ── 멀티 접속 HTTP 폴링 (12/01: WebSocket의 서버 → 화면 방향이 배포 앞단에서 막힐 때 화면이 바꿔 붙음, realtime.js 주석) ──
+  app.post('/realtime/poll', (req, res) => {
+    const r = realtimePoll()?.open(req) ?? { status: 503 }
+    if (r.status !== 200) return res.status(r.status).json({ error: { code: r.status === 403 ? 'FORBIDDEN' : 'UNAVAILABLE', message: '멀티 접속을 열 수 없어요.' } })
+    res.json(r.body)
+  })
+  app.post('/realtime/poll/:sid', (req, res) => {
+    const r = realtimePoll()?.exchange(String(req.params.sid), req.body, req.headers.origin) ?? { status: 404 }
+    if (r.status !== 200) return res.status(404).json({ error: { code: 'NOT_FOUND', message: '멀티 접속이 끊겼어요.' } })
+    res.set('Cache-Control', 'no-store').json(r.body)
+  })
 
   // ── 회원가입 · 로그인 ──
   app.post('/auth/signup', async (req, res) => {

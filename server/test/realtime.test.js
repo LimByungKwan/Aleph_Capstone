@@ -137,6 +137,65 @@ describe('배포 설정(allowGuests: false): 로그인한 계정만 접속', () 
     ws.close()
     await closed
   })
+
+  // 12/01: 배포 앞단에서 WebSocket의 서버 → 화면 방향이 막힐 때 화면이 HTTP 폴링으로 바꿔 붙음
+  const req = (origin = ORIGIN) => ({ headers: { origin }, socket: { remoteAddress: '127.0.0.1' } })
+  const pollUntil = async (sid, { send = [], type = null, ms = 1000 } = {}) => {
+    const got = []
+    let first = true
+    const end = Date.now() + ms
+    while (Date.now() < end) {
+      const r = rt.poll.exchange(sid, { in: first ? send.map((m) => JSON.stringify(m)) : [] }, ORIGIN)
+      first = false
+      if (r.status !== 200) return { got, status: r.status }
+      got.push(...r.body.out.map((t) => JSON.parse(t)))
+      if (r.body.close) return { got, close: r.body.close }
+      if (type && got.some((m) => m.t === type)) return { got }
+      await new Promise((res) => setTimeout(res, 10))
+    }
+    return { got }
+  }
+
+  test('HTTP 폴링: 등록 안 된 사이트는 403, 토큰 없으면 4005로 끊음 (WebSocket과 같은 규칙)', async () => {
+    assert.equal(rt.poll.open(req('https://evil.example')).status, 403)
+    const { body } = rt.poll.open(req())
+    const r = await pollUntil(body.sid, { send: [{ t: 'hello' }] })
+    assert.equal(r.close.code, 4005)
+    assert.equal(rt.poll.exchange(body.sid, { in: [] }, ORIGIN).status, 404) // 끊긴 뒤에는 없는 접속
+    assert.equal(rt.count(), 0)
+  })
+
+  test('HTTP 폴링 사람과 WebSocket 사람이 서로 보이고, 움직임·채팅이 오가고, close로 나감', async () => {
+    const ws = await hello(GOOD)
+    assert.equal(await ws.welcome, true)
+    const wsInbox = []
+    ws.ws.on('message', (raw) => wsInbox.push(JSON.parse(raw.toString())))
+
+    const { body } = rt.poll.open(req())
+    const w = await pollUntil(body.sid, { send: [{ t: 'hello', token: ADMIN }], type: 'welcome' })
+    const welcome = w.got.find((m) => m.t === 'welcome')
+    assert.equal(welcome.peers.length, 1) // WebSocket 사람이 보임
+    assert.equal(rt.count(), 2)
+
+    rt.poll.exchange(body.sid, { in: [JSON.stringify({ t: 'move', p: [1, 1, 1], r: 0, s: 1, g: true }), JSON.stringify({ t: 'chat', text: '안녕' })] }, ORIGIN)
+    const deadline = Date.now() + 1000
+    while (Date.now() < deadline && !(wsInbox.some((m) => m.t === 'state') && wsInbox.some((m) => m.t === 'chat'))) await new Promise((r) => setTimeout(r, 10))
+    assert.ok(wsInbox.some((m) => m.t === 'join' && m.peer.id === welcome.id))
+    assert.ok(wsInbox.some((m) => m.t === 'state' && m.s[0][0] === welcome.id))
+    assert.ok(wsInbox.some((m) => m.t === 'chat' && m.text === '안녕'))
+
+    ws.ws.send(JSON.stringify({ t: 'chat', text: '반가워' }))
+    const back = await pollUntil(body.sid, { type: 'chat' })
+    assert.ok(back.got.some((m) => m.t === 'chat' && m.text === '반가워'))
+
+    const bye = rt.poll.exchange(body.sid, { in: [], close: true }, ORIGIN)
+    assert.equal(bye.body.close.code, 1000)
+    await new Promise((r) => setTimeout(r, 20))
+    assert.ok(wsInbox.some((m) => m.t === 'leave' && m.id === welcome.id))
+    assert.equal(rt.count(), 1)
+    ws.ws.close()
+    await ws.closed
+  })
 })
 
 describe('멀티 접속', () => {
