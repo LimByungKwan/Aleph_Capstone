@@ -222,7 +222,7 @@ function Board({ B, y, first, slots }) {
 export function JmYuWish({ item }) {
   const W = item.wish // { y, boards: [{ a: [x, z], b: [x, z], n: [nx, nz], cols }], desk: { x, z } } 여관 가운데 기준 로컬
   const y = W.y
-  const boards = W.boards
+  const boards = W.boards ?? [] // (데이터가 아직 옛 모양이어도 화면 전체가 멈추지 않게)
   const firsts = boards.reduce((acc, B, k) => [...acc, k ? acc[k - 1] + ROWS * boards[k - 1].cols : 0], [])
   const dx = W.desk.x
   const dz = W.desk.z
