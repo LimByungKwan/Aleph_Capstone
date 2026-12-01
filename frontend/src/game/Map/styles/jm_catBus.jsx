@@ -282,6 +282,36 @@ function tailGeometry() {
   return { tail, tailRings }
 }
 
+// 머리 타원 반지름 (머리 그룹 좌표). headX = 앞쪽 곡면의 x, headZ = 옆 곡면의 z (12/01: 얼굴 부품을 곡면에 붙이려고)
+const HX = 0.55
+const HY = 0.78
+const HZ = W / 2 - 0.02
+const headX = (y, z) => HX * Math.sqrt(Math.max(0, 1 - (y / HY) ** 2 - (z / HZ) ** 2))
+const headZ = (x, y) => HZ * Math.sqrt(Math.max(0, 1 - (x / HX) ** 2 - (y / HY) ** 2))
+// 곡면 법선의 수평 방향으로 로컬 +x를 돌리는 y회전
+const faceYaw = (x, z) => Math.atan2(-(z / HZ ** 2), x / HX ** 2)
+
+// 웃는 입을 머리 곡면 위에 휘어 붙인 모양 (반달 + 짙은 윗선). 좌표는 머리 그룹 기준
+function grinOnHead(w, h, y0) {
+  const shape = grinShape(w, h) // 이미 ShapeGeometry
+  const p = shape.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const z = p.getX(i)
+    const y = p.getY(i) + y0
+    p.setXYZ(i, headX(y, z) + 0.01, y, z)
+  }
+  shape.computeVertexNormals()
+  const pts = []
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16
+    const z = -w / 2 + w * t
+    const y = y0 + 0.24 * h * t * (1 - t)
+    pts.push(new THREE.Vector3(headX(y, z) + 0.016, y, z))
+  }
+  const line = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.014, 6, false)
+  return { grin: shape, grinLine: line }
+}
+
 // 앞 = +x. 정류장 쪽(문) = -z
 function CatBusMesh({ mats, legs, door, bob }) {
   const geo = useMemo(
@@ -293,7 +323,9 @@ function CatBusMesh({ mats, legs, door, bob }) {
       winFrame: archWindow(0.76, 0.76),
       door: archWindow(0.78, 1.15),
       doorFrame: archWindow(0.92, 1.29),
-      grin: grinShape(1.05, 0.34),
+      ...grinOnHead(0.82, 0.3, -0.2),
+      // 단위 구의 위쪽 모자 부분을 먼저 뒤로 기울인 뒤 타원으로 늘림 → 머리 곡면과 정확히 겹침 (메시를 돌리면 타원이 어긋남)
+      cap: new THREE.SphereGeometry(1, 28, 10, 0, Math.PI * 2, 0, 0.95).rotateZ(0.22),
       ...tailGeometry(),
     }),
     [],
@@ -348,70 +380,81 @@ function CatBusMesh({ mats, legs, door, bob }) {
         </mesh>
       </group>
 
-      {/* 머리: 밝은 주황 얼굴 + 갈색 덮개(이마) + 귀 */}
+      {/* 머리: 밝은 주황 얼굴 + 갈색 이마 털 + 귀. (12/01) 얼굴 부품을 머리 타원 곡면(headX/headZ)에 맞춰 붙임 — 떠 있던 입·눈·주둥이·볼 털·귀 정리 */}
       <group position={[front, BODY_Y + 0.75, 0]}>
-        <mesh material={mats.furLight} scale={[0.55, 0.78, W / 2 - 0.02]}>
-          <sphereGeometry args={[1, 20, 14]} />
+        <mesh material={mats.furLight} scale={[HX, HY, HZ]}>
+          <sphereGeometry args={[1, 28, 20]} />
         </mesh>
-        {/* 이마 갈색 털 (12/01: 헬멧처럼 보여 납작하게 + 뒤로 물림) */}
-        <mesh material={mats.brown} position={[-0.14, 0.38, 0]} rotation={[0, 0, -0.45]} scale={[0.52, 0.42, W / 2 - 0.04]}>
-          <sphereGeometry args={[1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        </mesh>
-        {/* 볼 털 다발 (양옆으로 뾰족뾰족) + 크림색 주둥이 */}
-        {[-1, 1].map((s) =>
-          [0, 1, 2].map((k) => (
-            <mesh key={`c${s}${k}`} material={mats.furLight} position={[0.05 - k * 0.12, -0.2 - k * 0.12, s * (W / 2 - 0.12)]} rotation={[s * (1.2 + k * 0.25), 0, 0.6 + k * 0.2]} scale={[0.12, 0.34, 0.12]}>
-              <coneGeometry args={[1, 1, 5]} />
-            </mesh>
-          )),
-        )}
+        {/* 이마·정수리 갈색 털: 머리와 같은 타원을 1.5% 크게, 위쪽 모자 부분만 → 뒤로 기울여 얼굴은 비움 */}
+        <mesh geometry={geo.cap} material={mats.brown} scale={[HX * 1.015, HY * 1.015, HZ * 1.015]} />
+        {/* 귀: 밑면이 정수리 곡면에 앉게 */}
         {[-1, 1].map((s) => (
-          <mesh key={`m${s}`} material={mats.cream} position={[0.44, -0.12, s * 0.17]} scale={[0.14, 0.13, 0.18]}>
-            <sphereGeometry args={[1, 14, 10]} />
+          <group key={s} position={[-0.05, 0.86, s * 0.5]} rotation={[s * 0.3, 0, -0.15]}>
+            <mesh material={mats.brown} scale={[0.3, 0.5, 0.28]}>
+              <coneGeometry args={[1, 1, 4]} />
+            </mesh>
+            <mesh material={mats.pink} position={[0.1, -0.03, 0]} scale={[0.16, 0.32, 0.15]}>
+              <coneGeometry args={[1, 1, 4]} />
+            </mesh>
+          </group>
+        ))}
+        {/* 눈: 곡면 위 자리에 놓고 곡면이 향하는 쪽을 보게 (갈색 테 + 노란 눈 + 세로 눈동자 + 반짝임) */}
+        {[-1, 1].map((s) => {
+          const ey = 0.2
+          const ez = s * 0.44
+          const ex = headX(ey, ez)
+          return (
+            <group key={s} position={[ex - 0.025, ey, ez]} rotation={[0, faceYaw(ex, ez), 0.12]}>
+              <mesh material={mats.brownDark} scale={[0.06, 0.27, 0.27]}>
+                <sphereGeometry args={[1, 18, 14]} />
+              </mesh>
+              <mesh material={mats.eye} position={[0.025, 0, 0]} scale={[0.065, 0.24, 0.24]}>
+                <sphereGeometry args={[1, 18, 14]} />
+              </mesh>
+              <mesh material={mats.pupil} position={[0.075, 0, 0]} scale={[0.02, 0.17, 0.035]}>
+                <sphereGeometry args={[1, 10, 8]} />
+              </mesh>
+              <mesh material={mats.glint} position={[0.082, 0.08, 0.06]} scale={[0.012, 0.045, 0.045]}>
+                <sphereGeometry args={[1, 8, 6]} />
+              </mesh>
+            </group>
+          )
+        })}
+        {/* 볼 털 다발: 밑동이 옆 곡면에 박히고 바깥·뒤로 뻗음 */}
+        {[-1, 1].map((s) =>
+          [0, 1, 2].map((k) => {
+            const x = 0.12 - k * 0.14
+            const y = -0.22 - k * 0.12
+            return (
+              <mesh key={`c${s}${k}`} material={mats.furLight} position={[x, y, s * (headZ(x, y) - 0.04)]} rotation={[s * (Math.PI / 2 - 0.35), 0, 0.5 + k * 0.15]} scale={[0.1, 0.28, 0.1]}>
+                <coneGeometry args={[1, 1, 5]} />
+              </mesh>
+            )
+          }),
+        )}
+        {/* 크림색 주둥이 (곡면에 반쯤 묻힘) + 분홍 코 */}
+        {[-1, 1].map((s) => (
+          <mesh key={`m${s}`} material={mats.cream} position={[headX(-0.1, s * 0.15) - 0.08, -0.1, s * 0.15]} scale={[0.13, 0.12, 0.16]}>
+            <sphereGeometry args={[1, 16, 12]} />
           </mesh>
         ))}
-        {[-1, 1].map((s) => (
-          <group key={s} position={[-0.2, 0.92, s * 0.62]} rotation={[s * 0.25, 0, -0.2]}>
-            <mesh material={mats.brown} scale={[0.32, 0.5, 0.3]}>
-              <coneGeometry args={[1, 1, 4]} />
-            </mesh>
-            <mesh material={mats.pink} position={[0.1, -0.04, 0]} scale={[0.18, 0.34, 0.17]}>
-              <coneGeometry args={[1, 1, 4]} />
-            </mesh>
-          </group>
-        ))}
-        {/* 눈: 갈색 테 + 노란 큰 눈(스스로 빛남 = 전조등) + 세로로 가는 눈동자 */}
-        {[-1, 1].map((s) => (
-          <group key={s} position={[0.4, 0.2, s * 0.5]} rotation={[0, s * 0.45, 0]}>
-            <mesh material={mats.brownDark} scale={[0.06, 0.27, 0.27]}>
-              <sphereGeometry args={[1, 16, 12]} />
-            </mesh>
-            <mesh material={mats.eye} position={[0.03, 0, 0]} scale={[0.07, 0.24, 0.24]}>
-              <sphereGeometry args={[1, 16, 12]} />
-            </mesh>
-            <mesh material={mats.pupil} position={[0.09, 0, 0]} scale={[0.02, 0.17, 0.035]}>
-              <sphereGeometry args={[1, 10, 8]} />
-            </mesh>
-            {/* 눈 반짝임 (12/01) */}
-            <mesh material={mats.glint} position={[0.1, 0.08, s * -0.07]} scale={[0.015, 0.045, 0.045]}>
-              <sphereGeometry args={[1, 8, 6]} />
-            </mesh>
-          </group>
-        ))}
-        {/* 분홍 코 + 활짝 웃는 하얀 입(윗선은 짙은 갈색) + 수염 */}
-        <mesh material={mats.pink} position={[0.55, -0.06, 0]} rotation={[0, 0, -Math.PI / 2]} scale={[0.07, 0.06, 0.09]}>
+        <mesh material={mats.pink} position={[headX(0.0, 0) + 0.01, 0.0, 0]} rotation={[0, 0, -Math.PI / 2]} scale={[0.07, 0.06, 0.09]}>
           <coneGeometry args={[1, 1, 3]} />
         </mesh>
-        <mesh geometry={geo.grin} material={mats.teeth} position={[0.5, -0.2, 0]} rotation={[0, Math.PI / 2, 0]} />
-        <mesh material={mats.brownDark} position={[0.505, -0.2, 0]} rotation={[0, Math.PI / 2, 0]} scale={[1.07, 0.03, 1]}>
-          <planeGeometry args={[1, 1]} />
-        </mesh>
+        {/* 활짝 웃는 입: 곡면을 따라 휜 하얀 반달 + 윗선 (geo.grin/grinLine은 머리 좌표로 만듦) */}
+        <mesh geometry={geo.grin} material={mats.teeth} />
+        <mesh geometry={geo.grinLine} material={mats.brownDark} />
+        {/* 수염: 주둥이 옆에서 바깥·뒤로 */}
         {[-1, 1].map((s) =>
-          [0, 1, 2].map((k) => (
-            <mesh key={`${s}${k}`} material={mats.brownDark} position={[0.3, 0.02 - k * 0.07, s * 0.78]} rotation={[0, s * 0.9, (k - 1) * 0.18]} scale={[0.32, 0.012, 0.012]}>
-              <boxGeometry args={[1, 1, 1]} />
-            </mesh>
-          )),
+          [0, 1, 2].map((k) => {
+            const y = -0.06 - k * 0.06
+            const wz = 0.5 // 수염 가운데: 볼 옆 곡면 바로 앞 (입 위를 긋지 않게)
+            return (
+              <mesh key={`${s}${k}`} material={mats.brownDark} position={[headX(y, wz) + 0.03, y, s * wz]} rotation={[0, -s * 1.35, (1 - k) * 0.15]} scale={[0.42, 0.012, 0.012]}>
+                <boxGeometry args={[1, 1, 1]} />
+              </mesh>
+            )
+          }),
         )}
       </group>
 
