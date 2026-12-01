@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SceneWalk AI 최종 발표</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  --bg:#080C18; --bg2:#0E1426; --card:#131B31; --card2:#18223D; --line:#24304F;
+  --tx:#EEF2FF; --mut:#94A0BF; --dim:#5F6B8A;
+  --a1:#7C5CFF; --a2:#22D3EE; --ok:#34D399; --warn:#FBBF24;
+  --kp:#FF4FA0; --dr:#F2B33D; --an:#FF8A4C; --dt:#B794F6;
+}
+@page{size:1920px 1080px;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--tx);font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.slide{width:1920px;height:1080px;position:relative;overflow:hidden;page-break-after:always;break-after:page;
+  background:radial-gradient(1200px 700px at 105% -10%,rgba(124,92,255,.16),transparent 60%),radial-gradient(900px 600px at -10% 110%,rgba(34,211,238,.10),transparent 60%),var(--bg);
+  padding:88px 112px 96px}
+.slide:last-child{page-break-after:auto;break-after:auto}
+.eyebrow{font-size:22px;font-weight:700;letter-spacing:.18em;color:var(--a2);text-transform:uppercase;display:flex;align-items:center;gap:14px}
+.eyebrow b{display:inline-flex;width:40px;height:40px;border-radius:10px;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--a1),var(--a2));color:#fff;font-size:20px;letter-spacing:0}
+h1{font-size:64px;font-weight:800;letter-spacing:-.025em;line-height:1.15;margin-top:18px}
+h1 em{font-style:normal;background:linear-gradient(90deg,#A898FF,var(--a2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:28px;color:var(--mut);margin-top:16px;line-height:1.5;font-weight:500}
+.foot{position:absolute;left:112px;right:112px;bottom:36px;display:flex;justify-content:space-between;font-size:18px;color:var(--dim);font-weight:600;letter-spacing:.02em}
+.foot .src{max-width:1450px;font-weight:500}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:24px;padding:32px}
+.tag{display:inline-flex;align-items:center;gap:8px;font-size:18px;font-weight:700;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--mut)}
+.tag.ok{color:var(--ok);border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.08)}
+.tag.plan{color:var(--warn);border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.08)}
+.k{font-weight:800;color:var(--tx)}
+.mut{color:var(--mut)}
+.grid{display:grid;gap:28px}
+img.shot{width:100%;height:100%;object-fit:cover;border-radius:18px;display:block;border:1px solid var(--line)}
+.cap{position:absolute;left:14px;bottom:14px;font-size:17px;font-weight:700;background:rgba(8,12,24,.82);padding:6px 12px;border-radius:8px;color:#fff}
+.fig{position:relative;border-radius:18px;overflow:hidden}
+ul.b{list-style:none}
+ul.b li{position:relative;padding-left:26px;font-size:25px;line-height:1.5;color:#D5DCF0;margin:8px 0}
+ul.b li::before{content:"";position:absolute;left:4px;top:15px;width:9px;height:9px;border-radius:3px;background:var(--acc,var(--a2))}
+ul.b li b{color:#fff}
+/* video marker */
+.vid{display:flex;align-items:center;gap:18px;padding:16px 26px 16px 18px;border-radius:18px;border:2px dashed var(--acc);background:rgba(255,255,255,.03)}
+.vid .play{width:56px;height:56px;border-radius:50%;background:var(--acc);display:flex;align-items:center;justify-content:center;flex:none}
+.vid .play::after{content:"";border-left:20px solid #0B0F1D;border-top:12px solid transparent;border-bottom:12px solid transparent;margin-left:5px}
+.vid .t1{font-size:22px;font-weight:800;color:var(--acc)}
+.vid .t2{font-size:18px;color:var(--mut);margin-top:2px}
+/* zone slide */
+.zone{display:grid;grid-template-columns:700px 1fr;gap:52px;height:896px}
+.zone .right{display:flex;flex-direction:column;gap:18px;height:896px}
+.zone ul.b li{font-size:22px;line-height:1.45;margin:6px 0}
+.zone .left{display:flex;flex-direction:column}
+.zone h1{font-size:54px}
+.zchip{display:inline-flex;align-items:center;gap:10px;font-size:20px;font-weight:800;color:var(--acc);letter-spacing:.12em}
+.zchip i{width:14px;height:14px;border-radius:4px;background:var(--acc)}
+.owner{font-size:22px;color:var(--mut);margin-top:10px;font-weight:600}
+.kpis{display:flex;gap:16px;margin-top:auto}
+.kpi{flex:1;padding:20px 22px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+.kpi .n{font-size:40px;font-weight:800;color:var(--acc);letter-spacing:-.02em;line-height:1.1}
+.kpi .l{font-size:18px;color:var(--mut);margin-top:6px;line-height:1.35}
+.real{margin-top:16px;padding:18px 22px;border-radius:16px;background:rgba(255,255,255,.04);border-left:5px solid var(--acc);font-size:21px;line-height:1.5;color:#D5DCF0}
+.real b{color:#fff}
+.zgrid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1.25fr 1fr;gap:18px;flex:1;min-height:0}
+.zgrid .big{grid-column:1/3}
+/* pipeline */
+.pipe{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px}
+.pipe span{font-size:18px;font-weight:700;padding:7px 12px;border-radius:9px;background:#0B1122;border:1px solid var(--line);color:#CBD5F0;font-family:"Pretendard Variable",monospace}
+.pipe span.hl{border-color:var(--acc);color:#fff;background:rgba(124,92,255,.14)}
+.pipe i{font-style:normal;color:var(--dim);font-size:20px}
+/* metric tiles */
+.mt{padding:26px 28px;border-radius:22px;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);position:relative}
+.mt .who{position:absolute;right:20px;top:20px;font-size:16px;font-weight:800;padding:4px 10px;border-radius:8px;color:#0B0F1D}
+.mt .what{font-size:21px;color:var(--mut);font-weight:600;padding-right:70px;line-height:1.35}
+.mt .ba{display:flex;align-items:baseline;gap:12px;margin-top:14px;white-space:nowrap}
+.mt .ba .b{font-size:30px;color:var(--dim);font-weight:700;text-decoration:line-through;text-decoration-thickness:2px}
+.mt .ba .ar{font-size:26px;color:var(--dim)}
+.mt .ba .a{font-size:52px;font-weight:800;letter-spacing:-.02em;color:#fff}
+.mt .how{font-size:18px;color:#AEB8D3;margin-top:10px;line-height:1.4}
+.w-sg{background:var(--kp)}.w-dr{background:var(--dr)}.w-an{background:var(--an)}.w-dt{background:var(--dt)}
+/* arch */
+.box{border-radius:20px;border:1.5px solid var(--line);background:var(--card);padding:22px 24px}
+.box h4{font-size:24px;font-weight:800;margin-bottom:6px}
+.box .host{font-size:16px;font-weight:800;letter-spacing:.1em;color:var(--a2);text-transform:uppercase}
+.box p{font-size:18px;color:var(--mut);line-height:1.45;margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips span{font-size:16px;font-weight:700;padding:5px 10px;border-radius:8px;background:#0B1122;border:1px solid var(--line);color:#CBD5F0}
+</style>
+</head>
+<body>
+
+<!-- 1. COVER -->
+<section class="slide" style="padding:0">
+  <img src="img/live_map.jpg" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55">
+  <div style="position:absolute;inset:0;background:linear-gradient(90deg,#080C18 0%,rgba(8,12,24,.94) 38%,rgba(8,12,24,.35) 75%,rgba(8,12,24,.2) 100%)"></div>
+  <div style="position:absolute;left:120px;top:150px;width:1100px">
+    <div class="eyebrow">SKT ALEPH · Capstone Final</div>
+    <div style="font-size:132px;font-weight:900;letter-spacing:-.04em;line-height:1;margin-top:34px">SceneWalk <span style="background:linear-gradient(90deg,#A898FF,#22D3EE);-webkit-background-clip:text;background-clip:text;color:transparent">AI</span></div>
+    <div style="font-size:44px;font-weight:700;margin-top:34px;line-height:1.35;letter-spacing:-.02em">가상 콘텐츠 체험을 <span style="color:var(--a2)">실제 관광</span>으로 잇는<br>AI 기반 웹 3D 관광 플랫폼</div>
+    <div style="display:flex;gap:12px;margin-top:40px;flex-wrap:wrap">
+      <span class="tag" style="color:var(--kp)">K-POP</span><span class="tag" style="color:var(--dr)">영화·드라마</span><span class="tag" style="color:var(--an)">애니메이션</span><span class="tag" style="color:var(--dt)">데이트 코스</span>
+    </div>
+  </div>
+  <div style="position:absolute;left:120px;bottom:90px;font-size:24px;color:var(--mut);line-height:1.7">
+    <div><b style="color:#fff">팀원</b>&nbsp;&nbsp;박성근 · 임병관 · 지민 · 혜진</div>
+    <div><b style="color:#fff">서비스</b>&nbsp;&nbsp;aleph-capstone.vercel.app&nbsp;&nbsp;·&nbsp;&nbsp;github.com/LimByungKwan/Aleph_Capstone</div>
+  </div>
+  <div style="position:absolute;right:60px;bottom:40px;font-size:17px;color:#C9D2EA;background:rgba(8,12,24,.7);padding:6px 12px;border-radius:8px">실제 서비스 화면 · 맵 전체 보기</div>
+</section>
+
+<!-- 2. 기획 배경 -->
+<section class="slide">
+  <div class="eyebrow"><b>01</b>기획 배경</div>
+  <h1>작품 속 그 장소, <em>가 보기 전에 먼저 걸어 볼 수 없을까?</em></h1>
+  <p class="lead">드라마·애니·K-POP을 보고 촬영지와 성지를 찾아가는 ‘콘텐츠 관광’은 이제 하나의 여행 방식입니다.<br>하지만 실제 방문까지 가는 길에는 세 가지 벽이 있습니다.</p>
+  <div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:56px">
+    <div class="card" style="--acc:var(--kp)">
+      <div style="font-size:60px;font-weight:900;color:var(--kp);line-height:1">①</div>
+      <div style="font-size:34px;font-weight:800;margin-top:20px">정보가 흩어져 있다</div>
+      <p style="font-size:24px;color:var(--mut);margin-top:14px;line-height:1.55">작품 → 장소 → 주소·교통을<br>블로그와 지도 앱에서 직접 이어 붙여야 함</p>
+    </div>
+    <div class="card">
+      <div style="font-size:60px;font-weight:900;color:var(--dr);line-height:1">②</div>
+      <div style="font-size:34px;font-weight:800;margin-top:20px">가 보기 전엔 모른다</div>
+      <p style="font-size:24px;color:var(--mut);margin-top:14px;line-height:1.55">분위기·동선을 미리 체험할 수 없고,<br>근정전 어좌·경회루 2층처럼 <b style="color:#fff">들어갈 수 없는 곳</b>도 있음</p>
+    </div>
+    <div class="card">
+      <div style="font-size:60px;font-weight:900;color:var(--an);line-height:1">③</div>
+      <div style="font-size:34px;font-weight:800;margin-top:20px">보고 끝난다</div>
+      <p style="font-size:24px;color:var(--mut);margin-top:14px;line-height:1.55">혼자 소비하는 콘텐츠 경험이<br>함께하는 체험·실제 방문으로 이어지지 않음</p>
+    </div>
+  </div>
+  <div style="margin-top:52px;display:flex;align-items:center;gap:28px;font-size:30px;font-weight:700">
+    <span class="tag" style="font-size:22px;padding:10px 18px">우리의 답</span>
+    <span>설치 없는 <span style="color:var(--a2)">웹 3D</span>로 미리 걷고 · <span style="color:#A898FF">AI 가이드</span>가 길을 짜 주고 · <span style="color:var(--ok)">실제 장소</span>로 이어 준다</span>
+  </div>
+  <div class="foot"><span>SceneWalk AI</span><span>02</span></div>
+</section>
+
+<!-- 3. 문제 정의 & 솔루션 -->
+<section class="slide">
+  <div class="eyebrow"><b>02</b>문제 정의 및 솔루션</div>
+  <h1>4가지 문제 → <em>4가지 핵심 기능</em></h1>
+  <div style="margin-top:44px;display:grid;grid-template-columns:420px 70px 1fr 420px;row-gap:20px;align-items:stretch">
+    <div class="mut" style="font-size:20px;font-weight:800;letter-spacing:.1em">PROBLEM</div><div></div>
+    <div class="mut" style="font-size:20px;font-weight:800;letter-spacing:.1em">SOLUTION</div>
+    <div class="mut" style="font-size:20px;font-weight:800;letter-spacing:.1em;padding-left:28px">구현 근거</div>
+  </div>
+  <div style="display:grid;grid-template-columns:420px 70px 1fr 420px;row-gap:18px;margin-top:12px">
+    <div class="card" style="padding:24px 28px;font-size:27px;font-weight:700">어디부터 가야 할지 모름</div>
+    <div style="display:flex;align-items:center;justify-content:center;font-size:40px;color:var(--a2)">→</div>
+    <div class="card" style="padding:24px 28px;border-color:rgba(124,92,255,.5)"><div style="font-size:28px;font-weight:800">AI 가이드 ‘루미’ 코스 추천</div><div class="mut" style="font-size:21px;margin-top:6px">취향 한 문장 → 걷는 순서까지 정한 코스 + 지도 안내</div></div>
+    <div style="padding:24px 28px;font-size:21px;color:#C9D2EA;line-height:1.5">LangGraph 5단계 파이프라인<br>장소 데이터 <b>40곳</b> 안에서만 추천</div>
+
+    <div class="card" style="padding:24px 28px;font-size:27px;font-weight:700">가 보기 전엔 분위기를 모름</div>
+    <div style="display:flex;align-items:center;justify-content:center;font-size:40px;color:var(--a2)">→</div>
+    <div class="card" style="padding:24px 28px;border-color:rgba(124,92,255,.5)"><div style="font-size:28px;font-weight:800">웹 3D 테마 월드 4개 구역</div><div class="mut" style="font-size:21px;margin-top:6px">브라우저만으로 명장면·촬영지를 3인칭/1인칭으로 걷기</div></div>
+    <div style="padding:24px 28px;font-size:21px;color:#C9D2EA;line-height:1.5">React Three Fiber + Rapier 물리<br>Vercel 배포, 설치 0</div>
+
+    <div class="card" style="padding:24px 28px;font-size:27px;font-weight:700">체험이 방문으로 안 이어짐</div>
+    <div style="display:flex;align-items:center;justify-content:center;font-size:40px;color:var(--a2)">→</div>
+    <div class="card" style="padding:24px 28px;border-color:rgba(124,92,255,.5)"><div style="font-size:28px;font-weight:800">실제 장소 연결 + 스탬프·쿠폰</div><div class="mut" style="font-size:21px;margin-top:6px">가상 장소마다 실제 성지·촬영지·가게 정보와 지도 링크</div></div>
+    <div style="padding:24px 28px;font-size:21px;color:#C9D2EA;line-height:1.5">K-POP 5곳 TourAPI 확인 · 명장면 6곳<br>성지 정보 · 내 근처 실제 장소 찾기</div>
+
+    <div class="card" style="padding:24px 28px;font-size:27px;font-weight:700">혼자 보고 끝나는 콘텐츠</div>
+    <div style="display:flex;align-items:center;justify-content:center;font-size:40px;color:var(--a2)">→</div>
+    <div class="card" style="padding:24px 28px;border-color:rgba(124,92,255,.5)"><div style="font-size:28px;font-weight:800">실시간 멀티플레이</div><div class="mut" style="font-size:21px;margin-top:6px">같은 공간 탐험 · 말풍선 채팅 · 커플 타로 · 탈것 같이 타기</div></div>
+    <div style="padding:24px 28px;font-size:21px;color:#C9D2EA;line-height:1.5">WebSocket 동기화<br>동시 접속 <b>30명</b> 상한</div>
+  </div>
+  <div class="foot"><span>SceneWalk AI</span><span>03</span></div>
+</section>
+
+<!-- 4. 서비스 구조 & 시나리오 -->
+<section class="slide">
+  <div class="eyebrow"><b>03</b>서비스 구조 및 사용자 시나리오</div>
+  <h1>광장에서 출발해 <em>실제 장소</em>까지</h1>
+  <div style="display:grid;grid-template-columns:1fr 760px;gap:48px;margin-top:40px">
+    <div>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="card" style="display:flex;gap:22px;align-items:center;padding:20px 26px"><div style="font-size:40px;font-weight:900;color:var(--a2);width:56px">1</div><div><div style="font-size:27px;font-weight:800">입장 · 로그인</div><div class="mut" style="font-size:20px;margin-top:2px">Supabase Auth · 순례객 / 사장님 / 관리자 3개 역할</div></div></div>
+        <div class="card" style="display:flex;gap:22px;align-items:center;padding:20px 26px"><div style="font-size:40px;font-weight:900;color:var(--a2);width:56px">2</div><div><div style="font-size:27px;font-weight:800">중앙 광장 · 루미에게 취향 말하기</div><div class="mut" style="font-size:20px;margin-top:2px">“애니 좋아하고 카페도 가고 싶어” → 코스 3곳 + 다음 목적지 거리 표시</div></div></div>
+        <div class="card" style="display:flex;gap:22px;align-items:center;padding:20px 26px"><div style="font-size:40px;font-weight:900;color:var(--a2);width:56px">3</div><div><div style="font-size:27px;font-weight:800">4개 테마 구역 체험</div><div class="mut" style="font-size:20px;margin-top:2px">명장면 · 미니게임 · AI 해설 · 탈것 · 멀티 체험 (워프존 · 전체 지도)</div></div></div>
+        <div class="card" style="display:flex;gap:22px;align-items:center;padding:20px 26px"><div style="font-size:40px;font-weight:900;color:var(--a2);width:56px">4</div><div><div style="font-size:27px;font-weight:800">스탬프 수집 → 쿠폰 발급 → 가게에서 사용</div><div class="mut" style="font-size:20px;margin-top:2px">서버·DB 검증, 중복 스탬프·쿠폰 이중 사용 차단 · 사장님은 홍보문구·통계</div></div></div>
+        <div class="card" style="display:flex;gap:22px;align-items:center;padding:20px 26px;border-color:rgba(52,211,153,.5)"><div style="font-size:40px;font-weight:900;color:var(--ok);width:56px">5</div><div><div style="font-size:27px;font-weight:800">실제 장소 정보 · 지도 링크로 방문 준비</div><div class="mut" style="font-size:20px;margin-top:2px">성지 정보 팻말 · 실제 가게 · 내 근처 실제 장소 찾기</div></div></div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <div class="fig" style="height:430px"><img class="shot" src="img/live_lumi.jpg" style="object-position:50% 85%"><span class="cap">루미 코스 추천 — 배포 AI 서버 응답</span></div>
+      <div class="fig" style="height:300px"><img class="shot" src="img/hub.jpg" style="object-position:50% 60%"><span class="cap">중앙 광장 · 미니맵 · 구역 입장 안내</span></div>
+    </div>
+  </div>
+  <div class="foot"><span>SceneWalk AI</span><span>04</span></div>
+</section>
+
+<!-- 5. K-POP -->
+<section class="slide" style="--acc:var(--kp)">
+  <div class="zone">
+    <div class="left">
+      <div class="eyebrow"><b>04</b>테마 구역 ① </div>
+      <div class="zchip" style="margin-top:22px"><i></i>K-POP ZONE</div>
+      <h1 style="margin-top:8px">SUNGRAY와 함께<br>무대 위로</h1>
+      <div class="owner">담당 · 박성근 (SG)</div>
+      <ul class="b" style="margin-top:22px">
+        <li><b>가상 아이돌 SUNGRAY</b> 공연 돔 · 야외무대 · 팬 포장마차 거리 · 생일카페 · 굿즈샵</li>
+        <li><b>SUNGRAY 오디션</b> 마이크 녹음 / 키보드 → librosa 음정 분석 → LangGraph 심사</li>
+        <li><b>응원봉 리듬 게임</b> · 레코딩 스튜디오 · 구역 소개 컷신</li>
+      </ul>
+      <div class="real"><b>실제 장소 연결</b> 야외무대 ‘실제 장소 안내’ 표지판 → KSPO DOME · 노들섬 · 용마랜드 · 하이커 그라운드 · 케이팝 스퀘어 홍대 <b>5곳</b> (TourAPI 주소·좌표 확인, Google 지도 링크)</div>
+      <div class="kpis" style="margin-top:auto">
+        <div class="kpi"><div class="n">0.6초</div><div class="l">오디션 첫 채점<br>(기존 8.7초)</div></div>
+        <div class="kpi"><div class="n">5곳</div><div class="l">연결된 실제<br>K-POP 명소</div></div>
+      </div>
+    </div>
+    <div class="right"><div class="vid"><div class="play"></div><div><div class="t1">▶ 영상 재생 — K-POP 구역 소개+핵심기능</div><div class="t2">docs/zone-intros · 1분 40초</div></div></div>
+    <div class="zgrid">
+      <div class="fig big"><img class="shot" src="img/kp_dome.jpg" style="object-position:50% 40%"><span class="cap" style="top:14px;bottom:auto">구역 소개 컷신 — SUNGRAY 공연 돔과 가이드 윤슬</span></div>
+      <div class="fig"><img class="shot" src="img/kp_audition.jpg"><span class="cap">오디션 — 음정 따라 부르기</span></div>
+      <div class="fig"><img class="shot" src="img/kp_score.jpg" style="object-position:0 0"><span class="cap">AI 심사 결과 · 구간별 피드백</span></div>
+    </div></div>
+  </div>
+  <div class="foot"><span>SceneWalk AI</span><span>05</span></div>
+</section>
+
+<!-- 6. 영화·드라마 -->
+<section class="slide" style="--acc:var(--dr)">
+  <div class="zone">
+    <div class="left">
+      <div class="eyebrow"><b>04</b>테마 구역 ②</div>
+      <div class="zchip" style="margin-top:22px"><i></i>FILM · DRAMA ZONE</div>
+      <h1 style="margin-top:8px">조선에서 2026년까지,<br>시간을 걷는 궁궐</h1>
+      <div class="owner">담당 · 혜진 (HJ)</div>
+      <ul class="b" style="margin-top:22px">
+        <li><b>실제 경복궁 안내도 기반</b> 광화문~건청궁 배치, 근정전 어좌·경회루 2층을 1인칭으로</li>
+        <li><b>AI 시간 해설사</b> 캡슐을 누르면 3D 해설사 등장 · 자막·목소리 · [더 물어보기] 채팅</li>
+        <li><b>1930 경성거리</b> 전차·증기기관차·인력거 → 북악산 → 해월 드림파크 → 2026 광화문 광장</li>
+        <li><b>광복 프로젝트</b> 증거를 모아 발파하면 모든 접속자 화면에서 총독부 철거 (서버 시각 동기화)</li>
+      </ul>
+      <div class="real"><b>근거 있는 해설</b> 국가유산청·한국관광공사 공식 기록에서만 답하고, 기록에 없으면 추측하지 않음</div>
+      <div class="kpis" style="margin-top:auto">
+        <div class="kpi"><div class="n">22곳×4</div><div class="l">해설 대본<br>(한·영·중·일)</div></div>
+        <div class="kpi"><div class="n">−23%</div><div class="l">경성거리 draw call<br>(최대)</div></div>
+      </div>
+    </div>
+    <div class="right"><div class="vid"><div class="play"></div><div><div class="t1">▶ 영상 재생 — 영화·드라마 구역 소개+핵심기능</div><div class="t2">docs/zone-intros · 1분 24초</div></div></div>
+    <div class="zgrid">
+      <div class="fig big"><img class="shot" src="img/dr_b.jpg" style="transform:scale(1.45);transform-origin:78% 18%"><span class="cap">경회루 — 실제로는 오를 수 없는 2층까지</span></div>
+      <div class="fig"><img class="shot" src="img/d2_63.jpg" style="transform:scale(1.25);transform-origin:40% 30%"><span class="cap">1930 경성역 · 증기기관차 탑승</span></div>
+      <div class="fig"><img class="shot" src="img/d2_19.jpg" style="transform:scale(1.5);transform-origin:70% 10%"><span class="cap">향원정 — 실제 경복궁 배치 기반</span></div>
+    </div></div>
+  </div>
+  <div class="foot"><span>SceneWalk AI</span><span>06</span></div>
+</section>
+
+<!-- 7. 애니메이션 -->
+<section class="slide" style="--acc:var(--an)">
+  <div class="zone">
+    <div class="left">
+      <div class="eyebrow"><b>04</b>테마 구역 ③</div>
+      <div class="zchip" style="margin-top:22px"><i></i>ANIMATION ZONE</div>
+      <h1 style="margin-top:8px">등불이 켜지는<br>온천 마을 「湯灯町」</h1>
+      <div class="owner">담당 · 지민 (JM)</div>
+      <ul class="b" style="margin-top:22px">
+        <li><b>교토풍 온천 거리·운하</b> + 3층 여관 「湯灯屋」, 손님용 엘리베이터 멀티 동기화</li>
+        <li><b>명장면 6곳</b> 비 오는 정류장 · 이끼 숲 연못 · 등나무 숲길 · 붉은 다리 · 산 위 사당 · 숲속 신사</li>
+        <li><b>바다 전차 · 레일바이크</b> 경성역과 연결, 둘이 같이 타기 · 위치 동기화</li>
+        <li><b>입장 컷신 「꺼진 등불」</b> 영상 파일 대신 게임 카메라로 연출한 30초</li>
+      </ul>
+      <div class="real"><b>실제 장소 연결</b> 명장면 팻말에서 E → 실제 성지 정보 · 가게 창에서 관련 장소와 실제 가게 안내</div>
+      <div class="kpis" style="margin-top:auto">
+        <div class="kpi"><div class="n">−44%</div><div class="l">구역 메시 수<br>3,802 → 2,135</div></div>
+        <div class="kpi"><div class="n">6곳</div><div class="l">명장면 · 실제 성지<br>정보 연결</div></div>
+      </div>
+    </div>
+    <div class="right"><div class="vid"><div class="play"></div><div><div class="t1">▶ 영상 재생 — 애니메이션 구역 소개+핵심기능</div><div class="t2">docs/zone-intros · 2분 7초</div></div></div>
+    <div class="zgrid">
+      <div class="fig big"><img class="shot" src="img/an_inn.jpg" style="object-position:50% 45%"><span class="cap">온천 여관 「湯灯屋」 — 입장 컷신</span></div>
+      <div class="fig"><img class="shot" src="img/an_pond.jpg"><span class="cap">명장면 팻말 → 실제 성지 정보</span></div>
+      <div class="fig"><img class="shot" src="img/an_tram.jpg"><span class="cap">바다 전차</span></div>
+    </div></div>
+  </div>
+  <div class="foot"><span>SceneWalk AI</span><span>07</span></div>
+</section>
+
+<!-- 8. 데이트 -->
+<section class="slide" style="--acc:var(--dt)">
+  <div class="zone">
+    <div class="left">
+      <div class="eyebrow"><b>04</b>테마 구역 ④</div>
+      <div class="zchip" style="margin-top:22px"><i></i>DATE COURSE ZONE</div>
+      <h1 style="margin-top:8px">둘이 함께여야<br>완성되는 데이트</h1>
+      <div class="owner">담당 · 임병관 (BK)</div>
+      <ul class="b" style="margin-top:22px">
+        <li><b>커플 타로</b> 두 사람이 각자 질문 카드에 답 → 카드 3장 · 궁합 · RAG 풀이 · 다음 데이트 코스</li>
+        <li><b>커플 멀티</b> 인생네컷 포토존 · 전망대 엘리베이터 · 주간 에피소드 · 골목 편지 협동 퍼즐</li>
+        <li><b>데이트 미션</b> 스탬프 8곳 — 카페 주문, 날개 벽화, 와인 테이스팅, 노을 정자</li>
+      </ul>
+      <div class="real"><b>실제 장소 연결</b> 미션마다 “내 근처에서 실제로 가 보기” — 위치는 서버로 보내지 않고 지도 검색에만 사용</div>
+      <div class="kpis" style="margin-top:auto">
+        <div class="kpi"><div class="n">1.74m→0</div><div class="l">멀티 엘리베이터<br>발판 어긋남</div></div>
+        <div class="kpi"><div class="n">저장 0</div><div class="l">타로 답은 메모리에만,<br>결과 전송 후 삭제</div></div>
+      </div>
+    </div>
+    <div class="right"><div class="vid"><div class="play"></div><div><div class="t1">▶ 영상 재생 — 데이트코스 구역 소개+핵심기능</div><div class="t2">docs/zone-intros · 1분 48초</div></div></div>
+    <div class="zgrid">
+      <div class="fig big"><img class="shot" src="img/dt_result.jpg" style="object-position:50% 30%"><span class="cap">커플 타로 — 두 화면에서 동시에 진행</span></div>
+      <div class="fig"><img class="shot" src="img/dt_lift.jpg"><span class="cap">전망대 엘리베이터 멀티 동기화</span></div>
+      <div class="fig"><img class="shot" src="img/dt_cafe.jpg" style="object-position:50% 30%"><span class="cap">카페 미션 → 데이트 스탬프</span></div>
+    </div></div>
+  </div>
+  <div class="foot"><span>SceneWalk AI</span><span>08</span></div>
+</section>
+
+<!-- 9. AI 시스템 -->
+<section class="slide" style="--acc:var(--a1)">
+  <div class="eyebrow"><b>05</b>AI 시스템 및 핵심 기술</div>
+  <h1>4개의 AI 기능, 공통 원칙은 <em>“지어내지 않는다”</em></h1>
+  <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:36px;gap:24px">
+    <div class="card" style="padding:28px 30px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:30px;font-weight:800">AI 가이드 ‘루미’ 코스 추천</div><span class="tag">BK · FastAPI + LangGraph</span></div>
+      <div class="pipe"><span>understand</span><i>→</i><span>pick <small>규칙 | LLM</small></span><i>→</i><span class="hl">validate</span><i>→</i><span>order</span><i>→</i><span>reply</span></div>
+      <p style="font-size:20px;color:var(--mut);margin-top:14px;line-height:1.5">validate 노드가 <b style="color:#fff">shared/places.json에 있는 장소만</b> 통과 → 맵에 없는 장소 생성 차단 · 걷는 순서로 정렬</p>
+    </div>
+    <div class="card" style="padding:28px 30px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:30px;font-weight:800">커플 타로 RAG</div><span class="tag">BK · LangGraph</span></div>
+      <div class="pipe"><span>analyze A ∥ B</span><i>→</i><span>compare</span><i>→</i><span>draw</span><i>→</i><span>retrieve</span><i>→</i><span>interpret</span><i>⇄</i><span class="hl">guard ≤2</span><i>→</i><span>mission</span></div>
+      <p style="font-size:20px;color:var(--mut);margin-top:14px;line-height:1.5">임베딩 없이 태그·키워드 점수 검색(같은 입력 = 같은 결과) · guard가 단정·공포 문장 차단 · mission에서 루미 코스 그래프 재사용</p>
+    </div>
+    <div class="card" style="padding:28px 30px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:30px;font-weight:800">SUNGRAY 오디션 심사</div><span class="tag">SG · librosa + LangGraph</span></div>
+      <div class="pipe"><span>녹음 / 키 입력</span><i>→</i><span>librosa 음정 추출</span><i>→</i><span>구간 채점</span><i>→</i><span class="hl">LangGraph 심사평</span></div>
+      <p style="font-size:20px;color:var(--mut);margin-top:14px;line-height:1.5">서버 시작 때 음정 분석을 미리 실행(웜업) → 로컬 측정 첫 채점 <b style="color:#fff">8.7초 → 0.6초</b></p>
+    </div>
+    <div class="card" style="padding:28px 30px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:30px;font-weight:800">AI 시간 해설사</div><span class="tag">HJ · 근거 기반 답변</span></div>
+      <div class="pipe"><span>캡슐 호출</span><i>→</i><span>3D 해설사 · 자막 · 음성</span><i>→</i><span>더 물어보기</span><i>→</i><span class="hl">공식 기록 검색</span></div>
+      <p style="font-size:20px;color:var(--mut);margin-top:14px;line-height:1.5">22곳 × 4개 언어 대본 · 기록에 없는 질문(날씨·가격)은 정해진 안내로 답하고 추측하지 않음</p>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:26px">
+    <div style="padding:18px 22px;border-radius:16px;background:rgba(124,92,255,.10);border:1px solid rgba(124,92,255,.35)"><div style="font-size:21px;font-weight:800">입력 안전 필터</div><div class="mut" style="font-size:18px;margin-top:4px;line-height:1.4">욕설·혐오는 LLM 전에 차단(변형 표기 포함), 위기 표현엔 109 안내</div></div>
+    <div style="padding:18px 22px;border-radius:16px;background:rgba(124,92,255,.10);border:1px solid rgba(124,92,255,.35)"><div style="font-size:21px;font-weight:800">요청 제한</div><div class="mut" style="font-size:18px;margin-top:4px;line-height:1.4">IP당 분당 5회 · 하루 40회, 초과 시 429 + 루미 안내</div></div>
+    <div style="padding:18px 22px;border-radius:16px;background:rgba(124,92,255,.10);border:1px solid rgba(124,92,255,.35)"><div style="font-size:21px;font-weight:800">비용 0원 기본값</div><div class="mut" style="font-size:18px;margin-top:4px;line-height:1.4">배포는 규칙 엔진, LLM(gpt-4o-mini)은 하루 한도 안에서만 켜는 옵션</div></div>
+    <div style="padding:18px 22px;border-radius:16px;background:rgba(124,92,255,.10);border:1px solid rgba(124,92,255,.35)"><div style="font-size:21px;font-weight:800">무중단 폴백</div><div class="mut" style="font-size:18px;margin-top:4px;line-height:1.4">LLM 실패·한도 초과 시 규칙 경로로 계속 응답</div></div>
+  </div>
+  <div class="foot"><span class="src">근거: ai/README.md · ai/app/course.py · tarot.py · limits.py · README(오디션) · docs/팀원_역할_기여.md(HJ)</span><span>09</span></div>
+</section>
+
+<!-- 10. 아키텍처 -->
+<section class="slide">
+  <div class="eyebrow"><b>06</b>전체 시스템 아키텍처</div>
+  <h1>무료 플랜 위의 <em>3-티어 서비스</em></h1>
+  <svg width="1920" height="1080" viewBox="0 0 1920 1080" style="position:absolute;left:0;top:0">
+    <defs><marker id="ar" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6B7AA6"/></marker></defs>
+    <g stroke="#45557F" stroke-width="3" fill="none" marker-end="url(#ar)">
+      <path d="M452,600 C540,600 540,372 628,372"/>
+      <path d="M452,610 L628,592"/>
+      <path d="M452,620 C540,620 540,832 628,832"/>
+      <path d="M1072,560 C1150,560 1150,372 1236,372"/>
+      <path d="M1072,600 L1236,600"/>
+    </g>
+    <g font-family="Pretendard Variable" font-size="16" font-weight="700" fill="#8B97B5" text-anchor="middle">
+      <text x="1154" y="452">사용자 토큰</text><text x="1154" y="472">그대로 전달</text>
+      <text x="1154" y="630">RLS · DB 함수</text>
+    </g>
+  </svg>
+  <div style="position:absolute;left:112px;top:470px;width:340px" class="box">
+    <div class="host">Client</div><h4>사용자 브라우저</h4>
+    <div class="chips"><span>React 19</span><span>Vite 8</span><span>three.js 0.187</span><span>R3F 9</span><span>Rapier 물리</span><span>Zustand 5</span></div>
+    <p>모바일 조작 지원 · 서버 없이 도는 단독 모드</p>
+  </div>
+  <div style="position:absolute;left:632px;top:300px;width:440px" class="box">
+    <div class="host">Vercel · HTTPS</div><h4>화면(정적 번들) 배포</h4><p>HSTS · X-Frame-Options · nosniff · CSP 일부</p>
+  </div>
+  <div style="position:absolute;left:632px;top:505px;width:440px;border-color:rgba(34,211,238,.55)" class="box">
+    <div class="host">Render · Node 22 · REST + WSS</div><h4>서비스 API + 실시간 서버</h4>
+    <div class="chips"><span>Express 5</span><span>ws 8</span><span>인증·역할·스탬프·쿠폰</span><span>멀티 상태 동기화</span></div>
+  </div>
+  <div style="position:absolute;left:632px;top:745px;width:440px;border-color:rgba(124,92,255,.6)" class="box">
+    <div class="host" style="color:#A898FF">Render · Python 3.12 · HTTPS</div><h4>AI 서버</h4>
+    <div class="chips"><span>FastAPI</span><span>LangGraph</span><span>librosa</span><span>규칙 엔진 + 선택 LLM</span></div>
+  </div>
+  <div style="position:absolute;left:1242px;top:300px;width:566px" class="box">
+    <div class="host" style="color:var(--ok)">Supabase · Seoul</div><h4>Auth (JWT ES256 · bcrypt)</h4><p>역할 3개(순례객·사장님·관리자) · 토큰 1시간 만료 + refresh</p>
+  </div>
+  <div style="position:absolute;left:1242px;top:505px;width:566px" class="box">
+    <div class="host" style="color:var(--ok)">Supabase · Seoul</div><h4>PostgreSQL</h4><p>13개 테이블 전부 RLS · 쓰기는 DB 함수로만 · 감사 로그 · 마이그레이션 13개</p>
+  </div>
+  <div style="position:absolute;left:1242px;top:745px;width:566px;background:transparent;border-style:dashed" class="box">
+    <h4 style="font-size:22px">shared/ — 화면·서버 공용 규칙</h4><p>places.json(장소 40곳) · 엘리베이터·타로 규칙을 서버와 단독 모드가 같은 코드로 사용</p>
+  </div>
+  <div class="foot"><span class="src">근거: README 기술 스택 · docs/jm-architecture.md · frontend/package.json · supabase/migrations · 전 구간 무료 플랜(운영비 0원)</span><span>10</span></div>
+</section>
+
+<!-- 11. 기술 문제 해결 & 성능 -->
+<section class="slide">
+  <div class="eyebrow"><b>07</b>기술적 문제 해결 및 성능 최적화</div>
+  <h1>추측 대신 <em>측정</em>으로 고쳤습니다</h1>
+  <div class="grid" style="grid-template-columns:repeat(4,1fr);margin-top:38px;gap:22px">
+    <div class="mt"><span class="who w-sg">SG</span><div class="what">걷는 중 화면 멈춤<br>(가장 긴 프레임)</div><div class="ba"><span class="b">1,057ms</span><span class="ar">→</span><span class="a">12ms</span></div><div class="how">트레이스 92%가 셰이더 컴파일 대기 → 미리 컴파일 + 점광원 수 고정 · 50ms+ 멈춤 13회 → 0회</div></div>
+    <div class="mt"><span class="who w-sg">SG</span><div class="what">전체 지도 보기<br>프레임률 (프로덕션 빌드)</div><div class="ba"><span class="b">16</span><span class="ar">→</span><span class="a">32.5 FPS</span></div><div class="how">가까운 점광원 6개만 활성 · 매 프레임 플레이어 탐색 공용화 · 분할 로딩</div></div>
+    <div class="mt"><span class="who w-sg">SG</span><div class="what">3D 모델(GLB 4개)<br>용량</div><div class="ba"><span class="b">17.2MB</span><span class="ar">→</span><span class="a">3.6MB</span></div><div class="how">meshopt + WebP, 텍스처 1024 · 79% 감소 · 저화질 GPU 시간 13.6 → 6.5ms</div></div>
+    <div class="mt"><span class="who w-an">JM</span><div class="what">애니메이션 구역<br>메시 수</div><div class="ba"><span class="b">3,802</span><span class="ar">→</span><span class="a">2,135</span></div><div class="how">정적 부품 병합 · 조명 정리 · 면 겹침(z-fighting) 검사와 투명 벽 광선 점검</div></div>
+    <div class="mt"><span class="who w-an">JM</span><div class="what">“멀티에서 안 보여요”<br>WebSocket 접속 장애</div><div class="ba"><span class="b">1KB</span><span class="ar">→</span><span class="a">4KB</span></div><div class="how">원인 3겹 추적: 재연결 버그(4002) → hello 1.1KB가 한도 초과(1009) → 특정 네트워크 구간</div></div>
+    <div class="mt"><span class="who w-dr">HJ</span><div class="what">경성거리·총독부 앞<br>draw call</div><div class="ba"><span class="a">최대 −23%</span></div><div class="how">멀리 있는 큰 덩어리의 작은 부품 생략 · 반복 소품 인스턴싱 · 조명은 발광 재질로</div></div>
+    <div class="mt"><span class="who w-dr">HJ</span><div class="what">관람차·기차 1인칭<br>카메라 뒤처짐</div><div class="ba"><span class="b">0.4~1m</span><span class="ar">→</span><span class="a">0m</span></div><div class="how">카메라를 좌판+0.85m 눈높이에 매 프레임 고정 · 탈것 갱신을 카메라보다 먼저(우선순위 −2)</div></div>
+    <div class="mt"><span class="who w-dt">BK</span><div class="what">멀티 엘리베이터<br>상대 발–발판 어긋남</div><div class="ba"><span class="b">1.74m</span><span class="ar">→</span><span class="a">0m</span></div><div class="how">0.1초 간격 보간이 초속 7m 발판을 못 따라감 → 운행 중엔 내 화면 발판에 바로 붙임 (가짜 유저 2명 실측)</div></div>
+  </div>
+  <div style="margin-top:28px;display:flex;align-items:center;gap:18px;font-size:22px;color:#C9D2EA">
+    <span class="tag" style="font-size:19px">사례</span>
+    <span>첫 추정 “CPU 병목” ✗ → 실제 PC Chrome 트레이스 분석 → 셰이더 키에서 점광원 수 3↔11 차이 발견 → 원인 확정 후 수정</span>
+  </div>
+  <div class="foot"><span class="src">근거: portfolio-log/2026-11-18 · 11-20 · 11-30 · README 팀원 및 역할 · docs/팀원_역할_기여.md · 측정은 팀원 로컬 PC 기준, 조건 차이는 원 기록에 명시</span><span>11</span></div>
+</section>
+
+<!-- 12. 보안 & 안정성 -->
+<section class="slide">
+  <div class="eyebrow"><b>08</b>보안 및 서비스 안정성</div>
+  <h1>서버가 뚫려도 <em>DB가 한 번 더 막는다</em></h1>
+  <div style="display:grid;grid-template-columns:1fr 600px;gap:44px;margin-top:36px">
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="card" style="padding:22px 28px;display:grid;grid-template-columns:210px 1fr;gap:20px;align-items:center"><div style="font-size:24px;font-weight:800;color:var(--a2)">브라우저 → API</div><div style="font-size:21px;color:#C9D2EA;line-height:1.5">HTTPS 전용 · CORS 허용 목록 · JSON 10KB 제한 · 로그인 IP 15분 30회 / 이메일 실패 5회 → 429</div></div>
+      <div class="card" style="padding:22px 28px;display:grid;grid-template-columns:210px 1fr;gap:20px;align-items:center"><div style="font-size:24px;font-weight:800;color:var(--a2)">인증 · 세션</div><div style="font-size:21px;color:#C9D2EA;line-height:1.5">Supabase Auth(bcrypt · ES256) · <b style="color:#fff">계정당 로그인 1곳</b>(서버 + DB 두 겹) · 가입 코드는 SHA-256 해시만 저장</div></div>
+      <div class="card" style="padding:22px 28px;display:grid;grid-template-columns:210px 1fr;gap:20px;align-items:center"><div style="font-size:24px;font-weight:800;color:var(--a2)">권한 (RBAC)</div><div style="font-size:21px;color:#C9D2EA;line-height:1.5">서버 requireRole + DB RLS 13개 테이블 · 서버에 service_role 키 없음 · 스스로 관리자 되기 트리거 차단</div></div>
+      <div class="card" style="padding:22px 28px;display:grid;grid-template-columns:210px 1fr;gap:20px;align-items:center"><div style="font-size:24px;font-weight:800;color:var(--a2)">데이터 무결성</div><div style="font-size:21px;color:#C9D2EA;line-height:1.5">스탬프 UNIQUE · 쿠폰 조건부 UPDATE + 멱등성 키 · 역할·쿠폰 변경 감사 로그(수정·삭제 불가)</div></div>
+      <div class="card" style="padding:22px 28px;display:grid;grid-template-columns:210px 1fr;gap:20px;align-items:center"><div style="font-size:24px;font-weight:800;color:var(--a2)">운영 안정성</div><div style="font-size:21px;color:#C9D2EA;line-height:1.5">동시 접속 30명 상한 · 무료 서버 슬립 대비 미리 깨우기 · 개인정보 최소 보관(타로·포토방은 메모리에만)</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;align-content:start">
+      <div class="card" style="padding:26px"><div style="font-size:56px;font-weight:900;color:var(--ok);line-height:1">0</div><div style="font-size:20px;color:var(--mut);margin-top:8px">OWASP ZAP 3회<br>High 등급 경고</div></div>
+      <div class="card" style="padding:26px"><div style="font-size:56px;font-weight:900;color:#fff;line-height:1">120</div><div style="font-size:20px;color:var(--mut);margin-top:8px">서버 자동 테스트<br>통과 (11/30)</div></div>
+      <div class="card" style="padding:26px"><div style="font-size:56px;font-weight:900;color:#fff;line-height:1">8</div><div style="font-size:20px;color:var(--mut);margin-top:8px">DB 보안 SQL 테스트 파일<br>통과 (권한 매트릭스 포함)</div></div>
+      <div class="card" style="padding:26px"><div style="font-size:56px;font-weight:900;color:#fff;line-height:1">119</div><div style="font-size:20px;color:var(--mut);margin-top:8px">AI 서버 pytest 작성<br>(실제 OpenAI 호출 없음)</div></div>
+      <div class="card" style="grid-column:1/3;padding:22px 26px"><div style="font-size:21px;font-weight:800">점검 중 직접 찾아 고친 빈틈</div><div style="font-size:19px;color:var(--mut);margin-top:8px;line-height:1.5">API HSTS 누락 · 화면 보안 헤더 부재(클릭재킹) · 공용 계정 bcrypt 비용 06 → 10 — 모두 11/24 당일 수정</div></div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">근거: docs/jm-security-checklist.md · docs/jm-architecture.md · docs/zap/ · supabase/tests · README(JM 검증)</span><span>12</span></div>
+</section>
+
+<!-- 13. 성과 -->
+<section class="slide">
+  <div class="eyebrow"><b>09</b>프로젝트 성과</div>
+  <h1>15일, 4명, <em>실제로 배포되어 돌아가는 서비스</em></h1>
+  <div class="grid" style="grid-template-columns:repeat(4,1fr);margin-top:48px;gap:24px">
+    <div class="card"><div style="font-size:72px;font-weight:900;line-height:1">4<span style="font-size:32px;color:var(--mut)">개 구역</span></div><div class="mut" style="font-size:21px;margin-top:12px">+ 중앙 광장 · 전체 지도 · 워프</div></div>
+    <div class="card"><div style="font-size:72px;font-weight:900;line-height:1">40<span style="font-size:32px;color:var(--mut)">곳</span></div><div class="mut" style="font-size:21px;margin-top:12px">루미가 추천하는 장소 데이터</div></div>
+    <div class="card"><div style="font-size:72px;font-weight:900;line-height:1">4<span style="font-size:32px;color:var(--mut)">개 AI</span></div><div class="mut" style="font-size:21px;margin-top:12px">코스 추천 · 타로 RAG · 오디션 · 해설사</div></div>
+    <div class="card"><div style="font-size:72px;font-weight:900;line-height:1;color:var(--ok)">0<span style="font-size:32px;color:var(--mut)">원</span></div><div class="mut" style="font-size:21px;margin-top:12px">운영비 — 전 구간 무료 플랜</div></div>
+    <div class="card"><div style="font-size:72px;font-weight:900;line-height:1">170</div><div class="mut" style="font-size:21px;margin-top:12px">병합된 Pull Request (main)</div></div>
+    <div class="card"><div style="font-size:72px;font-weight:900;line-height:1">270<span style="font-size:32px;color:var(--mut)">+</span></div><div class="mut" style="font-size:21px;margin-top:12px">자동 테스트 (서버·AI·화면)</div></div>
+    <div class="card"><div style="font-size:72px;font-weight:900;line-height:1">2<span style="font-size:32px;color:var(--mut)">배</span></div><div class="mut" style="font-size:21px;margin-top:12px">전체 지도 FPS 16 → 32.5</div></div>
+    <div class="card"><div style="font-size:72px;font-weight:900;line-height:1">30<span style="font-size:32px;color:var(--mut)">명</span></div><div class="mut" style="font-size:21px;margin-top:12px">실시간 동시 접속 상한</div></div>
+  </div>
+  <div style="margin-top:44px;display:flex;gap:16px;align-items:center;font-size:23px;color:#C9D2EA">
+    <span class="tag ok" style="font-size:19px">배포</span>
+    <span>Vercel(화면) · Render(API·실시간 / AI) · Supabase(Auth·DB) — 배포 사이트에서 2계정 멀티 시나리오로 확인</span>
+  </div>
+  <div class="foot"><span class="src">기간 2026-11-16 ~ 11-30 · 근거: git log origin/main · shared/places.json · server/test · ai/tests · frontend/tests</span><span>13</span></div>
+</section>
+
+<!-- 14. 구현 vs 향후 -->
+<section class="slide">
+  <div class="eyebrow"><b>09</b>구현 범위와 향후 발전 방향</div>
+  <h1>지금 되는 것과 <em>다음에 할 것</em>을 구분합니다</h1>
+  <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:40px;gap:32px">
+    <div class="card" style="border-color:rgba(52,211,153,.45);padding:34px 38px">
+      <span class="tag ok">✓ 구현 완료 · 배포 중</span>
+      <ul class="b" style="--acc:var(--ok);margin-top:18px">
+        <li><b>4개 구역 3D 월드</b> + 실시간 멀티플레이 · 탈것·엘리베이터 동기화</li>
+        <li><b>루미 코스 추천</b> 규칙 엔진으로 운영 (LLM 경로는 구현, 배포 기본 OFF)</li>
+        <li><b>구역별 실제 장소 안내</b> K-POP 5곳 지도 링크 · 명장면 6곳 성지 정보 · 실제 가게 · 내 근처 실제 장소 지도 검색</li>
+        <li><b>근거 기반 AI 해설</b> 22곳 × 4개 언어</li>
+        <li><b>스탬프·쿠폰·사장님·관리자</b> + 인증·권한 보안</li>
+      </ul>
+    </div>
+    <div class="card" style="border-color:rgba(251,191,36,.45);padding:34px 38px">
+      <span class="tag plan">→ 향후 계획</span>
+      <ul class="b" style="--acc:var(--warn);margin-top:18px">
+        <li><b>취향 맞춤 실제 관광지 추천</b> TourAPI·카카오 기반 모듈은 프로토타입(테스트 6개), <u>API 미연결</u></li>
+        <li><b>루미 ↔ 실제 장소 연동</b> 가상 코스 끝에 실제 여행 코스 제안</li>
+        <li><b>LLM 경로 실측</b> 응답 품질·비용을 실제 사용 기준으로 측정</li>
+        <li><b>멀티 상태 영속화</b> 서버 재시작에도 유지 (Redis 등)</li>
+        <li><b>품질·보안 마감</b> 모바일 실기기·저사양 프레임 · 스크립트 CSP · 사장님 계정 개별화</li>
+      </ul>
+    </div>
+  </div>
+  <div style="margin-top:34px;padding:22px 30px;border-radius:18px;background:linear-gradient(90deg,rgba(124,92,255,.16),rgba(34,211,238,.10));font-size:25px;font-weight:700;line-height:1.5">
+    비전 — 3D에서 미리 걷고 → AI가 취향을 이해하고 → <span style="color:var(--a2)">실제 여행 동선</span>까지 이어지는 콘텐츠 관광 플랫폼
+  </div>
+  <div class="foot"><span class="src">근거: ai/README.md(외부 API 키 — 확장 계획용) · ai/app/real_places.py · ai/app/main.py 라우트 · 배포 AI /health(12/01: llmCallsToday 0)</span><span>14</span></div>
+</section>
+
+<!-- 15. 팀 -->
+<section class="slide">
+  <div class="eyebrow"><b>10</b>팀원별 역할 및 기여</div>
+  <h1>구역 하나씩, <em>기술 축 하나씩</em></h1>
+  <div class="grid" style="grid-template-columns:repeat(4,1fr);margin-top:40px;gap:22px">
+    <div class="card" style="border-top:6px solid var(--kp);padding:30px 28px;display:flex;flex-direction:column">
+      <div style="font-size:18px;font-weight:800;color:var(--kp);letter-spacing:.1em">SG · K-POP</div>
+      <div style="font-size:36px;font-weight:800;margin-top:6px">박성근</div>
+      <div class="mut" style="font-size:20px;margin-top:4px;font-weight:600">3D 성능 · 오디션 AI</div>
+      <ul class="b" style="--acc:var(--kp);margin-top:16px"><li style="font-size:21px">K-POP 구역 · 리듬 게임 · 컷신</li><li style="font-size:21px">SUNGRAY 오디션 (librosa + LangGraph)</li><li style="font-size:21px">셰이더·조명·GLB 렌더링 최적화</li><li style="font-size:21px">관리자 통계 · 캐릭터 3D 모델</li></ul>
+      <div style="margin-top:auto;padding-top:16px;border-top:1px solid var(--line)"><div style="font-size:34px;font-weight:900;color:var(--kp)">16 → 32.5 FPS</div><div class="mut" style="font-size:17px">전체 지도 보기 프레임률</div></div>
+    </div>
+    <div class="card" style="border-top:6px solid var(--dr);padding:30px 28px;display:flex;flex-direction:column">
+      <div style="font-size:18px;font-weight:800;color:var(--dr);letter-spacing:.1em">HJ · 영화·드라마</div>
+      <div style="font-size:36px;font-weight:800;margin-top:6px">혜진</div>
+      <div class="mut" style="font-size:20px;margin-top:4px;font-weight:600">AI 해설사 · 탈것 시스템</div>
+      <ul class="b" style="--acc:var(--dr);margin-top:16px"><li style="font-size:21px">경복궁 · 1930 경성 · 드림파크</li><li style="font-size:21px">AI 시간 해설사 (22곳 × 4개 언어)</li><li style="font-size:21px">공용 탈것·좌석 규칙 · 1인칭</li><li style="font-size:21px">광복 프로젝트 멀티 동기화 · 대화창·스탬프북</li></ul>
+      <div style="margin-top:auto;padding-top:16px;border-top:1px solid var(--line)"><div style="font-size:34px;font-weight:900;color:var(--dr)">draw call −23%</div><div class="mut" style="font-size:17px">경성거리·총독부 앞 (최대)</div></div>
+    </div>
+    <div class="card" style="border-top:6px solid var(--an);padding:30px 28px;display:flex;flex-direction:column">
+      <div style="font-size:18px;font-weight:800;color:var(--an);letter-spacing:.1em">JM · 애니메이션</div>
+      <div style="font-size:36px;font-weight:800;margin-top:6px">지민</div>
+      <div class="mut" style="font-size:20px;margin-top:4px;font-weight:600">서비스 서버 · DB · 보안</div>
+      <ul class="b" style="--acc:var(--an);margin-top:16px"><li style="font-size:21px">湯灯町 온천 마을 · 명장면 6곳</li><li style="font-size:21px">인증·스탬프·쿠폰 API · Supabase RLS</li><li style="font-size:21px">WebSocket 멀티 서버 · 장애 추적</li><li style="font-size:21px">Vercel·Render 배포 · ZAP 점검</li></ul>
+      <div style="margin-top:auto;padding-top:16px;border-top:1px solid var(--line)"><div style="font-size:34px;font-weight:900;color:var(--an)">ZAP High 0</div><div class="mut" style="font-size:17px">3회 스캔 · 서버 테스트 120 통과</div></div>
+    </div>
+    <div class="card" style="border-top:6px solid var(--dt);padding:30px 28px;display:flex;flex-direction:column">
+      <div style="font-size:18px;font-weight:800;color:var(--dt);letter-spacing:.1em">BK · 데이트 코스</div>
+      <div style="font-size:36px;font-weight:800;margin-top:6px">임병관</div>
+      <div class="mut" style="font-size:20px;margin-top:4px;font-weight:600">AI 가이드 루미 · 맵 통합</div>
+      <ul class="b" style="--acc:var(--dt);margin-top:16px"><li style="font-size:21px">데이트 구역 · 중앙 광장 · 전체 맵</li><li style="font-size:21px">루미 코스 추천 · 커플 타로 RAG</li><li style="font-size:21px">커플 멀티 (엘리베이터·포토존)</li><li style="font-size:21px">미니맵·워프·인증샷 공용 UI</li></ul>
+      <div style="margin-top:auto;padding-top:16px;border-top:1px solid var(--line)"><div style="font-size:34px;font-weight:900;color:var(--dt)">1.74m → 0m</div><div class="mut" style="font-size:17px">멀티 엘리베이터 어긋남</div></div>
+    </div>
+  </div>
+  <div style="margin-top:28px;font-size:21px;color:var(--mut)">협업 규칙 — 자기 구역 파일만 수정 (bk_ · hj/ · jm_ · sg/ 접두어), 공용 파일은 연결 몇 줄만 · CODEOWNERS로 구역별 리뷰 담당 지정</div>
+  <div class="foot"><span class="src">근거: README 팀원 및 역할 · docs/팀원_역할_기여.md · .github/CODEOWNERS</span><span>15</span></div>
+</section>
+
+<!-- 16. Q&A -->
+<section class="slide" style="padding:0">
+  <img src="img/an_bridge.jpg" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.28">
+  <div style="position:absolute;inset:0;background:radial-gradient(900px 600px at 50% 45%,rgba(8,12,24,.55),#080C18 85%)"></div>
+  <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">
+    <div class="eyebrow"><b>11</b>Q &amp; A</div>
+    <div style="font-size:150px;font-weight:900;letter-spacing:-.04em;margin-top:24px;line-height:1">감사합니다</div>
+    <div style="font-size:34px;color:var(--mut);margin-top:28px;font-weight:600">질문을 받겠습니다</div>
+    <div style="display:flex;gap:18px;margin-top:56px">
+      <span class="tag" style="font-size:22px;padding:12px 22px;color:#fff">aleph-capstone.vercel.app</span>
+      <span class="tag" style="font-size:22px;padding:12px 22px;color:#fff">github.com/LimByungKwan/Aleph_Capstone</span>
+    </div>
+    <div style="font-size:22px;color:var(--dim);margin-top:40px">박성근 · 임병관 · 지민 · 혜진 — SKT ALEPH Capstone</div>
+  </div>
+</section>
+
+</body>
+</html>
