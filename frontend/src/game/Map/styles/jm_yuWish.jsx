@@ -35,7 +35,13 @@ export const useYuWish = create(() => ({ slots: initSlots(), next: 0, hung: { sl
 const toast = (text, tone) => useUiStore.getState().toast?.(text, tone)
 const clean = (t) => t.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, MAX_LEN)
 
+// 서버에 보낸 내 패: 서버가 1.5초 안에 돌려주지 않으면(아직 소원 패를 모르는 옛 서버 등) 이 화면에만 걸어 둠
+let pending = null
 function hang(slot, text) {
+  if (pending && pending.text === text) {
+    clearTimeout(pending.timer)
+    pending = null
+  }
   const slots = useYuWish.getState().slots.slice()
   slots[slot] = text
   useYuWish.setState({ slots, next: (slot + 1) % SLOTS, hung: { slot, at: performance.now() } })
@@ -210,8 +216,11 @@ export function JmYuWish({ item }) {
     setOpen(false)
     if (!text) return
     lastRef.current = performance.now()
-    if (useRealtimeStore.getState().status === 'online') sendJm({ t: 'jm.wish.add', id: WISH_ID, text })
-    else hang(useYuWish.getState().next, text)
+    if (useRealtimeStore.getState().status === 'online') {
+      sendJm({ t: 'jm.wish.add', id: WISH_ID, text })
+      clearTimeout(pending?.timer)
+      pending = { text, timer: setTimeout(() => pending?.text === text && hang(useYuWish.getState().next, text), 1500) }
+    } else hang(useYuWish.getState().next, text)
     toast(`🎋 「${text}」 소원 패를 걸었어요`, 'success')
   }
 
