@@ -1275,7 +1275,7 @@ prop('jm_yutoya', 'jmYutoya', [YU.x, YU.z], [YU.w, 34, YU.d], {
     const [sx0, sz0, sx1, sz1] = F.stage
     const fy = el(F.y)
     wall('jm_yutoya_stage', at(r2((sx0 + sx1) / 2), r2((sz0 + sz1) / 2)), [r2(sx1 - sx0), F.stageH, r2(sz1 - sz0)], { elevation: fy })
-    terrain.push({ type: 'stairs', id: 'jm_yutoya_stage_step', from: [...at(F.step, F.drum[1]), fy], to: [...at(sx0, F.drum[1]), r2(fy + F.stageH)], width: 3, stepHeight: 0.25, walls: false })
+    terrain.push({ type: 'stairs', id: 'jm_yutoya_stage_step', from: [...at(F.step, F.drum[1]), fy], to: [...at(r2(sx0 + 0.03), F.drum[1]), r2(fy + F.stageH - 0.01)], width: 3, stepHeight: 0.25, walls: false, hideMesh: true }) // (12/01) 계단 그림은 jm_banquet.jsx가 그림(공용 계단 그림과 옆·앞면이 겹쳐 깜빡임) → 충돌만. 맨 윗단도 1cm 낮추고 3cm 무대 안으로
     wall('jm_yutoya_drum', at(...F.drum), [1.5, 1.7, 1.5], { elevation: r2(fy + F.stageH) })
     F.rows.forEach((z, i) => F.segs.forEach(([a, b], j) => wall(`jm_yutoya_feast_table_${i + 1}_${j + 1}`, at(r2((a + b) / 2), z), [r2(b - a), 0.4, 0.8], { elevation: fy })))
     prop('jm_yutoya_banquet', 'jmBanquetHall', [YU.x, YU.z], [YU.w, 6, YU.d], { collider: false, elevation: TOP, feast: F })
@@ -1286,7 +1286,7 @@ prop('jm_yutoya', 'jmYutoya', [YU.x, YU.z], [YU.w, 34, YU.d], {
     const [sx0, sz0, sx1, sz1] = F.stage
     const fy = el(F.y)
     wall('jm_yutoya_stage2', at(r2((sx0 + sx1) / 2), r2((sz0 + sz1) / 2)), [r2(sx1 - sx0), F.stageH, r2(sz1 - sz0)], { elevation: fy })
-    terrain.push({ type: 'stairs', id: 'jm_yutoya_stage2_step', from: [...at(F.step, F.drum[1]), fy], to: [...at(sx0, F.drum[1]), r2(fy + F.stageH)], width: 3, stepHeight: 0.25, walls: false })
+    terrain.push({ type: 'stairs', id: 'jm_yutoya_stage2_step', from: [...at(F.step, F.drum[1]), fy], to: [...at(r2(sx0 + 0.03), F.drum[1]), r2(fy + F.stageH - 0.01)], width: 3, stepHeight: 0.25, walls: false, hideMesh: true }) // (12/01) 계단 그림은 jm_banquet.jsx가 그림(공용 계단 그림과 옆·앞면이 겹쳐 깜빡임) → 충돌만. 맨 윗단도 1cm 낮추고 3cm 무대 안으로
     wall('jm_yutoya_shamisen', at(...F.drum), [1.2, 1.6, 1.2], { elevation: r2(fy + F.stageH) })
     F.rows.forEach((z, i) => F.segs.forEach(([a, b], j) => wall(`jm_yutoya_feast2_table_${i + 1}_${j + 1}`, at(r2((a + b) / 2), z), [r2(b - a), 0.4, 0.8], { elevation: fy })))
     prop('jm_yutoya_banquet2', 'jmBanquetHall', [YU.x, YU.z], [YU.w, 6, YU.d], { collider: false, elevation: TOP, feast: F })

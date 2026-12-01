@@ -9,6 +9,7 @@ import { WadeSplash } from './jm_water.jsx'
 import { rebuild as rebuildMerged } from './jm_perf.jsx'
 import { HERBS, useYuHerb } from './jm_yuBath.jsx'
 import { JmYuSoak } from './jm_yuSoak.jsx'
+import { YuOutsideCull } from './jm_yuCull.jsx'
 
 // 애니메이션 구역(JM) 큰 여관 「湯灯屋」 (11/25 다시 지음) — 담당: 지민
 // 참고: 지민이 보낸 사진들
@@ -624,6 +625,8 @@ export function JmYutoya({ item }) {
       <YuExterior W={W} D={D} Y={Y} sign={sign} />
       <YuFacadeExtras W={W} D={D} Y={Y} sign={sign} />
       <YuWallDetail W={W} D={D} Y={Y} />
+      {/* (12/01 렉 점검) 여관 밖·땅 위에서는 안 보이는 안쪽 묶음(2층 연회장·소원 패·탕 김·승강기 칸·보일러실)을 숨김 — jm_yuCull.jsx */}
+      <YuOutsideCull W={W} D={D} />
       {/* (렉 줄이기) 안쪽(로비·층·연회장·목욕탕·집무실·승강로)은 카메라가 75m 안일 때만 그림 */}
       <NearOnly radius={75}>
         <YuGroundHall W={W} D={D} Y={Y} />
