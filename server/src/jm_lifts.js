@@ -57,10 +57,11 @@ export function createJmLifts({ broadcast, send, now = () => Date.now(), options
   const herbLast = new WeakMap()
   const herbLeft = (h) => Math.max(0, Math.round((h.until - now()) / timeScale))
   // (12/01 지민 결정) 온천장 2층 동쪽 날개 「願い札所」 소원 패: 누가 한 줄 쓰면 패 벽의 다음 자리(36칸을 돌아가며)에 걸림
+  //   (12/01 2차) 패 걸이를 ㄱ자 두 벽으로 키워 36 → 57칸 (화면 jm_yuWish.jsx SLOTS와 같아야 함)
   //   화면 → 서버: { t:'jm.wish.add', id, text }  (1 ~ 16자, 한 사람당 8초에 한 번)
   //   서버 → 모두(쓴 사람 포함): { t:'jm.wish.add', id, slot, text }  / 새로 들어온 사람: { t:'jm.wish.state', id, list:[{ slot, text }] }
   //   DB 저장 없음 — 서버가 다시 켜지면 빈 벽 (발표 시연용)
-  const WISH_SLOTS = options.wishSlots ?? 36
+  const WISH_SLOTS = options.wishSlots ?? 57
   const WISH_GAP = options.wishGapMs ?? 8000
   const wishes = new Map() // id → { slots: [text | null], next }
   const wishLast = new WeakMap()

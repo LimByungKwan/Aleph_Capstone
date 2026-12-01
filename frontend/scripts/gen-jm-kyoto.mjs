@@ -1275,7 +1275,7 @@ prop('jm_yutoya', 'jmYutoya', [YU.x, YU.z], [YU.w, 34, YU.d], {
     const [sx0, sz0, sx1, sz1] = F.stage
     const fy = el(F.y)
     wall('jm_yutoya_stage', at(r2((sx0 + sx1) / 2), r2((sz0 + sz1) / 2)), [r2(sx1 - sx0), F.stageH, r2(sz1 - sz0)], { elevation: fy })
-    terrain.push({ type: 'stairs', id: 'jm_yutoya_stage_step', from: [...at(F.step, F.drum[1]), fy], to: [...at(sx0, F.drum[1]), r2(fy + F.stageH)], width: 3, stepHeight: 0.25, walls: false })
+    terrain.push({ type: 'stairs', id: 'jm_yutoya_stage_step', from: [...at(F.step, F.drum[1]), fy], to: [...at(r2(sx0 + 0.03), F.drum[1]), r2(fy + F.stageH - 0.01)], width: 3, stepHeight: 0.25, walls: false, hideMesh: true }) // (12/01) 계단 그림은 jm_banquet.jsx가 그림(공용 계단 그림과 옆·앞면이 겹쳐 깜빡임) → 충돌만. 맨 윗단도 1cm 낮추고 3cm 무대 안으로
     wall('jm_yutoya_drum', at(...F.drum), [1.5, 1.7, 1.5], { elevation: r2(fy + F.stageH) })
     F.rows.forEach((z, i) => F.segs.forEach(([a, b], j) => wall(`jm_yutoya_feast_table_${i + 1}_${j + 1}`, at(r2((a + b) / 2), z), [r2(b - a), 0.4, 0.8], { elevation: fy })))
     prop('jm_yutoya_banquet', 'jmBanquetHall', [YU.x, YU.z], [YU.w, 6, YU.d], { collider: false, elevation: TOP, feast: F })
@@ -1286,7 +1286,7 @@ prop('jm_yutoya', 'jmYutoya', [YU.x, YU.z], [YU.w, 34, YU.d], {
     const [sx0, sz0, sx1, sz1] = F.stage
     const fy = el(F.y)
     wall('jm_yutoya_stage2', at(r2((sx0 + sx1) / 2), r2((sz0 + sz1) / 2)), [r2(sx1 - sx0), F.stageH, r2(sz1 - sz0)], { elevation: fy })
-    terrain.push({ type: 'stairs', id: 'jm_yutoya_stage2_step', from: [...at(F.step, F.drum[1]), fy], to: [...at(sx0, F.drum[1]), r2(fy + F.stageH)], width: 3, stepHeight: 0.25, walls: false })
+    terrain.push({ type: 'stairs', id: 'jm_yutoya_stage2_step', from: [...at(F.step, F.drum[1]), fy], to: [...at(r2(sx0 + 0.03), F.drum[1]), r2(fy + F.stageH - 0.01)], width: 3, stepHeight: 0.25, walls: false, hideMesh: true }) // (12/01) 계단 그림은 jm_banquet.jsx가 그림(공용 계단 그림과 옆·앞면이 겹쳐 깜빡임) → 충돌만. 맨 윗단도 1cm 낮추고 3cm 무대 안으로
     wall('jm_yutoya_shamisen', at(...F.drum), [1.2, 1.6, 1.2], { elevation: r2(fy + F.stageH) })
     F.rows.forEach((z, i) => F.segs.forEach(([a, b], j) => wall(`jm_yutoya_feast2_table_${i + 1}_${j + 1}`, at(r2((a + b) / 2), z), [r2(b - a), 0.4, 0.8], { elevation: fy })))
     prop('jm_yutoya_banquet2', 'jmBanquetHall', [YU.x, YU.z], [YU.w, 6, YU.d], { collider: false, elevation: TOP, feast: F })
@@ -1322,12 +1322,26 @@ prop('jm_yutoya', 'jmYutoya', [YU.x, YU.z], [YU.w, 34, YU.d], {
     // (12/01 지민 결정: 2층 구조 1안) 2층 동쪽 날개(x 9 ~ 23.7, 비어 있던 마루) 「願い札所」 소원 패 걸기 — 그림·동작은 jm_yuWish.jsx
     //   패 걸이는 동쪽 바깥벽 바로 앞(뒤 틈 0.4m라 못 들어감), 접수대는 그 남쪽 끝(1→2층 계단 꼭대기 z 7.5보다 북쪽)
     {
-      // (12/01 지민 요청: 명패가 더 크게, 한 벽면을 다 써도 됨) 패 걸이를 동쪽 벽 거의 전체(z -10.2 ~ 3.6, 높이 3.8)로
-      const W = { y: YU_LV[1], wall: { x: 23.0, z0: -10.2, z1: 3.6 }, desk: { x: 19.4, z: 5.2 } }
+      // (12/01 2차 지민 결정: 2안 ㄱ자 두 벽) 패 1.3 × 1.1m · 3줄. 동쪽 바깥벽 앞 판(z -10.2 ~ 6.6, 11칸) + 북쪽 벽 앞 판(x 9.3 ~ 22.4, 8칸) = 57칸
+      //   북쪽 판 동쪽 끝 뒤(x 17 ~ 23.7)는 11/26에 없앤 직원용 엘리베이터 자리(빈 구석)라 판으로 막아도 됨. 접수대는 두 판 사이 마루로 (현판은 접수대 뒤 기둥에)
+      //   n = 판이 보는 쪽(손님 쪽). 칸 수 합 × 3 = 57 = 서버 jm_lifts.js WISH_SLOTS
+      const W = {
+        y: YU_LV[1],
+        boards: [{ a: [23.0, -10.2], b: [23.0, 6.6], n: [-1, 0], cols: 11 }, { a: [9.3, -10.0], b: [22.4, -10.0], n: [0, 1], cols: 8 }],
+        desk: { x: 17.6, z: 4.0 },
+      }
       prop('jm_yutoya_wish', 'jmYuWish', [YU.x, YU.z], [YU.w, 4, YU.d], { collider: false, elevation: TOP, wish: W })
-      wall('jm_yutoya_wish_rack', at(r2(W.wall.x - 0.07), r2((W.wall.z0 + W.wall.z1) / 2)), [0.45, 3.8, r2(W.wall.z1 - W.wall.z0 + 0.2)], { elevation: el(W.y) })
+      W.boards.forEach((B, i) => {
+        // 판 + 앞으로 흔들리는 패까지 덮는 두께 0.5 (뒤판 쪽으로 0.1, 손님 쪽으로 0.4)
+        const cx = r2((B.a[0] + B.b[0]) / 2 + B.n[0] * 0.15)
+        const cz = r2((B.a[1] + B.b[1]) / 2 + B.n[1] * 0.15)
+        const lx = r2(Math.abs(B.b[0] - B.a[0]) + 0.2)
+        const lz = r2(Math.abs(B.b[1] - B.a[1]) + 0.2)
+        wall(`jm_yutoya_wish_rack${i ? i + 1 : ''}`, at(cx, cz), [B.n[0] ? 0.5 : lx, 4.4, B.n[1] ? 0.5 : lz], { elevation: el(W.y) })
+      })
       wall('jm_yutoya_wish_desk', at(W.desk.x, W.desk.z), [0.92, 1.0, 2.32], { elevation: el(W.y) })
       wall('jm_yutoya_wish_clerk', at(r2(W.desk.x + 0.95), W.desk.z), [0.7, 1.7, 0.7], { elevation: el(W.y) })
+      for (const s of [-1, 1]) wall(`jm_yutoya_wish_sign_${s < 0 ? 'n' : 's'}`, at(r2(W.desk.x + 0.5), r2(W.desk.z + s * 1.25)), [0.15, 3.2, 0.15], { elevation: el(W.y) })
     }
   }
   // 엘리베이터 칸 옆벽 (1층 ~ 5층 지붕 밑까지, 열린 쪽 = 서쪽)

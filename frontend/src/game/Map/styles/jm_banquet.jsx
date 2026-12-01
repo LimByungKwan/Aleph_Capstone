@@ -323,7 +323,8 @@ function BanquetInner({ item }) {
     <group ref={group}>
       {/* ── 무대 ── */}
       <Box p={[(sx0 + sx1) / 2, y + F.stageH / 2, (sz0 + sz1) / 2]} s={[sx1 - sx0, F.stageH, sz1 - sz0]} c="#6b4630" />
-      <Box p={[sx0 + 0.02, top - 0.04, (sz0 + sz1) / 2]} s={[0.06, 0.08, sz1 - sz0]} c="#c9a24a" />
+      {/* (12/01) 금 테 윗면이 무대 윗면과 같은 높이라 깜빡였음 → 5mm 올림 */}
+      <Box p={[sx0 + 0.02, top - 0.035, (sz0 + sz1) / 2]} s={[0.06, 0.08, sz1 - sz0]} c="#c9a24a" />
       <Box p={[(F.step + sx0) / 2 - 0.18, y + 0.125, F.drum[1]]} s={[0.35, 0.25, 3]} c="#5a3a24" />
       <Box p={[(F.step + sx0) / 2 + 0.17, y + 0.25, F.drum[1]]} s={[0.35, 0.5, 3]} c="#5a3a24" />
       {/* 뒤 벽: 홍백 막 + 금 병풍 6폭 (지그재그) */}
