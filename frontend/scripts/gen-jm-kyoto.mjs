@@ -766,7 +766,8 @@ YU.z = r2(YU.front - YU.d / 2)
 const YU_LV = [0.6, 7.6, 12.4, 17.2, 22.0, 27.6]
 const YU_IN = { x: r2(YU.w / 2 - YU.wt), z: r2(YU.d / 2 - YU.wt) }
 const YU_VOID = { x0: -9, x1: 9, z0: -8, z1: 7.5 }
-const YU_PAV = { x0: -3, x1: 3, z0: -8, z1: -4 }
+// (12/01 지민 결정) oneFloor: 누각은 1층(전망대 방 + 초록 지붕)까지만 — 2층부터는 없음. 2층 회랑은 누각 지붕 뒤로 난간을 둘러 막음
+const YU_PAV = { x0: -3, x1: 3, z0: -8, z1: -4, oneFloor: true }
 // (11/27 지민 결정: 누각 기능 3) 누각 위 전망대: 뒤 길에서 나무 계단 → 누각 뒤 문(높이 4.0) → 안 바닥 → 앞 붉은 두짝문 → 앞 발코니(4.2)에서 큰 목욕탕 내려다봄
 const YU_LOOK = { floor: 4.0, deck: 4.2, stairZ: -13.8, open: 2.8 }
 // (12/01 지민 결정: 2안 판매 창구) 약탕 패 매점을 2층 누각 → 1층 누각 아래칸 붉은 문 자리 창구로 (위칸 전망대는 그대로)
@@ -842,7 +843,9 @@ const YU_ROOMS = {
   // (11/27 지민 4안) 손님 엘리베이터를 목욕탕 벽(x -10)에 붙이면서 2~4층 앞쪽 서쪽 칸막이도 x -8 → -10 (승강로 서쪽 벽과 한 줄)
   // (11/27 3층 구조) 2층 앞쪽 = 서쪽 대기실 | 엘리베이터 홀(x -10 ~ -4.4, 문 앞 2.4m) | 큰 연회장 하나(x -4.4 ~ 동쪽 끝)
   // (11/30 지민 결정) 서쪽 대기실은 없앰 → open: 이 칸은 회랑 쪽 장지문 벽·상·현판 없이 트인 자리 (3층 가는 계단). 엘리베이터 홀 쪽 칸막이(x -10)는 남김
-  front: { z: 10.5, x0: -YU_IN.x, x1: YU_IN.x, splits: [-10, -4.4], hall: [-10, -4.4], feast: -4.4, open: [-YU_IN.x] }, // feast: 이 칸의 상·초롱은 jm_banquet.jsx가 따로 그림
+  // (12/01 지민 요청: 엘리베이터가 대기실 같은 방 안이 아니라 그냥 밖에) 엘리베이터 홀 칸의 x -10 칸막이·회랑 쪽 장지문 벽을 없앰 → 계단 자리와 한 칸으로 트임
+  //   승강로는 자기 붉은 벽 3면(jm_yutoya_gshaft_*)이 있어서 자리 그대로. x -4.4(연회장 ① 서쪽 벽)는 남김
+  front: { z: 10.5, x0: -YU_IN.x, x1: YU_IN.x, splits: [-4.4], hall: [-10, -4.4], feast: -4.4, open: [-YU_IN.x] }, // feast: 이 칸의 상·초롱은 jm_banquet.jsx가 따로 그림
   // (11/30 지민 결정) 뒤쪽 작은 연회장 3칸(칸막이 x -8, 4.5)을 걷어 내고 큰 연회장 ② 하나로 — 상·악기·손님 신은 jm_banquet.jsx (YU_FEAST2)
   back: { z: -10.5, x0: -YU_IN.x, x1: 17, splits: [], feast: -YU_IN.x },
   doorW: 2.4,
@@ -976,9 +979,18 @@ const yuLayout = (() => {
   for (let k = 1; k < YU_OF; k++) {
     const y = YU_LV[k]
     rails.push({ y, a: [V.x0, V.z1], b: [V.x1, V.z1], face: 'void' })
-    rails.push({ y, a: [V.x0, V.z0], b: [YU_PAV.x0, V.z0], face: 'void' })
-    // (11/26) 1→2층 계단을 로비로 옮겨 2층 뒤 회랑 난간은 끊김 없이
-    rails.push({ y, a: [YU_PAV.x1, V.z0], b: [V.x1, V.z0], face: 'void' })
+    if (YU_PAV.oneFloor && k === 1) {
+      // (12/01) 누각이 1층까지라 2층 뒤 회랑 앞이 뚫림 → 누각 초록 지붕(x ±3.7, 처마가 회랑 쪽 0.2m 나옴)을 피해 0.4m 뒤로 꺾어 둘러 막음
+      const ex = r2(YU_PAV.x1 + 0.9)
+      const ez = r2(V.z0 - 0.4)
+      rails.push({ y, a: [V.x0, V.z0], b: [-ex, V.z0], face: 'void' })
+      rails.push({ y, a: [-ex, V.z0], b: [-ex, ez] }, { y, a: [-ex, ez], b: [ex, ez] }, { y, a: [ex, ez], b: [ex, V.z0] })
+      rails.push({ y, a: [ex, V.z0], b: [V.x1, V.z0], face: 'void' })
+    } else {
+      rails.push({ y, a: [V.x0, V.z0], b: [YU_PAV.x0, V.z0], face: 'void' })
+      // (11/26) 1→2층 계단을 로비로 옮겨 2층 뒤 회랑 난간은 끊김 없이
+      rails.push({ y, a: [YU_PAV.x1, V.z0], b: [V.x1, V.z0], face: 'void' })
+    }
     for (const x of [V.x0, V.x1]) {
       // 2층 동쪽 = 2→3층 계단 시작, 3층 서쪽 = 2→3층 계단 끝 → 앞쪽 끝 비움
       const cutFront = S2.void !== false && ((k === 1 && x === V.x1) || (k === 2 && x === V.x0))
@@ -1118,7 +1130,7 @@ prop('jm_yutoya', 'jmYutoya', [YU.x, YU.z], [YU.w, 34, YU.d], {
   // 1층: 누각(속은 손님용 엘리베이터 칸 — 1층은 앞(로비), 2~4층은 뒤(회랑)로 열림), 접수대, 신발장
   {
     const pz = r2((YU_PAV.z0 + YU_PAV.z1) / 2)
-    const ph = r2(YU_LV[YU_OF] - YU.base)
+    const ph = r2(YU_LV[YU_PAV.oneFloor ? 1 : YU_OF] - YU.base) // (12/01) 1층까지만인 누각은 2층 바닥 높이까지
     const cw = YU_GUEST.w + 0.2
     const side = r2((YU_PAV.x1 - YU_PAV.x0 - cw) / 2)
     for (const s of [-1, 1]) wall(`jm_yutoya_pavilion_${s < 0 ? 'w' : 'e'}`, at(r2(s * (cw / 2 + side / 2)), pz), [side, ph, r2(YU_PAV.z1 - YU_PAV.z0)], { elevation: el(YU.base) })
@@ -1139,7 +1151,8 @@ prop('jm_yutoya', 'jmYutoya', [YU.x, YU.z], [YU.w, 34, YU.d], {
         for (const sx of [-1, 1]) wall(`jm_yutoya_pavilion_deck_rail_${sx < 0 ? 'w' : 'e'}`, at(r2(sx * (bw / 2 - 0.05)), r2(YU_PAV.z1 + 0.5)), [0.1, 1.05, 1.4], { elevation: el(YU_LV[0] + L.deck) })
         terrain.push({ type: 'stairs', id: 'jm_yutoya_pav_stairs', from: [...at(0, L.stairZ), el(YU.base)], to: [...at(0, YU_PAV.z0), el(YU.base + L.floor)], width: 1.8 })
       } else {
-        wall(`jm_yutoya_pavilion_front_${k + 1}`, at(0, r2(YU_PAV.z1 - 0.15)), [cw, hh, 0.3], { elevation: el(YU_LV[k]) })
+        // (12/01) 1층까지만인 누각: 2층 앞판 없음, 2층 바닥판은 1층 전망대 방 천장으로 남김 (위는 초록 지붕이 덮음)
+        if (!YU_PAV.oneFloor) wall(`jm_yutoya_pavilion_front_${k + 1}`, at(0, r2(YU_PAV.z1 - 0.15)), [cw, hh, 0.3], { elevation: el(YU_LV[k]) })
         wall(`jm_yutoya_pavilion_floor_${k + 1}`, at(0, pz), [cw, 0.25, r2(YU_PAV.z1 - YU_PAV.z0)], { elevation: el(YU_LV[k] - 0.25) })
       }
     }
@@ -1285,6 +1298,15 @@ prop('jm_yutoya', 'jmYutoya', [YU.x, YU.z], [YU.w, 34, YU.d], {
       prop('jm_yutoya_bath_fx', 'jmYuBath', [YU.x, YU.z], [YU.w, 4, YU.d], { collider: false, elevation: TOP, bath: { y: YU_LV[1], stall } })
     }
     prop('jm_yutoya_top', 'jmYuTop', [YU.x, YU.z], [YU.w, 6, YU.d], { collider: false, elevation: TOP, top: T })
+    // (12/01 지민 결정: 2층 구조 1안) 2층 동쪽 날개(x 9 ~ 23.7, 비어 있던 마루) 「願い札所」 소원 패 걸기 — 그림·동작은 jm_yuWish.jsx
+    //   패 걸이는 동쪽 바깥벽 바로 앞(뒤 틈 0.4m라 못 들어감), 접수대는 그 남쪽 끝(1→2층 계단 꼭대기 z 7.5보다 북쪽)
+    {
+      const W = { y: YU_LV[1], wall: { x: 23.0, z0: -7, z1: 3 }, desk: { x: 19.4, z: 5.2 } }
+      prop('jm_yutoya_wish', 'jmYuWish', [YU.x, YU.z], [YU.w, 4, YU.d], { collider: false, elevation: TOP, wish: W })
+      wall('jm_yutoya_wish_rack', at(r2(W.wall.x - 0.07), r2((W.wall.z0 + W.wall.z1) / 2)), [0.45, 2.7, r2(W.wall.z1 - W.wall.z0 + 0.2)], { elevation: el(W.y) })
+      wall('jm_yutoya_wish_desk', at(W.desk.x, W.desk.z), [0.92, 1.0, 2.32], { elevation: el(W.y) })
+      wall('jm_yutoya_wish_clerk', at(r2(W.desk.x + 0.95), W.desk.z), [0.7, 1.7, 0.7], { elevation: el(W.y) })
+    }
   }
   // 엘리베이터 칸 옆벽 (1층 ~ 5층 지붕 밑까지, 열린 쪽 = 서쪽)
   // (11/26 지민 요청) 구석 직원용 엘리베이터는 없앰 — 로비 손님용 하나가 1~5층을 다님

@@ -31,7 +31,7 @@ before(async () => {
   realtime = attachRealtime(server, {
     supabase: { anon: fakeClient, asUser: fakeClient },
     allowedOrigins: [ORIGIN],
-    options: { tickMs: 20, jmLift: { timeScale: 0.02, levels: TABLE, herbMs: 20000 } }, // 받아 주는 엘리베이터·층 높이는 서버 표 (화면이 보내는 levels는 무시) / 약탕 패 20초 → 0.4초
+    options: { tickMs: 20, jmLift: { timeScale: 0.02, levels: TABLE, herbMs: 20000, wishSlots: 3, wishGapMs: 200 } }, // 받아 주는 엘리베이터·층 높이는 서버 표 (화면이 보내는 levels는 무시) / 약탕 패 20초 → 0.4초
   })
   server.listen(0)
   await new Promise((r) => server.once('listening', r))
@@ -203,5 +203,37 @@ describe('온천장 2층 누각 약탕 패 (산 패는 정해진 시간 동안 �
     const end = await a.next('jm.bath.herb', 1500)
     assert.deepEqual([end.i, end.left], [0, 0])
     for (const x of [a, b]) x.ws.close()
+  })
+})
+
+describe('온천장 2층 소원 패 (쓴 패는 모두의 패 벽 다음 자리에)', () => {
+  test('A가 쓰면 A·B 모두 같은 자리를 받고, 늦게 온 C는 벽 전체를 받음 · 빈 글·너무 빠른 글은 무시 · 칸이 차면 처음 칸부터 덮음', async () => {
+    const id = 'jm_yutoya_wish_t1'
+    const a = await join()
+    const b = await join()
+    a.send({ t: 'jm.wish.add', id, text: '  합격하게 해 주세요<b>  ' })
+    const [ga, gb] = await Promise.all([a.next('jm.wish.add'), b.next('jm.wish.add')])
+    assert.deepEqual(ga, { t: 'jm.wish.add', id, slot: 0, text: '합격하게 해 주세요b' })
+    assert.deepEqual(gb, ga)
+    a.send({ t: 'jm.wish.add', id, text: '너무 빠름' }) // 0.2초 안 → 무시
+    b.send({ t: 'jm.wish.add', id, text: '   ' }) // 빈 글 → 무시
+    await wait(80)
+    assert.equal(a.inbox.filter((m) => m.t === 'jm.wish.add').length, 0)
+    b.send({ t: 'jm.wish.add', id, text: '두 번째' })
+    assert.equal((await a.next('jm.wish.add')).slot, 1)
+    const c = connect()
+    await c.opened
+    c.send({ t: 'hello' })
+    await c.next('welcome')
+    const st = await c.next('jm.wish.state')
+    assert.deepEqual(st.list, [{ slot: 0, text: '합격하게 해 주세요b' }, { slot: 1, text: '두 번째' }])
+    await wait(250)
+    c.send({ t: 'jm.wish.add', id, text: '세 번째' })
+    assert.equal((await a.next('jm.wish.add')).slot, 2)
+    await wait(250)
+    a.send({ t: 'jm.wish.add', id, text: '네 번째는 처음 칸으로 가는 아주 긴 소원 문장' })
+    const wrap = await a.next('jm.wish.add') // (b 받은 편지함엔 앞 패들이 남아 있어서 a로 확인)
+    assert.deepEqual([wrap.slot, wrap.text.length], [0, 16])
+    for (const x of [a, b, c]) x.ws.close()
   })
 })
