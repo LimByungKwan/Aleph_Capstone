@@ -739,6 +739,7 @@ export function JmSeaRail({ item }) {
 // item.size [w, h, d], 앞(+z) = 물가 쪽. item.boiler = { door: {x, w, h}, furnace: [x, z], drawers: [x, z, w], deck: [x, z, w, d], chimney: [x, z, h] }
 // 모티브: 영화 속 보일러실 (큰 화덕, 천장까지 닿는 약초 서랍장과 사다리, 석탄 더미, 천장 관). 캐릭터는 넣지 않음
 const HERBS = ['薬草', '甘草', '桂皮', '生姜', '陳皮', '薄荷', '菖蒲', '柚子', '蓬', '笹', '松葉', '桜皮']
+const HERBS_KO = ['약초', '감초', '계피', '생강', '진피', '박하', '창포', '유자', '쑥', '조릿대', '솔잎', '벚나무 껍질'] // (12/01) 이름표 아래 한국어
 function drawerTexture() {
   return canvasTexture('jmspirit:drawers', 1024, 640, (ctx, w, h) => {
     ctx.fillStyle = '#3a2416'
@@ -758,8 +759,10 @@ function drawerTexture() {
         ctx.fillStyle = '#e9d8b0'
         ctx.fillRect(x + cw * 0.2, y + rh * 0.15, cw * 0.6, rh * 0.38)
         ctx.fillStyle = '#2a1a10'
-        ctx.font = `bold ${Math.round(rh * 0.24)}px ${JP_FONT}`
-        ctx.fillText(HERBS[(r * 7 + c * 3) % HERBS.length], x + cw / 2, y + rh * 0.34)
+        ctx.font = `bold ${Math.round(rh * 0.2)}px ${JP_FONT}`
+        ctx.fillText(HERBS[(r * 7 + c * 3) % HERBS.length], x + cw / 2, y + rh * 0.27)
+        ctx.font = `bold ${Math.round(rh * 0.12)}px "Malgun Gothic", sans-serif`
+        ctx.fillText(HERBS_KO[(r * 7 + c * 3) % HERBS.length], x + cw / 2, y + rh * 0.45)
         ctx.fillStyle = '#c9a24a'
         ctx.beginPath()
         ctx.arc(x + cw / 2, y + rh * 0.72, rh * 0.08, 0, Math.PI * 2)
@@ -1487,7 +1490,10 @@ function boilerCalendarTexture() {
     ctx.font = `bold 24px ${JP_FONT}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText('十一月', w / 2, 18)
+    ctx.font = `bold 18px ${JP_FONT}`
+    ctx.fillText('十一月', w * 0.36, 18)
+    ctx.font = 'bold 14px "Malgun Gothic", sans-serif' // (12/01) 옆에 한국어
+    ctx.fillText('11월', w * 0.8, 18)
     ctx.fillStyle = '#3a2a1c'
     ctx.font = '11px sans-serif'
     for (let d = 0; d < 30; d++) {
