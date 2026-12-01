@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { EventEmitter } from 'node:events'
 import { WebSocketServer } from 'ws'
 import { createTarotRooms } from './bk_tarotRooms.js'
 import { createPhotoRooms } from './bk_photoRooms.js'
@@ -296,6 +297,76 @@ export function attachRealtime(httpServer, { supabase, allowedOrigins = [], opti
     if (moved.length) broadcast({ t: 'state', s: moved })
   }, cfg.tickMs)
 
+  // ── HTTP 폴링 접속 (12/01 지민) ──
+  // 12/01·11/30 배포 환경에서 WebSocket 연결(101)은 되는데 서버 → 화면 방향 프레임(welcome·close)이
+  // Render/Cloudflare 앞단에서 사라지는 일이 생김 (서버는 메시지를 받아 처리함, 같은 코드 로컬은 정상, 재시작해도 같음)
+  // → 화면이 WebSocket 답을 6초 못 받으면 HTTP로 바꿔 붙음. 서버 쪽은 WebSocket 흉내를 내는 객체를 만들어
+  //   위 'connection' 처리에 그대로 넣음 → 로그인 확인·정원·채팅·구역 동기화 규칙이 WebSocket과 완전히 같음
+  //   POST /realtime/poll          → { sid }            (접속 = WebSocket 열기)
+  //   POST /realtime/poll/:sid     { in: [문자열], close? } → { out: [문자열], close?: { code, reason } }
+  const polls = new Map() // sid → PollSocket
+  class PollSocket extends EventEmitter {
+    constructor() {
+      super()
+      this.OPEN = 1
+      this.readyState = 1
+      this.out = []
+      this.closed = null
+      this.lastSeen = Date.now()
+    }
+    send(text) {
+      if (this.readyState === this.OPEN && this.out.length < 500) this.out.push(String(text))
+    }
+    close(code = 1000, reason = '') {
+      if (this.readyState !== this.OPEN) return
+      this.readyState = 3
+      this.closed = { code, reason: String(reason) }
+      queueMicrotask(() => this.emit('close', code, Buffer.from(String(reason))))
+    }
+    terminate() {
+      this.close(1006, '')
+    }
+    ping() {
+      // 최근에 화면이 물어 왔으면 살아 있는 것 (heartbeat가 alive를 다시 켬)
+      if (Date.now() - this.lastSeen < cfg.heartbeatMs) queueMicrotask(() => this.emit('pong'))
+    }
+  }
+
+  const poll = {
+    /** 접속 = WebSocket 열기와 같은 검사(Origin·접속 수) 뒤 'connection'으로 넣음 */
+    open(req) {
+      const origin = req.headers?.origin
+      if (!allowedOrigins.includes(origin)) return { status: 403 }
+      if (peers.size >= cfg.maxPeers + 10) return { status: 503 }
+      const sid = randomUUID()
+      const sock = new PollSocket()
+      polls.set(sid, sock)
+      wss.emit('connection', sock, req)
+      return { status: 200, body: { sid } }
+    },
+    /** 화면이 보낸 메시지를 넣고, 그동안 쌓인 서버 메시지를 돌려줌 */
+    exchange(sid, body, origin) {
+      const sock = polls.get(sid)
+      if (!sock || !allowedOrigins.includes(origin)) return { status: 404 }
+      sock.lastSeen = Date.now()
+      const input = Array.isArray(body?.in) ? body.in.slice(0, 40) : []
+      for (const text of input) {
+        if (sock.readyState !== sock.OPEN) break
+        if (typeof text !== 'string') continue
+        if (Buffer.byteLength(text) > cfg.maxPayloadBytes) {
+          sock.close(1009, 'too big')
+          break
+        }
+        sock.emit('message', Buffer.from(text))
+      }
+      if (body?.close === true) sock.close(1000, 'client close')
+      const out = sock.out.splice(0)
+      if (!sock.closed) return { status: 200, body: { out } }
+      polls.delete(sid)
+      return { status: 200, body: { out, close: sock.closed } }
+    },
+  }
+
   // 응답 없는 연결 정리
   const heartbeat = setInterval(() => {
     for (const [ws, peer] of peers) {
@@ -306,6 +377,8 @@ export function attachRealtime(httpServer, { supabase, allowedOrigins = [], opti
       peer.alive = false
       ws.ping()
     }
+    // 끊겼는데 화면이 결과를 안 가져간 폴링 접속은 1분 뒤 지움
+    for (const [sid, sock] of polls) if (sock.closed && Date.now() - sock.lastSeen > 60_000) polls.delete(sid)
   }, cfg.heartbeatMs)
 
   wss.on('close', () => {
@@ -322,6 +395,8 @@ export function attachRealtime(httpServer, { supabase, allowedOrigins = [], opti
     count: () => [...peers.values()].filter((p) => p.ready).length,
     /** 다른 기기에서 로그인했을 때 app.js가 부름 → 그 계정의 기존 연결을 바로 끊음 (끊은 연결 수) */
     kickUser: (userId) => closeUser(userId, CLOSE_REPLACED, 'session replaced'),
+    /** HTTP 폴링 접속 (app.js의 /realtime/poll 경로가 부름) */
+    poll,
     close: () => {
       tarot.close()
       photo.close()

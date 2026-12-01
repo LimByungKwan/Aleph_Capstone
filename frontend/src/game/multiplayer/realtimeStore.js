@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { API_URL, USE_SERVER, freshToken, handleSessionReplaced, logout, openLogin, useSessionStore } from '../../api/session.js'
 import { useSettings } from '../settingsStore.js'
 import { useSeasonStore } from '../seasons.js'
+import { PollSocket } from './pollSocket.js'
 
 // [지민] 멀티 접속 연결 관리 — 서버(server/src/realtime.js)와 WebSocket으로 위치를 주고받음
 // - 서버 모드(VITE_API_URL)에서만 켜짐. mock 모드는 혼자 플레이(예전 그대로)
@@ -42,6 +43,11 @@ let characterId = 'male'
 let loginRetried = false // 4005를 받고 토큰을 새로 받아 한 번 다시 붙었는지 (welcome 받으면 초기화)
 let fullNow = false // 서버가 정원 참(4003)으로 끊었는지
 const FULL_RETRY_MS = 30_000
+// [지민 12/01] WebSocket이 열렸는데 서버 답이 안 오면(배포 앞단에서 서버 → 화면 방향이 막힘, pollSocket.js 주석)
+//   이 시간 뒤 HTTP 폴링으로 바꿔 붙고, 이 창에서는 계속 폴링을 씀
+const WS_SILENT_MS = 6000
+let usePoll = false
+let silentTimer = null
 
 // [병관] 'tarot.'·'photo.'·'lift.'·'episode.' 메시지는 데이트 코스 멀티 기능으로 넘김
 const tarotListeners = new Set()
@@ -121,15 +127,32 @@ function handle(msg) {
 function open() {
   if (!WS_URL || ws) return
   if (useRealtimeStore.getState().status !== 'full') useRealtimeStore.setState({ status: 'connecting' }) // 정원 안내는 다시 시도하는 동안 유지
-  const socket = new WebSocket(WS_URL)
+  const socket = usePoll ? new PollSocket(API_URL) : new WebSocket(WS_URL)
   ws = socket
   socket.onopen = async () => {
     // 토큰은 주소(?token=)가 아니라 첫 메시지로 보냄 → 서버·프록시 접속 기록에 토큰이 남지 않음
     // 서버는 손님을 받지 않음(4005) → 만료가 가까우면 먼저 새 토큰을 받아서 보냄
     const token = await freshToken()
     if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ t: 'hello', token, characterId }))
+    if (usePoll) return
+    // WebSocket 답(welcome·끊김 코드)이 6초 안에 안 오면 → 이 소켓은 버리고 HTTP 폴링으로 바로 다시 붙음
+    clearTimeout(silentTimer)
+    silentTimer = setTimeout(() => {
+      if (ws !== socket || socket.readyState !== WebSocket.OPEN) return
+      usePoll = true
+      socket.onmessage = null
+      socket.onclose = null // 막힌 연결은 close 이벤트가 20초 넘게 늦게 옴 → 기다리지 않음
+      ws = null
+      try {
+        socket.close()
+      } catch {
+        // 이미 닫힘
+      }
+      open()
+    }, WS_SILENT_MS)
   }
   socket.onmessage = (event) => {
+    clearTimeout(silentTimer)
     try {
       handle(JSON.parse(event.data))
     } catch {
@@ -137,6 +160,7 @@ function open() {
     }
   }
   socket.onclose = (event) => {
+    clearTimeout(silentTimer)
     if (ws === socket) ws = null
     const full = event?.code === 4003 || fullNow
     fullNow = false

@@ -58,13 +58,19 @@ declare
 begin
   -- ── 스탬프 ──
   perform pg_temp.login(a);
-  r := public.collect_stamp('spot_busstop');
+  -- (12/01) 11/30 places.json에서 shop_hj_snack 작품이 「미스터 션샤인」으로 바뀜 → 같은 HJ 구역·작품인 spot_gs_tram으로
+  r := public.collect_stamp('spot_gs_tram');
   if jsonb_array_length(r -> 'issuedCoupons') <> 1 then raise exception 'FAIL: 쿠폰 1장 발급 기대, 실제 %', r; end if;
   if r -> 'issuedCoupons' -> 0 ->> 'shopId' <> 'shop_hj_snack' then raise exception 'FAIL: 같은 구역·작품 가게 쿠폰이어야 함 %', r; end if;
-  raise notice 'PASS: 촬영지 스탬프 → 같은 구역+작품 가게 쿠폰 1장 (다른 구역 cafe_soran은 제외)';
+  raise notice 'PASS: 촬영지 스탬프 → 같은 구역+작품 가게 쿠폰 1장';
   v_code := r -> 'issuedCoupons' -> 0 ->> 'code';
 
-  perform pg_temp.expect_error($q$ select public.collect_stamp('spot_busstop') $q$, 'ALREADY_STAMPED', '같은 스탬프 두 번');
+  -- 같은 작품이어도 다른 구역 가게는 제외: spot_busstop(HJ)과 cafe_soran(BK)은 둘 다 「여름이 머무는 정류장」
+  r := public.collect_stamp('spot_busstop');
+  if jsonb_array_length(r -> 'issuedCoupons') <> 0 then raise exception 'FAIL: 다른 구역 가게(cafe_soran) 쿠폰이 나옴 %', r; end if;
+  raise notice 'PASS: 같은 작품이어도 다른 구역 가게 쿠폰은 안 나옴 (cafe_soran 제외)';
+
+  perform pg_temp.expect_error($q$ select public.collect_stamp('spot_gs_tram') $q$, 'ALREADY_STAMPED', '같은 스탬프 두 번');
   perform pg_temp.expect_error($q$ select public.collect_stamp('npc_guide') $q$, 'NOT_STAMPABLE', 'NPC 스탬프');
   perform pg_temp.expect_error($q$ select public.collect_stamp('nope') $q$, 'NOT_FOUND', '없는 장소');
 

@@ -160,7 +160,7 @@ begin
 
   -- ── 0-2. A가 모든 종류의 개인 데이터를 하나씩 만든다 ──
   perform pg_temp.login(a);
-  perform public.collect_stamp('spot_busstop');          -- stamps + coupons(분식)
+  perform public.collect_stamp('spot_gs_tram');          -- stamps + coupons(분식, 같은 HJ 구역·작품 — 12/01 작품 변경 반영)
   perform public.start_activity('jm_hoop');              -- activity_sessions
   perform public.log_access();                           -- access_logs
   perform public.save_appearance('{"hat":"red"}');       -- profiles.appearance

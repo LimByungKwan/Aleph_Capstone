@@ -78,7 +78,7 @@ begin
 
   -- ── 5. 쿠폰 사용 → 기록 1건, 재시도(같은 키)는 추가 기록 없음 ──
   perform pg_temp.login(a);
-  perform public.collect_stamp('spot_busstop');
+  perform public.collect_stamp('spot_gs_tram');  -- 분식(shop_hj_snack)과 같은 HJ 구역·작품 (12/01, 11/30 작품 변경 반영)
   select code into v_code from public.coupons where user_id = a;
   perform pg_temp.login(o1);
   declare k uuid := gen_random_uuid(); begin
