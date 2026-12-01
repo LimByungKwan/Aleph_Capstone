@@ -613,7 +613,7 @@ function GiantTree({ seed }) {
 export function MossForest({ w, d, pond }) {
   const inPond = (x, z, k = 1) => Math.hypot((x - pond.x) / (pond.rx * k), (z - pond.z) / (pond.rz * k)) < 1
   const nearGiant = (x, z, r) => GIANTS.some(([gx, gz]) => Math.hypot(x - gx, z - gz) < r)
-  const inEntry = (x, z) => z > d / 2 - 7 && Math.abs(x - FOREST_ENTRY_X) < 3
+  const inEntry = (x, z) => z > d / 2 - 7 && Math.abs(x - FOREST_ENTRY_X) < 4.6 // (12/01) 3→4.6: 계단 난간(±2.62)에 가장자리 나무·덤불(반지름 ~1.3 + 흔들림 0.6)이 걸쳐서 넓힘
   // 숲 벽: 둘레 두 줄 (삼나무 + 활엽 덩어리). 입구 앞은 비움
   const forest = useMemo(() => {
     const trunks = []
