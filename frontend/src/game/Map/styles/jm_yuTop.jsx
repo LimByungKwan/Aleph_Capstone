@@ -11,12 +11,13 @@ import { useGameStore } from '../../../store/gameStore.js'
 import { currentUser, useUiStore } from '../../../components/movieZone/uiStore.js'
 import { layout } from '../../data/mapData.js'
 
-// ── (11/27 지민 결정: 3층 나안) 온천장 3층 — 긴 복도 · 문 다섯 개 · 모자이크 방 · 주인의 집무실 ──
+// ── (11/27 지민 결정: 3층 나안 → 12/01 3안) 온천장 3층 — 엘리베이터 홀 · 입구 아치 · ㄹ자 복도(붉은 문 4) · 주인의 집무실 ──
+// (12/01) 모자이크 방을 없애고 그 자리를 폭 4m ㄹ자 복도로. 옛 방 4칸의 문 4개가 복도 안으로 옮겨 오고, 문을 지날 때마다 칸 색이 바뀜(붉은→초록→금빛→보라)
 // 자리 값은 생성 스크립트 YU_TOP (여관 가운데 기준 로컬, y = 3층 바닥). 벽·가구 충돌도 생성 스크립트가 만듦
 // 참고: 지민이 보낸 영화 장면(무늬 벽지 복도, 일렬로 열린 붉은 문들, 아치 벽난로·붉은 카펫·벨벳 긴 의자, 큰 책상·놋쇠 스탠드)
 //   영화 캐릭터는 넣지 않음. 문 문양은 영화 글자 대신 여관 이름 글자 「湯」
 // 기능: 1 다가가면 문이 차례로 열림(끼익) · 2 벽난로 E로 켜고 끄기 · 3 숙박부에 내 이름 쓰기 · 6 복도 초상화 눈이 따라옴
-//       8 큰 창 커튼 E로 열기(밤바다) · 9 모자이크 바닥 퍼즐(순서대로 밟기) · 10 주인 의자에 앉기(jm_bench.jsx InteractiveSeat)
+//       8 큰 창 커튼 E로 열기(밤바다) · 10 주인 의자에 앉기(jm_bench.jsx InteractiveSeat) · (12/01) 엘리베이터 층 바늘
 
 const isTyping = (t) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
 const canAct = () => {
@@ -157,62 +158,6 @@ function carpetTex() {
     }
   })
 }
-function runnerTex() {
-  return canvasTexture('jmtop:runner', 128, 512, (c, w, h) => {
-    c.fillStyle = '#2f4a2a'
-    c.fillRect(0, 0, w, h)
-    c.fillStyle = '#1f3a6a'
-    c.fillRect(8, 0, 12, h)
-    c.fillRect(w - 20, 0, 12, h)
-    c.fillStyle = '#c99a3c'
-    for (let y = 0; y < h; y += 64) {
-      c.beginPath()
-      c.moveTo(w / 2, y + 10)
-      c.lineTo(w / 2 + 28, y + 32)
-      c.lineTo(w / 2, y + 54)
-      c.lineTo(w / 2 - 28, y + 32)
-      c.fill()
-    }
-    c.fillStyle = '#a8322a'
-    for (let y = 32; y < h; y += 64) c.fillRect(w / 2 - 5, y - 5, 10, 10)
-  })
-}
-function mosaicTex() {
-  return canvasTexture('jmtop:mosaic', 256, 256, (c, w, h) => {
-    c.fillStyle = '#1f5a46'
-    c.fillRect(0, 0, w, h)
-    for (let y = 0; y < h; y += 16) for (let x = 0; x < w; x += 16) {
-      const k = (x * 7 + y * 13) % 5
-      c.fillStyle = ['#2a6f56', '#1a4f3e', '#c9a24a', '#2f7a5e', '#174536'][k]
-      c.fillRect(x + 1, y + 1, 14, 14)
-    }
-    c.strokeStyle = '#e2c27a'
-    c.lineWidth = 6
-    c.beginPath()
-    c.arc(w / 2, h / 2, 90, 0, Math.PI * 2)
-    c.stroke()
-  })
-}
-function rosetteTex() {
-  return canvasTexture('jmtop:rosette', 512, 512, (c, w, h) => {
-    c.clearRect(0, 0, w, h)
-    const cx = w / 2
-    c.strokeStyle = '#e2c27a'
-    for (const [r, lw] of [[250, 12], [200, 6], [120, 8]]) {
-      c.lineWidth = lw
-      c.beginPath()
-      c.arc(cx, cx, r, 0, Math.PI * 2)
-      c.stroke()
-    }
-    c.fillStyle = '#c9a24a'
-    for (let k = 0; k < 16; k++) {
-      const a = (k / 16) * Math.PI * 2
-      c.beginPath()
-      c.ellipse(cx + Math.cos(a) * 160, cx + Math.sin(a) * 160, 26, 12, a, 0, Math.PI * 2)
-      c.fill()
-    }
-  })
-}
 function checkerTex() {
   return canvasTexture('jmtop:checker', 128, 128, (c, w, h) => {
     for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
@@ -303,6 +248,27 @@ function ledgerTex(names) {
   })
   return t
 }
+function dialTex() {
+  return canvasTexture('jmtop:liftdial', 256, 160, (c, w, h) => {
+    c.clearRect(0, 0, w, h)
+    c.fillStyle = '#c9a24a'
+    c.beginPath()
+    c.arc(w / 2, h - 8, 120, Math.PI, 0)
+    c.fill()
+    c.fillStyle = '#f6e7c8'
+    c.beginPath()
+    c.arc(w / 2, h - 8, 104, Math.PI, 0)
+    c.fill()
+    c.fillStyle = '#2b1a12'
+    c.font = `bold 30px ${KR_FONT}`
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    ;['一', '二', '三'].forEach((t, i) => {
+      const a = Math.PI + ((i + 0.5) / 3) * Math.PI
+      c.fillText(t, w / 2 + Math.cos(a) * 78, h - 8 + Math.sin(a) * 78)
+    })
+  })
+}
 
 const Key = ({ k = 'E', label }) => (
   <div style={{ transform: 'translate(-50%, -100%)', display: 'flex', gap: 6, alignItems: 'center', background: 'rgba(32,20,14,0.86)', color: '#fff6e2', padding: '5px 10px', borderRadius: 999, fontFamily: KR_FONT, fontSize: 13, whiteSpace: 'nowrap' }}>
@@ -314,8 +280,10 @@ const Toast = ({ text }) => (
   <div style={{ transform: 'translate(-50%, -100%)', background: 'rgba(32,20,14,0.9)', color: '#ffe9b0', padding: '7px 12px', borderRadius: 10, fontFamily: KR_FONT, fontSize: 13, whiteSpace: 'nowrap', border: '1px solid rgba(232,195,90,0.7)' }}>{text}</div>
 )
 
-const WALL_COLOR = { band: '#5a2a24', hall: '#5a2a24', part: '#4a1f1c', store: '#c99aa8', room: '#5a2a24' }
-const ROOM_COLOR = { red: '#9e3329', green: '#3f6233', gold: '#a8823a', violet: '#56467a' }
+// (12/01 지민 결정: 3층 3안) 칸 색 — 벽 상자 / 벽지(바탕·무늬) / 가운데 카펫
+const WALL_COLOR = { band: '#4a1f1c', part: '#4a1f1c', hall: '#4a1a14', red: '#6e2220', green: '#2f4a2a', gold: '#6e5420', violet: '#3e2f5a' }
+const SKIN = { hall: ['#4a1a14', '#8a5a26', 1.2], red: ['#6e1c1a', '#c98a3c', 1.6], green: ['#26402a', '#b8a050', 1.6], gold: ['#6a4c18', '#e2c27a', 1.6], violet: ['#352a52', '#c9a24a', 1.6], office: ['#5a1418', '#9a6a2a', 1.6] }
+const RUG = { hall: '#3a1410', red: '#9e3329', green: '#3f6233', gold: '#a8823a', violet: '#56467a' }
 const LS_KEY = 'jm_yutoya_ledger'
 const readLedger = () => {
   try {
@@ -323,6 +291,25 @@ const readLedger = () => {
   } catch {
     return []
   }
+}
+
+// 사각형 네 꼭짓점 → 한 덩어리 BufferGeometry (벽지·바닥을 색마다 한 번에 그리려고)
+function quadsGeometry(quads) {
+  const pos = []
+  const uv = []
+  const idx = []
+  quads.forEach(({ p, t }, k) => {
+    p.forEach((v) => pos.push(...v))
+    t.forEach((v) => uv.push(...v))
+    idx.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3)
+  })
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  g.computeBoundingSphere()
+  return g
 }
 
 export function JmYuTop({ item }) {
@@ -333,11 +320,11 @@ export function JmYuTop({ item }) {
   )
 }
 
-// 손님용 엘리베이터 승강로 자리 (여관 가운데 기준 로컬 x·z, 반폭 S) — 승강로 그림은 jm_yutoya.jsx YuGuestShaft
+// 손님용 엘리베이터 승강로 자리 (여관 가운데 기준 로컬 x·z, 반폭 S, 칸 폭 w) — 승강로 그림은 jm_yutoya.jsx YuGuestShaft, 칸은 jm_guestLift.jsx
 function guestShaftLocal(item) {
   const e = layout.props.find((p) => p.style === 'jmElevator' && p.elevator?.kind === 'guest')
   if (!e || !item.position) return null
-  return { x: e.position[0] - item.position[0], z: e.position[1] - item.position[1], S: e.elevator.shaft ?? 1.6 }
+  return { x: e.position[0] - item.position[0], z: e.position[1] - item.position[1], S: e.elevator.shaft ?? 1.6, w: e.size?.[0] ?? 2.8, id: e.id, stopsY: e.elevator.stops.map((s) => s.pos[1]) }
 }
 
 function TopFloor({ T, id, lift }) {
@@ -347,30 +334,29 @@ function TopFloor({ T, id, lift }) {
   const group = useRef(null)
   const v = useMemo(() => new THREE.Vector3(), [])
   const me = useRef({ x: 0, y: -99, z: 0, on: false })
+  const [ox0, oz0, ox1, oz1] = T.office
+  const ix = ox1
+  const iz = -oz0
 
   const tex = useMemo(() => ({
     office: damaskTex('office', '#5a1418', '#9a6a2a'),
-    hall: damaskTex('hall', '#4a1a14', '#8a5a26'),
-    mosaicWall: damaskTex('mosaicwall', '#e8dcc0', '#c9a24a'),
     carpet: carpetTex(),
-    runner: runnerTex(),
-    mosaic: mosaicTex(),
-    rosette: rosetteTex(),
     checker: checkerTex(),
     door: doorTex(),
     sea: seaTex(),
     p0: portraitTex(0),
     p1: portraitTex(1),
+    dial: dialTex(),
   }), [])
   useMemo(() => {
-    for (const k of ['office', 'hall', 'mosaicWall', 'mosaic', 'checker']) tex[k].wrapS = tex[k].wrapT = THREE.RepeatWrapping
+    for (const k of ['office', 'checker']) tex[k].wrapS = tex[k].wrapT = THREE.RepeatWrapping
   }, [tex])
 
   // ── 상태 ──
   const [fireOn, setFireOn] = useState(true)
   const [curtain, setCurtain] = useState(false)
   const [names, setNames] = useState(readLedger)
-  const [prompt, setPrompt] = useState(null) // { p, label }
+  const [prompt, setPrompt] = useState(null) // { k }
   const [toast, setToast] = useState(null) // { p, text, until }
   const zone = useRef(null)
   const doorAmt = useRef(T.doors.map(() => 0))
@@ -381,12 +367,41 @@ function TopFloor({ T, id, lift }) {
   const curtainRefs = useRef([])
   const curtainAmt = useRef(0)
   const eyes = useRef([])
-  const puzzle = useRef({ next: 0, done: false, flash: 0 })
-  const [lit, setLit] = useState(0) // 켜진 타일 수 (그림 다시 그리기용)
-  const tileMats = useMemo(() => Array.from({ length: T.puzzle.n }, () => mat('#e2c27a', { emissive: '#ffcf7a', emissiveIntensity: 0.05 }).clone()), [T.puzzle.n])
-  const rosetteMat = useRef(null)
+  const needle = useRef(null)
+  const liftCar = useRef({ obj: null, next: 0 })
 
   const ledger = useMemo(() => ledgerTex(names), [names])
+
+  // ── (12/01 3안) 칸 찾기: 점 (x, z)가 어느 복도 칸·홀·집무실인지 ──
+  const regionAt = useMemo(() => {
+    const inR = ([a, b, c, d], x, z) => x > a && x < c && z > b && z < d
+    return (x, z) => {
+      for (const c of T.cor) if (inR(c.r, x, z)) return c.col
+      for (const r of T.evHall) if (inR(r, x, z)) return 'hall'
+      if (inR(T.office, x, z)) return 'office'
+      return null
+    }
+  }, [T])
+
+  // 걷는 길 위 거리: 문이 "길 순서대로" 열리게 (지금 서 있는 곳보다 앞 9m 안의 문만)
+  const routeInfo = useMemo(() => {
+    const pts = T.route
+    const cum = [0]
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]))
+    const project = (x, z) => {
+      let best = { d: Infinity, s: 0 }
+      for (let i = 1; i < pts.length; i++) {
+        const [ax, az] = pts[i - 1]
+        const [bx, bz] = pts[i]
+        const L = cum[i] - cum[i - 1]
+        const t = L > 0 ? THREE.MathUtils.clamp(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / (L * L), 0, 1) : 0
+        const d = Math.hypot(x - (ax + (bx - ax) * t), z - (az + (bz - az) * t))
+        if (d < best.d) best = { d, s: cum[i - 1] + L * t }
+      }
+      return best
+    }
+    return { project, doorS: T.doors.map((d) => project(d.p[0], d.p[1]).s) }
+  }, [T])
 
   // 기능 영역 (로컬)
   const W = T.window
@@ -432,7 +447,47 @@ function TopFloor({ T, id, lift }) {
     return () => window.removeEventListener('keydown', down)
   }, [])
 
-  useFrame(({ clock }, delta) => {
+  // (12/01 지민: 3층 렉 — 3번 방·엘리베이터 쪽) 재 보니 3층에 서 있어도 아래층 소품(1·2층 연회장·목욕탕 김·정원·다리·료칸 등 약 200묶음)을
+  //   매 프레임 같이 그렸음: 3번 방에서 그리는 횟수 395회 중 3층 몫은 65회뿐 → 3층 바닥 위에 서 있는 동안만 "3층 바닥보다 완전히 아래" 묶음을 숨김(214회)
+  //   반대로 1층·바깥(3층보다 5.5m 아래)에서는 3층 안이 보일 길이 없으니(바깥벽은 막힌 그림 창) 3층을 통째로 숨김 → 여관 주변 65~84회 절약
+  //   충돌(물리)은 그대로, 그림만. 나가거나 이 층이 사라지면 원래대로
+  const hide = useRef({ on: false, list: null, hidden: [], host: null })
+  const indoorHalf = useMemo(() => [ix + 0.3, iz + 0.3], [ix, iz])
+  const setBelowHidden = (on) => {
+    const H = hide.current
+    if (on) {
+      if (!H.list) {
+        // 처음 들어올 때 한 번: 건물 가운데 70m 안, 위쪽 끝이 3층 바닥보다 30cm 넘게 아래인 구역 묶음
+        const base = new THREE.Vector3()
+        group.current.getWorldPosition(base)
+        const floorY = base.y + y
+        const box = new THREE.Box3()
+        const ctr = new THREE.Vector3()
+        H.list = []
+        scene.traverse((o) => {
+          if (!o.name || !/^JM\//.test(o.name) || o === H.host || !o.visible) return
+          box.setFromObject(o)
+          if (box.isEmpty() || box.max.y > floorY - 0.3) return
+          box.getCenter(ctr)
+          if (Math.hypot(ctr.x - base.x, ctr.z - base.z) < 70) H.list.push(o)
+        })
+      }
+      H.hidden = H.list.filter((o) => o.visible)
+      for (const o of H.hidden) o.visible = false
+    } else {
+      for (const o of H.hidden) o.visible = true
+      H.hidden = []
+    }
+  }
+  useEffect(() => () => {
+    for (const o of hide.current.hidden) o.visible = true
+    hide.current.hidden = []
+    if (hide.current.host) hide.current.host.visible = true
+  }, [])
+  const camLocal = useMemo(() => new THREE.Vector3(), [])
+  const carPos = useMemo(() => new THREE.Vector3(), [])
+
+  useFrame(({ clock, camera: cam }, delta) => {
     const t = clock.elapsedTime
     const dt = Math.min(delta, 0.05)
     const player = findPlayer(scene)
@@ -445,7 +500,23 @@ function TopFloor({ T, id, lift }) {
       m.z = v.z
       m.on = v.y > y - 0.6 && v.y < y + 3
     } else m.on = false
-    // (11/27 최적화) 3층 근처(층 높이 ±4m, 건물 안팎 40m)에 없으면 문·불꽃·퍼즐 계산을 건너뜀
+    if (group.current) {
+      const H = hide.current
+      if (!H.host) for (let o = group.current.parent; o; o = o.parent) if (o.name && o.name.endsWith('jm_yutoya_top')) { H.host = o; break }
+      const full = cam.userData.showFullMap
+      // 몸 기준점은 바닥 + 약 1m → 3층 바닥 위에 서 있을 때만 (계단을 내려가기 시작하면 바로 다시 보이게)
+      const inside = !!player && !full && m.y > y + 0.6 && m.y < y + 3 && Math.abs(m.x) < indoorHalf[0] && Math.abs(m.z) < indoorHalf[1]
+      if (inside !== H.on) {
+        H.on = inside
+        setBelowHidden(inside)
+      }
+      if (H.host) {
+        camLocal.copy(cam.position)
+        group.current.worldToLocal(camLocal)
+        H.host.visible = full || !player || m.y > y - 5.5 || camLocal.y > y - 2
+      }
+    }
+    // (11/27 최적화) 3층 근처(층 높이 ±4m, 건물 안팎 40m)에 없으면 문·불꽃 계산을 건너뜀
     if (!player || Math.abs(m.y - y) > 4 || Math.hypot(m.x, m.z) > 40) {
       if (zone.current) {
         zone.current = null
@@ -454,14 +525,12 @@ function TopFloor({ T, id, lift }) {
       return
     }
 
-    // 1 문: 3m 안이면 열림 (끼익 한 번)
-    // (11/30 지민: 영화에서 주인의 방으로 갈 때 앞의 문들이 저절로 차례로 열리는 장면) 복도 방 문(room1~4)은 바로 앞 칸에 들어서면
-    //   미리 열려 다음 문이 보이고, 집무실 큰 문은 마지막 보라 방에 들어서면 열림 → 문을 지날 때마다 다음 문이 앞에서 열려 집무실까지 이어짐
-    const inBand = m.on && m.z > B && m.z < iz
+    // 1 문 (12/01 3안): 걷는 길에서 지금 자리보다 앞 9m 안에 있는 문이 미리 열림 → 모퉁이를 돌 때마다 다음 문이 앞에서 열려 집무실까지 이어짐
+    //   길에서 2.5m 넘게 벗어났으면(집무실 안 등) 3m 안의 문만
+    const pr = m.on ? routeInfo.project(m.x, m.z) : null
     T.doors.forEach((d, i) => {
       let near = m.on && Math.hypot(m.x - d.p[0], m.z - d.p[1]) < 3.2
-      if (!near && inBand && /^room/.test(d.id)) near = m.x > d.p[0] - 5 && m.x < d.p[0] + 1
-      if (!near && inBand && d.id === 'office') near = m.x > T.rooms[T.rooms.length - 1][0]
+      if (!near && pr && pr.d < 2.5) near = pr.s > routeInfo.doorS[i] - 9 && pr.s < routeInfo.doorS[i] + 2.5
       if (near && !doorWas.current[i]) playCreak(0.5)
       doorWas.current[i] = near
       doorAmt.current[i] = THREE.MathUtils.damp(doorAmt.current[i], near ? 1 : 0, near ? 3.2 : 1.6, dt)
@@ -488,7 +557,7 @@ function TopFloor({ T, id, lift }) {
       const [px] = T.portraits[Math.floor(i / 2)]
       const dx = m.on ? THREE.MathUtils.clamp((m.x - px) / 6, -1, 1) : 0
       const dy = m.on ? THREE.MathUtils.clamp((m.y + 1.2 - (y + 2.0)) / 4, -1, 1) : 0
-      pupil.position.x = pupil.userData.bx + dx * 0.022 // 초상화가 복도 북쪽 벽에서 +z(남쪽)를 봄
+      pupil.position.x = pupil.userData.bx + dx * 0.022 // 초상화가 북쪽 벽에서 +z(남쪽)를 봄
       pupil.position.y = pupil.userData.by + dy * 0.014
     })
 
@@ -502,42 +571,24 @@ function TopFloor({ T, id, lift }) {
       c.scale.x = 1 - curtainAmt.current * 0.45
     })
 
-    // 9 모자이크 퍼즐: 다음 타일 은은하게 깜빡, 밟으면 켜짐. 틀린 타일 → 처음부터
-    const P = puzzle.current
-    const [pcx, pcz] = T.puzzle.c
-    tileMats.forEach((mm, i) => {
-      if (P.done || i < P.next) mm.emissiveIntensity = 1.4
-      else if (i === P.next) mm.emissiveIntensity = 0.15 + (Math.sin(t * 3) * 0.5 + 0.5) * 0.35
-      else mm.emissiveIntensity = 0.05
-      if (P.flash > 0) mm.emissive.set('#ff4a3a')
-      else mm.emissive.set('#ffcf7a')
-    })
-    P.flash = Math.max(0, P.flash - dt)
-    if (m.on && !P.done) {
-      for (let i = 0; i < T.puzzle.n; i++) {
-        const a = (i / T.puzzle.n) * Math.PI * 2
-        const tx = pcx + Math.cos(a) * T.puzzle.r
-        const tz = pcz + Math.sin(a) * T.puzzle.r
-        if (Math.hypot(m.x - tx, m.z - tz) < 0.6) {
-          if (i === P.next) {
-            P.next++
-            playChime(520 + P.next * 70)
-            if (P.next >= T.puzzle.n) {
-              P.done = true
-              playChime(1040, 0.6)
-              setToast({ p: [pcx, y + 2.4, pcz], text: '모자이크가 빛나요! 퍼즐 완성', until: performance.now() + 4000 })
-            }
-            setLit(P.next)
-          } else if (i > P.next) { // 이미 켠 타일을 지나가는 건 괜찮음 — 아직 안 켠 엉뚱한 타일만 처음부터
-            P.next = 0
-            P.flash = 0.6
-            setLit(0)
-          }
-          break
-        }
+    // 엘리베이터 층 바늘: 칸(jm_guestLift.jsx의 jm-lift-<id> 몸)의 높이로 一·二·三 사이를 가리킴
+    if (needle.current && lift) {
+      const L = liftCar.current
+      if (!L.obj && t > L.next) {
+        L.obj = scene.getObjectByName(`jm-lift-${lift.id}`) ?? null
+        L.next = t + 3
       }
+      const ys = lift.stopsY
+      let k = ys.length - 1
+      if (L.obj) {
+        L.obj.getWorldPosition(carPos)
+        const cy = carPos.y
+        k = 0
+        for (let i = 0; i < ys.length - 1; i++) if (cy > ys[i]) k = i + THREE.MathUtils.clamp((cy - ys[i]) / (ys[i + 1] - ys[i]), 0, 1)
+      }
+      const target = (0.5 - k / Math.max(1, ys.length - 1)) * (Math.PI * (2 / 3)) // + = 남쪽(一) 쪽, − = 북쪽(三) 쪽
+      needle.current.rotation.x = THREE.MathUtils.damp(needle.current.rotation.x, target, 4, dt)
     }
-    if (rosetteMat.current) rosetteMat.current.emissiveIntensity = P.done ? 0.9 + Math.sin(t * 2) * 0.3 : 0.08
 
     // 안내 (가장 가까운 기능 하나)
     let best = null
@@ -556,11 +607,11 @@ function TopFloor({ T, id, lift }) {
     if (toast && performance.now() > toast.until) setToast(null)
   })
 
-  const [ox0, oz0, ox1, oz1] = T.office
-  const [mx0, mz0, mx1, mz1] = T.mosaic
-  const B = T.band
-  const iz = -oz0
-  const ix = ox1
+  const coins = useMemo(() => Array.from({ length: 50 }, (_, i) => {
+    const a = i * 2.4
+    const r = (i % 7) * 0.08
+    return { p: [T.desk[0] + 1.3 + Math.cos(a) * r, y + 0.98 + Math.floor(i / 7) * 0.025, T.desk[1] + Math.sin(a) * r * 0.6], s: [0.09, 0.02, 0.09] }
+  }), [T, y])
   const books = useMemo(() => {
     const out = []
     const cols = ['#54352c', '#1f3a5f', '#2f4a2a', '#5a3d2a', '#7c5a1a', '#3b2a4f', '#6a2420']
@@ -569,29 +620,7 @@ function TopFloor({ T, id, lift }) {
     }
     return out
   }, [T, y])
-  const coins = useMemo(() => Array.from({ length: 50 }, (_, i) => {
-    const a = i * 2.4
-    const r = (i % 7) * 0.08
-    return { p: [T.desk[0] + 1.3 + Math.cos(a) * r, y + 0.98 + Math.floor(i / 7) * 0.025, T.desk[1] + Math.sin(a) * r * 0.6], s: [0.09, 0.02, 0.09] }
-  }), [T, y])
-  const cushions = useMemo(() => Array.from({ length: 22 }, (_, i) => {
-    const layer = Math.floor(i / 9)
-    const a = ((i % 9) / 9) * Math.PI * 2 + layer
-    const r = layer === 2 ? 0.4 : 1.2 - layer * 0.4
-    return { p: [T.pile[0] + Math.cos(a) * r, y + 0.35 + layer * 0.45, T.pile[1] + Math.sin(a) * r], s: [0.75, 0.32, 0.6], c: ['#e86a8a', '#7ac7e8', '#f2c94c', '#9be38a', '#c39bf0'][i % 5] }
-  }), [T, y])
 
-  const wallPlane = (x, z, len, rot, map, rep = 1.6) => {
-    const tt = map.clone()
-    tt.needsUpdate = true
-    tt.repeat.set(len / rep, h / rep)
-    return (
-      <mesh position={[x, y + h / 2, z]} rotation={[0, rot, 0]}>
-        <planeGeometry args={[len, h]} />
-        <meshStandardMaterial map={tt} roughness={0.85} />
-      </mesh>
-    )
-  }
   const floor = (x0, z0, x1, z1, map, rep, yy = 0.02) => {
     const tt = map.clone()
     tt.needsUpdate = true
@@ -604,109 +633,186 @@ function TopFloor({ T, id, lift }) {
     )
   }
 
-  // (11/30 지민: 문을 다 지나도 다음 방이 안 나옴 · 엘리베이터 문이 이상함) 벽지·벽 색 판을 줄 하나 통째로 그려서
-  //   벽에 비워 둔 문 자리(보라 방 → 집무실 문, 엘리베이터 앞 작은 홀 입구)까지 덮었음 → 그 줄에 실제로 있는 벽 토막에만 그림
-  const segsX = (z, a0, a1) => T.walls
-    .filter(([x0, z0, x1, z1]) => Math.abs(z0 - z) < 0.05 && Math.abs(z1 - z) < 0.05)
-    .map(([x0, , x1]) => [Math.max(a0, Math.min(x0, x1)), Math.min(a1, Math.max(x0, x1))])
-    .filter(([a, b]) => b - a > 0.05)
-  const planesX = (z, a0, a1, rot, map, rep) => segsX(z, a0, a1).map(([a, b]) => <group key={`${z}_${a}`}>{wallPlane((a + b) / 2, z + (rot ? -0.14 : 0.14), b - a, rot, map, rep)}</group>)
+  // ── (12/01 3안) 벽·벽지·징두리판을 미리 계산 ──
+  //   벽은 생성 스크립트와 같은 선분(충돌 0.25 두께). 면마다 0.5m씩 짚어 어느 칸을 보는지 정해 그 칸 색 벽지를 붙임
+  //   벽지는 색마다 한 덩어리 → 벽 조각이 많아도 그리는 횟수 5~6회. 바깥벽(건물 껍데기) 안쪽 면도 같은 방식
+  //   모서리끼리 만나는 끝만 상자·벽지를 조금 늘려 틈을 막음(문 옆 끝은 늘리지 않음). 겹치는 면은 5mm 이상 띄움
+  const built = useMemo(() => {
+    const shell = [[-ix, -iz, ix, -iz], [ix, -iz, ix, iz], [-ix, iz, ix, iz], [-ix, -iz, -ix, iz]]
+    const all = [...T.walls.map((w) => ({ w, shell: false })), ...shell.map((w) => ({ w, shell: true }))]
+    const onSeg = ([x0, z0, x1, z1], px, pz) => {
+      const L = Math.hypot(x1 - x0, z1 - z0)
+      const t = ((px - x0) * (x1 - x0) + (pz - z0) * (z1 - z0)) / (L * L)
+      if (t < -0.001 || t > 1.001) return false
+      return Math.hypot(x0 + (x1 - x0) * t - px, z0 + (z1 - z0) * t - pz) < 0.02
+    }
+    // 끝을 늘리는 건 꺾이는 모서리만 — 같은 줄로 이어지는 벽(문 옆 칸 색 바뀜 등)이 있으면 맞대기만 (늘리면 이음매 0.24m가 같은 면으로 겹쳐 깜빡임)
+    const isX = ([x0, z0, x1, z1]) => Math.abs(x1 - x0) > Math.abs(z1 - z0)
+    const touches = (self, px, pz) => {
+      const others = all.filter((o) => o.w !== self && onSeg(o.w, px, pz))
+      return others.length > 0 && !others.some((o) => isX(o.w) === isX(self) && (isX(self) ? Math.abs(o.w[1] - self[1]) < 0.02 : Math.abs(o.w[0] - self[0]) < 0.02))
+    }
+    const boxes = []
+    const skins = {}
+    const trims = []
+    for (const { w, shell: isShell } of all) {
+      const [x0, z0, x1, z1, kind] = w
+      const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0)
+      const a0 = alongX ? Math.min(x0, x1) : Math.min(z0, z1)
+      const a1 = alongX ? Math.max(x0, x1) : Math.max(z0, z1)
+      const c = alongX ? z0 : x0
+      const P = (a, off) => (alongX ? [a, c + off] : [c + off, a])
+      const startCorner = touches(w, ...P(a0, 0))
+      const endCorner = touches(w, ...P(a1, 0))
+      if (!isShell) {
+        const b0 = a0 - (startCorner ? 0.12 : 0)
+        const b1 = a1 + (endCorner ? 0.12 : 0)
+        const len = b1 - b0
+        const mid = (b0 + b1) / 2
+        boxes.push({ p: alongX ? [mid, y + h / 2, c] : [c, y + h / 2, mid], s: alongX ? [len, h, 0.25] : [0.25, h, len], c: WALL_COLOR[kind] ?? '#4a1f1c' })
+      }
+      for (const side of isShell ? [Math.sign(-c) || 1] : [-1, 1]) {
+        // 0.5m마다 짚어 같은 칸끼리 이어진 구간(run)으로 나눔
+        const runs = []
+        const n = Math.max(1, Math.round((a1 - a0) / 0.5))
+        for (let k = 0; k < n; k++) {
+          const s0 = a0 + ((a1 - a0) * k) / n
+          const s1 = a0 + ((a1 - a0) * (k + 1)) / n
+          const [px, pz] = P((s0 + s1) / 2, side * 0.45)
+          const reg = regionAt(px, pz)
+          const last = runs[runs.length - 1]
+          if (last && last.reg === reg) last.s1 = s1
+          else runs.push({ reg, s0, s1 })
+        }
+        const off = isShell ? 0.06 : 0.14
+        for (const r of runs) {
+          if (!r.reg) continue
+          const ext0 = r.s0 === a0 && startCorner ? 0.14 : 0
+          const ext1 = r.s1 === a1 && endCorner ? 0.14 : 0
+          const u0 = r.s0 - ext0
+          const u1 = r.s1 + ext1
+          const rep = SKIN[r.reg][2]
+          const q = (s, yy) => (alongX ? [s, y + yy, c + side * off] : [c + side * off, y + yy, s])
+          ;(skins[r.reg] ??= []).push({ p: [q(u0, 0), q(u1, 0), q(u1, h), q(u0, h)], t: [[u0 / rep, 0], [u1 / rep, 0], [u1 / rep, h / rep], [u0 / rep, h / rep]] })
+          if (r.reg === 'office') continue
+          // 징두리판(짙은 나무 1.1m) + 금 띠 — 벽지보다 앞(벽 가운데에서 0.15~0.21 / 바깥벽은 0.08~0.14)
+          const wo = isShell ? 0.11 : 0.18
+          for (const [hh, yy, dd, ex, col] of [[1.1, 0.55, 0.06, 0.205, '#2a1a12'], [0.06, 1.12, 0.08, 0.225, '#c9a24a']]) {
+            const e0 = r.s0 === a0 && startCorner ? ex : 0
+            const e1 = r.s1 === a1 && endCorner ? ex : 0
+            const len = r.s1 + e1 - (r.s0 - e0)
+            const mid = (r.s1 + e1 + r.s0 - e0) / 2
+            const oc = c + side * (wo + (dd === 0.08 ? 0.01 : 0))
+            trims.push({ p: alongX ? [mid, y + yy, oc] : [oc, y + yy, mid], s: alongX ? [len, hh, dd] : [dd, hh, len], c: col })
+          }
+        }
+      }
+    }
+    const skinGeo = Object.fromEntries(Object.entries(skins).map(([k, q]) => [k, quadsGeometry(q)]))
+    // 복도·홀 바닥: 흑백 바둑판 한 덩어리 (1.2m 무늬)
+    const fl = []
+    for (const [a, b, c2, d] of [...T.cor.map((c3) => c3.r), ...T.evHall]) {
+      const q = (x, z) => [x, y + 0.02, z]
+      fl.push({ p: [q(a, d), q(c2, d), q(c2, b), q(a, b)], t: [[a / 1.2, d / 1.2], [c2 / 1.2, d / 1.2], [c2 / 1.2, b / 1.2], [a / 1.2, b / 1.2]] })
+    }
+    // 가운데 카펫 (칸 색, 긴 쪽 방향으로 폭 1.8m)
+    const rugs = T.cor.map(({ r: [a, b, c2, d], col }) => {
+      const wide = c2 - a > d - b
+      return { p: [(a + c2) / 2, y + 0.037, (b + d) / 2], s: wide ? [c2 - a - 0.3, 0.02, 1.8] : [1.8, 0.02, d - b - 0.3], c: RUG[col] }
+    })
+    return { boxes, skinGeo, trims, floorGeo: quadsGeometry(fl), rugs }
+  }, [T, y, h, ix, iz, regionAt])
+  useEffect(() => () => {
+    for (const g of Object.values(built.skinGeo)) g.dispose()
+    built.floorGeo.dispose()
+  }, [built])
+  const skinTex = useMemo(() => Object.fromEntries(Object.keys(SKIN).map((k) => {
+    const tt = damaskTex(`top3:${k}`, SKIN[k][0], SKIN[k][1])
+    tt.wrapS = tt.wrapT = THREE.RepeatWrapping
+    return [k, tt]
+  })), [])
+  const checkerFloor = useMemo(() => {
+    const tt = tex.checker.clone()
+    tt.wrapS = tt.wrapT = THREE.RepeatWrapping
+    tt.needsUpdate = true
+    return tt
+  }, [tex])
 
   // 바닥·벽·벽지는 한 번만 만듦 (상태가 바뀔 때마다 무늬 텍스처를 다시 복제하지 않게)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const statics = useMemo(() => (
     <>
-      {/* ── 바닥 ── */}
+      {/* ── 바닥: 집무실(바둑판 + 큰 카펫) · 복도·홀(바둑판 한 덩어리 + 칸 색 카펫) ── */}
       {floor(ox0 + 0.1, oz0, ox1, oz1 - 0.1, tex.checker, 1.6)}
       {floor(2, -12, 20, 6, tex.carpet, 0, 0.03)}
-      {/* 모자이크 바닥: 2층에서 올라오는 계단 구멍(T.hole)은 비움 — (11/30) 구멍이 방 한가운데라 동쪽 조각도 */}
-      {(T.hole ? [[mx0, mz0, mx1 - 0.1, T.hole[1]], [mx0, T.hole[3], mx1 - 0.1, mz1 - 0.1], [mx0, T.hole[1], T.hole[0], T.hole[3]], ...(T.hole[2] < mx1 - 0.2 ? [[T.hole[2], T.hole[1], mx1 - 0.1, T.hole[3]]] : [])] : [[mx0, mz0, mx1 - 0.1, mz1 - 0.1]]).map(([a, b, c, d]) => <group key={`${a}${b}`}>{floor(a, b, c, d, tex.mosaic, 4)}</group>)}
-      <mesh position={[T.puzzle.c[0], y + 0.03, T.puzzle.c[1]]} rotation={[-Math.PI / 2, 0, 0]} userData={{ noMerge: true }}>
-        <planeGeometry args={[8.2, 8.2]} />
-        <meshStandardMaterial ref={rosetteMat} map={tex.rosette} transparent emissive="#ffcf7a" emissiveMap={tex.rosette} emissiveIntensity={0.08} depthWrite={false} />
+      <mesh geometry={built.floorGeo}>
+        <meshStandardMaterial map={checkerFloor} roughness={0.7} side={THREE.DoubleSide} />
       </mesh>
-      {/* 긴 복도(앞벽 쪽 띠) + 엘리베이터 앞 작은 홀: 흑백 바닥 + 가운데 카펫 길 */}
-      {floor(T.hall.x0, T.hall.z0 + 0.1, T.hall.x1, T.hall.z1, tex.checker, 1.2)}
-      {floor(T.vest.x0, T.vest.z0 + 0.1, T.vest.x1, T.vest.z1 + 0.1, tex.checker, 1.2)}
-      {floor(T.hall.x0 + 0.2, (T.hall.z0 + T.hall.z1) / 2 - 0.65, T.hall.x1 - 0.1, (T.hall.z0 + T.hall.z1) / 2 + 0.65, tex.runner, 0, 0.03)}
-      {T.rooms.slice(1).map(([a, b]) => <group key={a}>{floor(a + 0.1, B + 0.1, b - 0.1, iz, tex.checker, 1.0)}</group>)}
+      {built.rugs.map((r, i) => <Box key={`rug${i}`} p={r.p} s={r.s} c={r.c} />)}
       {/* ── 천장 (짙은 격자) ── */}
       <mesh position={[0, y + h - 0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <planeGeometry args={[ix * 2, iz * 2]} />
         <meshStandardMaterial color="#1e120e" roughness={0.9} />
       </mesh>
 
-      {/* ── 벽 (충돌은 생성 스크립트, 여기서는 두께 0.25 상자 + 양면 벽지) ── */}
-      {T.walls.map(([x0, z0, x1, z1, kind], i) => {
-        const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0)
-        const len = Math.hypot(x1 - x0, z1 - z0)
-        return <Box key={i} p={[(x0 + x1) / 2, y + h / 2, (z0 + z1) / 2]} s={alongX ? [len, h, 0.25] : [0.25, h, len]} c={WALL_COLOR[kind]} />
-      })}
+      {/* ── 벽 (충돌은 생성 스크립트, 여기서는 두께 0.25 상자) + 칸 색 벽지 + 징두리판 ── */}
+      {built.boxes.map((b, i) => <Box key={`w${i}`} p={b.p} s={b.s} c={b.c} />)}
+      {Object.entries(built.skinGeo).map(([k, g]) => (
+        <mesh key={`skin${k}`} geometry={g}>
+          <meshStandardMaterial map={k === 'office' ? tex.office : skinTex[k]} roughness={0.85} side={THREE.DoubleSide} />
+        </mesh>
+      ))}
+      {built.trims.map((b, i) => <Box key={`t${i}`} p={b.p} s={b.s} c={b.c} />)}
       {T.doors.map((d) => (
         <Box key={`l${d.id}`} p={[d.p[0], y + d.h + (h - d.h) / 2, d.p[1]]} s={d.along === 'x' ? [d.w, h - d.h, 0.26] : [0.26, h - d.h, d.w]} c="#3a1a14" />
       ))}
-      {/* 집무실: 바깥 세 벽 + 칸막이 집무실 쪽 = 붉은 무늬 벽지 */}
-      {wallPlane((ox0 + ox1) / 2, oz0 + 0.06, ox1 - ox0, 0, tex.office)}
-      {wallPlane(ox1 - 0.06, (oz0 + oz1) / 2, oz1 - oz0, -Math.PI / 2, tex.office)}
-      {wallPlane(ox0 + 0.14, (oz0 + oz1) / 2, oz1 - oz0, Math.PI / 2, tex.office)}
-      {planesX(oz1, ox0, ox1, Math.PI, tex.office)}
-      {/* 모자이크 방: 크림·금 무늬 벽 */}
-      {wallPlane((mx0 + mx1) / 2, mz0 + 0.06, mx1 - mx0, 0, tex.mosaicWall)}
-      {wallPlane(mx0 + 0.06, (mz0 + mz1) / 2, mz1 - mz0, Math.PI / 2, tex.mosaicWall)}
-      {wallPlane(mx1 - 0.14, (mz0 + mz1) / 2, mz1 - mz0, -Math.PI / 2, tex.mosaicWall)}
-      {planesX(mz1, mx0, mx1, Math.PI, tex.mosaicWall)}
-      {/* 긴 복도: 짙은 무늬 벽지 + 아래 나무 판 */}
+
+      {/* ── 입구 아치 (옛 모자이크 방 문 자리): 위 막이 + 금 테 + 「主の間」 현판(엘리베이터 홀 쪽) ── */}
       {(() => {
-        const H = T.hall
-        const cx = (H.x0 + H.x1) / 2
-        const len = H.x1 - H.x0
+        const [a0, a1] = T.arch
+        const B = T.band
+        const cx = (a0 + a1) / 2
+        const wd = a1 - a0
+        return (
+          <group position={[cx, y, B]}>
+            <Box p={[0, 3.4 + (h - 3.4) / 2, 0]} s={[wd, h - 3.4, 0.25]} c="#3a1a14" />
+            <Box p={[0, 3.35, 0]} s={[wd + 0.3, 0.12, 0.34]} c="#c9a24a" />
+            {/* 금 기둥은 벽 끝면을 덮도록 아치 안쪽으로 6.5cm (벽 끝면과 같은 면이면 깜빡임) */}
+            {[-1, 1].map((s) => <Box key={s} p={[s * (wd / 2 - 0.065), 1.7, 0]} s={[0.14, 3.4, 0.34]} c="#c9a24a" />)}
+            <mesh position={[0, 4.0, 0.15]}>
+              <planeGeometry args={[1.8, 0.5]} />
+              <meshStandardMaterial map={getJpSignTexture('主の間', '#2b1a12', '#e8c35a', 1.8 / 0.5)} />
+            </mesh>
+          </group>
+        )
+      })()}
+
+      {/* ── 승강로의 홀 쪽(남쪽) 면: 붉은 판만 덩그러니 보이지 않게 홀 벽지 + 징두리판 (승강로 벽 바깥 면 = z + S + 0.1) ── */}
+      {lift && (() => {
+        const a = Math.max(T.evHall[0][0], lift.x - lift.S - 0.1)
+        const b = lift.x + lift.S + 0.1
+        const z = lift.z + lift.S + 0.12
+        const tt = skinTex.hall.clone()
+        tt.needsUpdate = true
+        tt.repeat.set((b - a) / 1.2, h / 1.2)
         return (
           <>
-            {planesX(H.z0, H.x0, H.x1, 0, tex.hall, 1.2)}
-            {/* (11/30) 엘리베이터 승강로의 복도 쪽 면: 붉은 판 + 금 띠만 덩그러니 보였음 → 복도와 같은 벽지·나무 판 (승강로 벽 바깥 면 = z + S + 0.1) */}
-            {lift && Math.abs(lift.z + lift.S + 0.1 - H.z0) < 0.6 && (() => {
-              const a = Math.max(H.x0, lift.x - lift.S - 0.1)
-              const b = lift.x + lift.S + 0.1
-              const z = lift.z + lift.S + 0.12
-              return (
-                <>
-                  {wallPlane((a + b) / 2, z, b - a, 0, tex.hall, 1.2)}
-                  <Box p={[(a + b) / 2, y + 0.55, z + 0.02]} s={[b - a, 1.1, 0.06]} c="#2a1a12" />
-                  <Box p={[(a + b) / 2, y + 1.12, z + 0.02]} s={[b - a, 0.06, 0.08]} c="#c9a24a" />
-                </>
-              )
-            })()}
-            {wallPlane(cx, H.z1 - 0.06, len, Math.PI, tex.hall, 1.2)}
-            {[...segsX(H.z0, H.x0, H.x1).map(([a, b]) => [a, b, H.z0 + 0.15]), [H.x0, H.x1, H.z1 - 0.08]].map(([a, b, z]) => (
-              <group key={`${z}_${a}`}>
-                <Box p={[(a + b) / 2, y + 0.55, z]} s={[b - a, 1.1, 0.06]} c="#2a1a12" />
-                <Box p={[(a + b) / 2, y + 1.12, z]} s={[b - a, 0.06, 0.08]} c="#c9a24a" />
-              </group>
-            ))}
+            <mesh position={[(a + b) / 2, y + h / 2, z]}>
+              <planeGeometry args={[b - a, h]} />
+              <meshStandardMaterial map={tt} roughness={0.85} />
+            </mesh>
+            <Box p={[(a + b) / 2, y + 0.55, z + 0.04]} s={[b - a, 1.1, 0.06]} c="#2a1a12" />
+            <Box p={[(a + b) / 2, y + 1.12, z + 0.05]} s={[b - a, 0.06, 0.08]} c="#c9a24a" />
           </>
         )
       })()}
-      {/* 방 네 칸: 방마다 벽 색 + 금 테 판 */}
-      {T.rooms.slice(1).map(([a, b, col]) => (
-        <group key={col}>
-          {[...segsX(B, a + 0.1, b - 0.1).map(([s0, s1]) => [(s0 + s1) / 2, B + 0.14, s1 - s0 + 0.2, 0]), [(a + b) / 2, iz - 0.06, b - a, Math.PI]].map(([x, z, len, r], j) => (
-            <group key={j} position={[x, y, z]} rotation={[0, r, 0]}>
-              <Box p={[0, h / 2, 0]} s={[len - 0.2, h, 0.02]} c={ROOM_COLOR[col]} />
-              <Box p={[0, 0.6, 0.02]} s={[len - 0.2, 1.2, 0.03]} c="#2a1a12" />
-              <Box p={[0, 1.22, 0.04]} s={[len - 0.2, 0.08, 0.04]} c="#c9a24a" />
-              {len >= 3.4 && <Box p={[0, 2.6, 0.03]} s={[Math.min(2.4, len - 1.2), 2.0, 0.02]} c="#efe0bf" />}
-              {len >= 3.4 && <Box p={[0, 2.6, 0.04]} s={[Math.min(2.6, len - 1.0), 2.2, 0.01]} c="#c9a24a" />}
-            </group>
-          ))}
-        </group>
-      ))}
-
     </>
-  ), [T])
+  ), [T, built])
+
   return (
     <group ref={group}>
       {statics}
-      {/* ── 1 문 다섯 개(+모자이크·창고): 붉은 두짝문, 금 「湯」 ── */}
+      {/* ── 1 붉은 두짝문 다섯 개 (복도 문 4 + 집무실 문), 금 「湯」 ── */}
       {T.doors.map((d, i) => {
         const half = d.w / 2
         const rot = d.along === 'x' ? 0 : Math.PI / 2
@@ -723,11 +829,57 @@ function TopFloor({ T, id, lift }) {
                 </group>
               ))}
             </group>
-            <Box p={[0, d.h + 0.06, 0]} s={[d.w + 0.3, 0.12, 0.32]} c="#c9a24a" />
-            {[-1, 1].map((s) => <Box key={s} p={[s * (half + 0.06), d.h / 2, 0]} s={[0.12, d.h, 0.32]} c="#c9a24a" />)}
+            {/* (12/01) 금 문틀이 벽 끝면·상인방 아랫면과 같은 면이라 깜빡였음 → 5mm씩 문 안쪽·아래로 내밀어 늘 금색이 앞 */}
+            <Box p={[0, d.h + 0.055, 0]} s={[d.w + 0.3, 0.12, 0.32]} c="#c9a24a" />
+            {[-1, 1].map((s) => <Box key={s} p={[s * (half + 0.055), d.h / 2, 0]} s={[0.12, d.h, 0.32]} c="#c9a24a" />)}
           </group>
         )
       })}
+
+      {/* ── (12/01) 3층 엘리베이터 문 앞: 놋쇠 기둥 2 + 위 들보 + 층 바늘판 + 등롱 2 + 부름 단추 + 놋쇠 문지방 ──
+          승강로·문·「客用」 현판은 jm_yutoya.jsx YuGuestShaft 그대로(문 면 x = 승강로 + S). 여기 것은 모두 그보다 앞(+x) */}
+      {lift && (() => {
+        const cw = lift.w + 0.2
+        const pz = cw / 2 + 0.3
+        const brass = mat('#c9a24a', { metalness: 0.6, roughness: 0.32 })
+        return (
+          <group position={[lift.x + lift.S, y, lift.z]}>
+            {[-1, 1].map((s) => (
+              <group key={s}>
+                <Box p={[0.25, 2.1, s * pz]} s={[0.5, 4.2, 0.3]} m={brass} />
+                <Box p={[0.25, 0.1, s * pz]} s={[0.62, 0.2, 0.42]} c="#2a1a12" />
+                {/* 등롱: 기둥 앞에 매단 붉은 종이등 */}
+                <group position={[0.68, 2.9, s * pz]}>
+                  <Box p={[0, 0.36, 0]} s={[0.2, 0.06, 0.2]} c="#2b1a12" />
+                  <mesh scale={[0.2, 0.3, 0.2]} geometry={GEO.sphere} userData={{ noMerge: true }}>
+                    <meshStandardMaterial color="#f0997b" emissive="#ff8a5a" emissiveIntensity={0.9} roughness={0.8} />
+                  </mesh>
+                  <Box p={[0, -0.34, 0]} s={[0.16, 0.05, 0.16]} c="#2b1a12" />
+                </group>
+              </group>
+            ))}
+            <Box p={[0.25, 4.6, 0]} s={[0.5, 0.3, pz * 2 + 0.3]} m={brass} />
+            {/* 층 바늘판: 문 오른쪽 위(현판을 가리지 않게), 바늘은 칸 높이를 따라 움직임 */}
+            <group position={[0.36, 4.05, cw / 2 - 0.35]}>
+              <mesh rotation={[0, Math.PI / 2, 0]} position={[0, 0.1, 0]} userData={{ noMerge: true }}>
+                <planeGeometry args={[0.72, 0.45]} />
+                <meshStandardMaterial map={tex.dial} transparent alphaTest={0.5} />
+              </mesh>
+              <group ref={needle} position={[0.02, -0.08, 0]} userData={{ noMerge: true }}>
+                <Box p={[0, 0.15, 0]} s={[0.02, 0.3, 0.025]} c="#2b1a12" />
+              </group>
+            </group>
+            {/* 부름 단추 (남쪽 기둥 앞) */}
+            <Box p={[0.52, 1.3, pz]} s={[0.03, 0.34, 0.18]} m={brass} />
+            <mesh position={[0.545, 1.3, pz]} rotation={[0, Math.PI / 2, 0]} userData={{ noMerge: true }}>
+              <circleGeometry args={[0.05, 16]} />
+              <meshStandardMaterial color="#fcde5a" emissive="#ffcf4a" emissiveIntensity={1.2} />
+            </mesh>
+            {/* 놋쇠 문지방 */}
+            <Box p={[0.3, 0.04, 0]} s={[0.5, 0.03, cw]} m={brass} />
+          </group>
+        )
+      })()}
 
       {/* ── 집무실 ── */}
       {/* 큰 책상 + 금 원 문양 + 책·잉크병·서류 상자·금화 */}
@@ -854,8 +1006,8 @@ function TopFloor({ T, id, lift }) {
           <meshStandardMaterial color="#6a1420" roughness={0.9} />
         </mesh>
       ))}
-      {/* 금 액자 그림 */}
-      {[[ox0 + 0.2, -12, Math.PI / 2], [ox0 + 0.2, 6, Math.PI / 2], [2.8, oz0 + 0.12, 0], [20.4, oz0 + 0.12, 0]].map(([x, z, r], k) => (
+      {/* 금 액자 그림 (집무실) */}
+      {[[ox0 + 0.2, -10, Math.PI / 2], [ox0 + 0.2, 6, Math.PI / 2], [2.8, oz0 + 0.12, 0], [20.4, oz0 + 0.12, 0]].map(([x, z, r], k) => (
         <group key={k} position={[x, y + 2.6, z]} rotation={[0, r, 0]}>
           <Box p={[0, 0, 0]} s={[2.0, 1.5, 0.08]} c="#c9a24a" />
           <mesh position={[0, 0, 0.05]}>
@@ -865,7 +1017,7 @@ function TopFloor({ T, id, lift }) {
         </group>
       ))}
 
-      {/* ── 큰 꽃병 ── */}
+      {/* ── 큰 꽃병 (집무실 + 복도 모퉁이) ── */}
       {T.vases.map(([x, z], k) => (
         <group key={k} position={[x, y, z]}>
           <mesh position={[0, 0.85, 0]} scale={[0.45, 0.85, 0.45]}>
@@ -877,65 +1029,9 @@ function TopFloor({ T, id, lift }) {
         </group>
       ))}
 
-      {/* ── 모자이크 방: 기둥 · 대기 의자 · 6 퍼즐 타일 ── */}
-      {T.columns.map(([x, z]) => (
-        <group key={`${x}${z}`} position={[x, y, z]}>
-          <Cyl p={[0, h / 2, 0]} rad={0.38} h={h} c="#ece6da" />
-          <Box p={[0, 0.15, 0]} s={[0.95, 0.3, 0.95]} c="#c9a24a" />
-          <Box p={[0, h - 0.2, 0]} s={[1.0, 0.4, 1.0]} c="#c9a24a" />
-        </group>
-      ))}
-      {/* (11/27) 기둥 옆 화분 (구성안 11번) */}
-      {T.columns.map(([x, z]) => (
-        <group key={`pl${x}${z}`} position={[x + 0.9, y, z + 0.6]}>
-          <Cyl p={[0, 0.3, 0]} rad={0.35} h={0.6} c="#2f6a8a" />
-          <Cyl p={[0, 0.62, 0]} rad={0.37} h={0.06} c="#c9a24a" />
-          {[0, 1, 2, 3, 4, 5].map((k) => (
-            <mesh key={k} position={[Math.cos(k) * 0.25, 1.2 + (k % 2) * 0.25, Math.sin(k) * 0.25]} rotation={[Math.cos(k) * 0.7, k, Math.sin(k) * 0.7]} scale={[0.18, 0.7, 0.05]} geometry={GEO.sphere}>
-              <meshStandardMaterial color="#3f7a3a" roughness={0.8} />
-            </mesh>
-          ))}
-        </group>
-      ))}
-      {/* (11/27) 길 안내: 2층 계단으로 올라온 곳 → 금빛 문(복도) → 집무실 */}
-      {[[-5.6, T.band - 0.2, Math.PI, '집무실 · 엘리베이터 ↑ 이 문으로'], [T.hall.x0 + 1.6, T.hall.z0 + 0.2, 0, '집무실 → 복도 끝 붉은 문']].map(([x, z, r, text], k) => (
-        <group key={`sg${k}`} position={[x, y, z]} rotation={[0, r, 0]}>
-          <mesh position={[0, k === 0 ? 3.75 : 2.6, k === 0 ? -0.1 : 0.02]}>
-            <planeGeometry args={[2.2, 0.5]} />
-            <meshStandardMaterial map={getJpSignTexture(text, '#2b1a12', '#e8c35a', 2.2 / 0.5)} side={THREE.DoubleSide} />
-          </mesh>
-        </group>
-      ))}
-      {T.benches.map(([x, z]) => (
-        <group key={`b${x}`} position={[x, y, z]} rotation={[0, Math.PI, 0]}>
-          <Box p={[0, 0.35, 0]} s={[2.8, 0.4, 0.9]} c="#8a1e2e" />
-          <Box p={[0, 0.85, -0.38]} s={[2.8, 0.8, 0.16]} c="#8a1e2e" />
-        </group>
-      ))}
-      {Array.from({ length: T.puzzle.n }, (_, i) => {
-        const a = (i / T.puzzle.n) * Math.PI * 2
-        return (
-          <group key={i} position={[T.puzzle.c[0] + Math.cos(a) * T.puzzle.r, y + 0.04, T.puzzle.c[1] + Math.sin(a) * T.puzzle.r]}>
-            <mesh rotation={[-Math.PI / 2, 0, 0]} material={tileMats[i]} userData={{ noMerge: true }}>
-              <circleGeometry args={[0.55, 28]} />
-            </mesh>
-            <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, -a - Math.PI / 2]}>
-              <planeGeometry args={[0.6, 0.6]} />
-              <meshStandardMaterial map={getJpSignTexture('一二三四五六'[i], '#1f5a46', '#f6e7c8', 1)} transparent opacity={0.9} />
-            </mesh>
-          </group>
-        )
-      })}
-      {/* 창고(아기 방): 쿠션 더미 */}
-      {cushions.map((c, i) => (
-        <mesh key={i} geometry={GEO.sphere} position={c.p} scale={c.s}>
-          <meshStandardMaterial color={c.c} roughness={0.9} />
-        </mesh>
-      ))}
-
-      {/* ── 6 긴 복도 초상화 (눈이 따라옴) ── */}
+      {/* ── 6 금빛 칸 초상화 (눈이 따라옴) ── */}
       {T.portraits.map(([x, z], k) => (
-        <group key={k} position={[x, y + 2.2, z + 0.17]}>
+        <group key={k} position={[x, y + 2.2, z + 0.24]}>
           <Box p={[0, 0, 0]} s={[1.3, 1.6, 0.08]} c="#c9a24a" />
           <mesh position={[0, 0, 0.05]}>
             <planeGeometry args={[1.1, 1.4]} />
@@ -959,15 +1055,19 @@ function TopFloor({ T, id, lift }) {
           })}
         </group>
       ))}
-      {/* 복도 벽 등 */}
-      {[-9, -5, -1, 3].map((x) => (
-        <group key={x} position={[x, y + 2.4, T.hall.z1 - 0.2]} rotation={[0, Math.PI, 0]}>
-          <Box p={[0, -0.15, 0]} s={[0.06, 0.3, 0.12]} c="#c9a24a" />
-          <Ball p={[0, 0.05, 0.08]} rad={0.13} c="#ffe3a8" />
-        </group>
-      ))}
+      {/* 복도 벽 등: 벽에서 복도 쪽으로 0.3m */}
+      {T.lamps.map(([x, z], k) => {
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+        const [dx, dz] = dirs.find(([a, b]) => regionAt(x + a * 0.6, z + b * 0.6) && regionAt(x + a * 0.6, z + b * 0.6) !== 'office') ?? [0, 1]
+        return (
+          <group key={`lp${k}`} position={[x + dx * 0.3, y + 2.6, z + dz * 0.3]}>
+            <Box p={[-dx * 0.1, -0.15, -dz * 0.1]} s={[0.12, 0.3, 0.12]} c="#c9a24a" />
+            <Ball p={[0, 0.05, 0]} rad={0.13} m={mat('#ffe3a8', { emissive: '#ffcf7a', emissiveIntensity: 0.9 })} />
+          </group>
+        )
+      })}
 
-      {/* ── 샹들리에 ── */}
+      {/* ── 샹들리에 (집무실) ── */}
       {T.chandeliers.map(([cx, cz], k) => (
         <group key={k} position={[cx, y + h - 0.35, cz]}>
           <Cyl p={[0, -0.15, 0]} rad={0.04} h={0.5} c="#c9a24a" />
@@ -992,11 +1092,6 @@ function TopFloor({ T, id, lift }) {
       {toast && (
         <Html position={toast.p} zIndexRange={[21, 0]} style={{ pointerEvents: 'none' }}>
           <Toast text={toast.text} />
-        </Html>
-      )}
-      {lit > 0 && !puzzle.current.done && (
-        <Html position={[T.puzzle.c[0], y + 1.8, T.puzzle.c[1]]} zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
-          <Toast text={`모자이크 ${lit} / ${T.puzzle.n}`} />
         </Html>
       )}
     </group>
