@@ -489,13 +489,17 @@ function plaqueTexture() {
     x.bezierCurveTo(170, y + 8, 340, y - 8, 512, y + 4)
     x.stroke()
   }
-  x.font = "bold 190px 'Zen Maru Gothic', 'Yu Mincho', 'MS Mincho', serif"
+  x.font = "bold 160px 'Zen Maru Gothic', 'Yu Mincho', 'MS Mincho', serif"
   x.textAlign = 'center'
   x.textBaseline = 'middle'
   x.fillStyle = '#1c1511'
-  x.fillText('湯灯', 262, 168)
+  x.fillText('湯灯', 262, 140)
   x.fillStyle = '#7d6c5a'
-  x.fillText('湯灯', 256, 160)
+  x.fillText('湯灯', 256, 132)
+  // (12/01) 아래 한국어
+  x.font = "bold 50px 'Malgun Gothic', sans-serif"
+  x.fillStyle = '#b8a688'
+  x.fillText('유아카리', 256, 268)
   plaqueTex = new THREE.CanvasTexture(c)
   plaqueTex.colorSpace = THREE.SRGBColorSpace
   return plaqueTex

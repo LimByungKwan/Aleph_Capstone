@@ -59,8 +59,19 @@ export class PollSocket {
     if (this.readyState >= PollSocket.CLOSING) return
     const sid = this.sid
     const rest = this.queue.splice(0)
-    // 창을 닫을 때도 서버에 바로 알리도록 keepalive (pagehide에서 bye 뒤에 부름)
-    if (sid) this.post(`/${sid}`, { in: rest, close: true }, true).catch(() => {})
+    // 창을 닫을 때도 서버에 바로 알림 (pagehide에서 bye 뒤에 부름)
+    // sendBeacon + 문자열 본문(text/plain) = 사전 확인(preflight) 없는 요청 → 창·시크릿 창이 닫히는 중에도 잘 나감
+    // (JSON keepalive fetch는 사전 확인이 필요해 닫히는 중에 사라질 수 있었음, 12/01 시크릿 창 닫은 캐릭터가 남던 문제)
+    if (sid) {
+      const payload = JSON.stringify({ in: rest, close: true })
+      let sent = false
+      try {
+        sent = typeof navigator !== 'undefined' && navigator.sendBeacon?.(`${this.url}/${sid}`, payload) === true
+      } catch {
+        sent = false
+      }
+      if (!sent) this.post(`/${sid}`, { in: rest, close: true }, true).catch(() => {})
+    }
     this.finish(1000, '')
   }
 

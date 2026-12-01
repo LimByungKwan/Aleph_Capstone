@@ -184,6 +184,9 @@ function doorTex() {
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     c.fillText('湯', w / 2, h * 0.27)
+    c.fillStyle = '#7a2a1e' // (12/01) 아래 빈 칸에 한국어
+    c.font = `bold 22px ${KR_FONT}`
+    c.fillText('온천', w / 2, h * 0.68)
   })
 }
 function seaTex() {
@@ -266,6 +269,12 @@ function dialTex() {
     ;['一', '二', '三'].forEach((t, i) => {
       const a = Math.PI + ((i + 0.5) / 3) * Math.PI
       c.fillText(t, w / 2 + Math.cos(a) * 78, h - 8 + Math.sin(a) * 78)
+    })
+    // (12/01) 안쪽에 한국어 층 표시
+    c.font = `bold 15px ${KR_FONT}`
+    ;['1층', '2층', '3층'].forEach((t, i) => {
+      const a = Math.PI + ((i + 0.5) / 3) * Math.PI
+      c.fillText(t, w / 2 + Math.cos(a) * 50, h - 8 + Math.sin(a) * 50)
     })
   })
 }

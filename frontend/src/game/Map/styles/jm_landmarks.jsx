@@ -193,6 +193,17 @@ export const JP_SIGN_KO = {
   宵宮屋: '전야제 사탕집', 飴: '사탕', べっこう飴: '호박색 사탕',
   柳月: '버들달 감주집', 甘酒: '감주', '甘酒 冷やし': '시원한 감주',
   朧亭: '어스름 전골집', 鍋: '전골', もつ鍋: '곱창 전골',
+  // (12/01 지민 요청) 한국어가 빠져 있던 간판: 선착장 계단·③ 등나무 비석·바다 전차·소원 패·집무실·가게 세로 간판·보일러실 표어
+  船着場: '선착장',
+  藤: '등나무',
+  '湯灯 ⇄ 京城': '유아카리 ⇄ 경성',
+  湯灯電鉄: '유아카리 전철',
+  壱: '1호차',
+  弐: '2호차',
+  願い札所: '소원 패 거는 곳',
+  主の間: '주인의 방',
+  甘味あり: '단것 있어요',
+  整理整頓: '정리 정돈',
 }
 
 
@@ -308,7 +319,8 @@ export function getArrowSignTexture(text, aspect = 3.2) {
 export function getJpVerticalTexture(text, bg = '#f7f3ea', fg = '#1f1f1f', aspect = 0.25, border = '#3a2a20') {
   const width = 128
   const height = Math.round(width / Math.min(1, Math.max(0.1, aspect)))
-  return canvasTexture(`jpv:${text}:${bg}:${fg}:${width}x${height}`, width, height, (ctx, w, h) => {
+  const ko = JP_SIGN_KO[text] // (12/01) 세로 간판도 맨 아래에 한국어
+  return canvasTexture(`jpv:${text}:${bg}:${fg}:${width}x${height}:${ko ? 'ko' : ''}`, width, height, (ctx, w, h) => {
     ctx.fillStyle = bg
     ctx.fillRect(0, 0, w, h)
     if (border) {
@@ -317,13 +329,20 @@ export function getJpVerticalTexture(text, bg = '#f7f3ea', fg = '#1f1f1f', aspec
       ctx.strokeRect(3, 3, w - 6, h - 6)
     }
     const chars = [...text]
-    const size = Math.min(w * 0.72, (h - 30) / chars.length)
+    const koH = ko ? Math.min(w * 0.36, h * 0.1) : 0
+    const size = Math.min(w * 0.72, (h - 30 - koH * 1.4) / chars.length)
     ctx.font = `bold ${size}px ${JP_FONT}`
     ctx.fillStyle = fg
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    const top = (h - size * chars.length) / 2
+    const top = (h - koH * 1.4 - size * chars.length) / 2
     chars.forEach((c, i) => ctx.fillText(c, w / 2, top + size * (i + 0.5)))
+    if (ko) {
+      ctx.globalAlpha = 0.9
+      fitText(ctx, ko, w * 0.86, koH, 'bold', KO_FONT)
+      ctx.fillText(ko, w / 2, h - 12 - koH * 0.6)
+      ctx.globalAlpha = 1
+    }
   })
 }
 

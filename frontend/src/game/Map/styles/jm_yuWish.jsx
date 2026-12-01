@@ -76,35 +76,50 @@ const canAct = () => {
 
 // 나무 패(絵馬): 오각형 나무판 + 위 붉은 끈 구멍 + 글 두 줄 (8자씩)
 function wishTex(text) {
-  return canvasTexture(`jmwish2:${text}`, 192, 160, (c, w, h) => {
+  return canvasTexture(`jmwish4:${text}`, 288, 240, (c, w, h) => {
     c.clearRect(0, 0, w, h)
     c.beginPath()
-    c.moveTo(w / 2, 4)
-    c.lineTo(w - 6, 40)
-    c.lineTo(w - 6, h - 6)
-    c.lineTo(6, h - 6)
-    c.lineTo(6, 40)
+    c.moveTo(w / 2, 6)
+    c.lineTo(w - 8, 58)
+    c.lineTo(w - 8, h - 8)
+    c.lineTo(8, h - 8)
+    c.lineTo(8, 58)
     c.closePath()
     c.fillStyle = '#d9b27a'
     c.fill()
-    c.lineWidth = 6
+    c.lineWidth = 9
     c.strokeStyle = '#8a5a34'
     c.stroke()
     c.fillStyle = '#b8322a'
     c.beginPath()
-    c.arc(w / 2, 26, 6, 0, Math.PI * 2)
+    c.arc(w / 2, 38, 9, 0, Math.PI * 2)
     c.fill()
     c.fillStyle = '#2b1a12'
     c.textAlign = 'center'
     c.textBaseline = 'middle'
-    // 한 줄 6자까지 (판 폭 안에 들어가게), 16자면 세 줄
-    const chars = [...text]
+    // 한 줄 6자까지 (판 폭 안에 들어가게). 띄어쓰기 자리에서 나누고, 6자 넘는 낱말만 잘라 나눔
     const lines = []
-    for (let i = 0; i < chars.length; i += 6) lines.push(chars.slice(i, i + 6).join(''))
-    const fs = lines.length > 2 ? 22 : 25
+    let cur = ''
+    for (const word of text.split(/\s+/).filter(Boolean)) {
+      let wd = [...word]
+      const next = cur ? `${cur} ${word}` : word
+      if ([...next].length <= 6) {
+        cur = next
+        continue
+      }
+      if (cur) lines.push(cur)
+      while (wd.length > 6) {
+        lines.push(wd.slice(0, 6).join(''))
+        wd = wd.slice(6)
+      }
+      cur = wd.join('')
+    }
+    if (cur) lines.push(cur)
+    if (lines.length > 3) lines.splice(3)
+    const fs = lines.length > 2 ? 34 : 40
     c.font = `bold ${fs}px ${KR_FONT}`
-    const gap = fs + 6
-    lines.forEach((ln, k) => c.fillText(ln, w / 2, 100 + (k - (lines.length - 1) / 2) * gap))
+    const gap = fs + 8
+    lines.forEach((ln, k) => c.fillText(ln, w / 2, 152 + (k - (lines.length - 1) / 2) * gap))
   })
 }
 
@@ -120,11 +135,11 @@ function WishTag({ text, slot, pos }) {
   })
   return (
     <group position={pos}>
-      <Box p={[0, 0.22, 0]} s={[0.012, 0.1, 0.012]} c="#b8322a" />
+      <Box p={[0, 0.42, 0]} s={[0.015, 0.12, 0.015]} c="#b8322a" />
       {/* 걸이에서 서쪽(-x)을 보게: 판의 +z 면을 -x로 */}
       <group ref={ref} rotation={[0, -Math.PI / 2, 0]}>
-        <mesh position={[0, -0.04, 0]}>
-          <planeGeometry args={[0.56, 0.46]} />
+        <mesh position={[0, 0, 0]}>
+          <planeGeometry args={[0.9, 0.75]} />
           <meshStandardMaterial map={tex} transparent alphaTest={0.5} side={THREE.DoubleSide} />
         </mesh>
       </group>
@@ -193,8 +208,9 @@ export function JmYuWish({ item }) {
   const slots = useYuWish((s) => s.slots)
   const ghostMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#d9e2ff', emissive: '#8fa6ff', emissiveIntensity: 0.35, transparent: true, opacity: 0.45, depthWrite: false }), [])
   const lampMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f6e2c0', emissive: '#ffcf8a', emissiveIntensity: 0.9 }), [])
-  const colZ = (c) => z0 + 0.45 + (c * (len - 0.9)) / (COLS - 1)
-  const rowY = (r) => y + 2.05 - r * 0.46
+  // (12/01 지민 요청: 명패가 더 크게, 한 벽면을 다 써도 됨) 패 0.9 × 0.75, 줄 간격 0.95, 벽 길이 13.8m에 12칸
+  const colZ = (c) => z0 + 0.6 + (c * (len - 1.2)) / (COLS - 1)
+  const rowY = (r) => y + 3.0 - r * 0.95
   const slotPos = (i) => [wx - 0.12, rowY(Math.floor(i / COLS)), colZ(i % COLS)]
   const posts = Math.max(2, Math.round(len / 2.5) + 1)
 
@@ -242,22 +258,22 @@ export function JmYuWish({ item }) {
     <group ref={group}>
       {/* 패 걸이: 기둥 + 줄마다 가로대 + 위 작은 지붕 */}
       {Array.from({ length: posts }, (_, k) => (
-        <Box key={k} p={[wx, y + 1.3, z0 + (k * len) / (posts - 1)]} s={[0.12, 2.6, 0.12]} c="#5a3d2a" />
+        <Box key={k} p={[wx, y + 1.85, z0 + (k * len) / (posts - 1)]} s={[0.14, 3.7, 0.14]} c="#5a3d2a" />
       ))}
       {Array.from({ length: ROWS }, (_, r) => (
-        <Box key={r} p={[wx, rowY(r) + 0.27, (z0 + z1) / 2]} s={[0.06, 0.06, len]} c="#7d5236" />
+        <Box key={r} p={[wx, rowY(r) + 0.5, (z0 + z1) / 2]} s={[0.07, 0.07, len]} c="#7d5236" />
       ))}
       <Box p={[wx + 0.02, y + 0.35, (z0 + z1) / 2]} s={[0.08, 0.5, len]} c="#6a4a30" />
       {/* 뒤판: 바깥벽 장지문 격자와 섞이지 않게 짙은 나무판 (패가 또렷이 보임) */}
-      <Box p={[wx + 0.1, y + 1.55, (z0 + z1) / 2]} s={[0.04, 1.9, len]} c="#3a2418" />
-      <Box p={[wx, y + 2.66, (z0 + z1) / 2]} s={[0.3, 0.08, len + 0.4]} c="#7d3d2a" />
+      <Box p={[wx + 0.1, y + 2.1, (z0 + z1) / 2]} s={[0.04, 3.0, len]} c="#3a2418" />
+      <Box p={[wx, y + 3.72, (z0 + z1) / 2]} s={[0.3, 0.08, len + 0.4]} c="#7d3d2a" />
       {[-1, 1].map((s) => (
-        <Box key={s} p={[wx + s * 0.2, y + 2.78, (z0 + z1) / 2]} s={[0.46, 0.06, len + 0.6]} r={[0, 0, s * 0.45]} c="#3f6b4a" />
+        <Box key={s} p={[wx + s * 0.2, y + 3.84, (z0 + z1) / 2]} s={[0.46, 0.06, len + 0.6]} r={[0, 0, s * 0.45]} c="#3f6b4a" />
       ))}
       {/* 현판 「願い札所」 (서쪽을 봄) */}
-      <mesh position={[wx - 0.1, y + 3.15, (z0 + z1) / 2]} rotation={[0, -Math.PI / 2, 0]}>
-        <planeGeometry args={[2.4, 0.62]} />
-        <meshStandardMaterial map={getJpSignTexture('願い札所', '#2b1a12', '#e8c35a', 2.4 / 0.62)} side={THREE.DoubleSide} />
+      <mesh position={[wx - 0.25, y + 4.12, (z0 + z1) / 2]} rotation={[0, -Math.PI / 2, 0]}>
+        <planeGeometry args={[3.2, 0.66]} />
+        <meshStandardMaterial map={getJpSignTexture('願い札所', '#2b1a12', '#e8c35a', 3.2 / 0.66)} side={THREE.DoubleSide} />
       </mesh>
       {slots.map((text, i) => (text ? <WishTag key={`${i}:${text}`} text={text} slot={i} pos={slotPos(i)} /> : null))}
       {/* 접수대: 붉은 나무 상 + 빈 패 더미 + 붓 통 + 종이 초롱 */}

@@ -906,7 +906,10 @@ function entryTagTexture() {
     ctx.font = `bold 30px ${JP_FONT}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ;['湯', '灯', '屋'].forEach((ch, i) => ctx.fillText(ch, w / 2, 40 + i * 38))
+    ctx.font = `bold 26px ${JP_FONT}`
+    ;['湯', '灯', '屋'].forEach((ch, i) => ctx.fillText(ch, w / 2, 36 + i * 32))
+    ctx.font = 'bold 12px "Malgun Gothic", sans-serif' // (12/01) 아래 한국어
+    ctx.fillText('유아카리', w / 2, h - 18)
   })
 }
 // (11/27 지민이 보낸 영화 장면) 금 병풍: 등꽃 넝쿨이 위에서 늘어지고 아래에 국화·붓꽃
@@ -1954,6 +1957,7 @@ function YuInnerBridge({ Y }) {
 // 글자는 우리 것(大湯·薬湯·番台 등)만. 걷는 판정은 생성 스크립트(bath 값과 같음)
 function tagBoardTexture() {
   const names = ['薬湯', '大湯', '桜湯', '菖蒲湯', '柚子湯', '泥湯', '金湯', '銀湯', '笹湯', '松湯', '梅湯', '竹湯']
+  const namesKo = ['약탕', '큰 탕', '벚꽃탕', '창포탕', '유자탕', '진흙탕', '금탕', '은탕', '조릿대탕', '소나무탕', '매화탕', '대나무탕'] // (12/01) 패 아래 한국어
   return canvasTexture('jmyu:tags', 1024, 384, (ctx, w, h) => {
     ctx.fillStyle = '#3a2618'
     ctx.fillRect(0, 0, w, h)
@@ -1974,9 +1978,11 @@ function tagBoardTexture() {
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
         const chars = [...text]
-        const step = (h / 2 - 50) / chars.length
+        const step = (h / 2 - 74) / chars.length
         ctx.font = `bold ${Math.min(tw * 0.5, step * 0.9)}px ${JP_FONT}`
         chars.forEach((ch, i) => ctx.fillText(ch, x + tw * 0.38, y + 28 + step * (i + 0.5)))
+        ctx.font = 'bold 13px "Malgun Gothic", sans-serif'
+        ctx.fillText(namesKo[(c + r * 5) % namesKo.length], x + tw * 0.38, y + h / 2 - 42)
       }
     }
   })

@@ -1322,9 +1322,10 @@ prop('jm_yutoya', 'jmYutoya', [YU.x, YU.z], [YU.w, 34, YU.d], {
     // (12/01 지민 결정: 2층 구조 1안) 2층 동쪽 날개(x 9 ~ 23.7, 비어 있던 마루) 「願い札所」 소원 패 걸기 — 그림·동작은 jm_yuWish.jsx
     //   패 걸이는 동쪽 바깥벽 바로 앞(뒤 틈 0.4m라 못 들어감), 접수대는 그 남쪽 끝(1→2층 계단 꼭대기 z 7.5보다 북쪽)
     {
-      const W = { y: YU_LV[1], wall: { x: 23.0, z0: -7, z1: 3 }, desk: { x: 19.4, z: 5.2 } }
+      // (12/01 지민 요청: 명패가 더 크게, 한 벽면을 다 써도 됨) 패 걸이를 동쪽 벽 거의 전체(z -10.2 ~ 3.6, 높이 3.8)로
+      const W = { y: YU_LV[1], wall: { x: 23.0, z0: -10.2, z1: 3.6 }, desk: { x: 19.4, z: 5.2 } }
       prop('jm_yutoya_wish', 'jmYuWish', [YU.x, YU.z], [YU.w, 4, YU.d], { collider: false, elevation: TOP, wish: W })
-      wall('jm_yutoya_wish_rack', at(r2(W.wall.x - 0.07), r2((W.wall.z0 + W.wall.z1) / 2)), [0.45, 2.7, r2(W.wall.z1 - W.wall.z0 + 0.2)], { elevation: el(W.y) })
+      wall('jm_yutoya_wish_rack', at(r2(W.wall.x - 0.07), r2((W.wall.z0 + W.wall.z1) / 2)), [0.45, 3.8, r2(W.wall.z1 - W.wall.z0 + 0.2)], { elevation: el(W.y) })
       wall('jm_yutoya_wish_desk', at(W.desk.x, W.desk.z), [0.92, 1.0, 2.32], { elevation: el(W.y) })
       wall('jm_yutoya_wish_clerk', at(r2(W.desk.x + 0.95), W.desk.z), [0.7, 1.7, 0.7], { elevation: el(W.y) })
     }
@@ -1927,6 +1928,9 @@ for (const p of props) if (p.style === 'jmCanal' && p.beach === 'sea') p.hideWat
     for (const w of props.filter((q) => q.id.startsWith('jm_scene_4_arch_wall_'))) w.position = [r2(w.position[0] + dx), w.position[1]]
     const lamp = props.find((q) => q.id === 'jm_alley4_lamp')
     if (lamp) lamp.position = [r2(nx - 8.6), r2(zc + 3.2)] // 아치 앞길을 막지 않게 가로 거리 쪽 가게 모퉁이로
+    // (12/01 지민 요청) 동쪽 단 끝 난간 틈도 계단과 같이 옮김 — 옛 틈(2m 남쪽)에 남은 난간이 계단 꼭대기·터널 입구를 가로막고 있었음
+    const east = terrain.find((t) => t.id === 'jm_town_east')?.rails?.find((r) => r.edge === 'east')
+    if (east) east.gaps = [[r2(zc - st.width / 2 - 0.12), r2(zc + st.width / 2 + 0.12)]]
   }
 }
 
