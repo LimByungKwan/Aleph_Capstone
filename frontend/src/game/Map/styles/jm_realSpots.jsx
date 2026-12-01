@@ -93,10 +93,11 @@ function RealSpotDialog({ spotKey }) {
       <style>{CSS}</style>
       <div className="body">
         <figure>
-          {s.photo && !photoFailed ? <img src={s.photo.src} alt={`${s.nameKo} 사진`} loading="lazy" onError={() => setPhotoFailed(true)} /> : <div className="nophoto">{s.photo ? '사진을 불러오지 못했어요' : '자유 이용 사진이 없어 사진은 비워 뒀어요'}</div>}
+          {s.photo && !photoFailed ? <img src={s.photo.src} alt={s.photo.caption ?? `${s.nameKo} 사진`} loading="lazy" onError={() => setPhotoFailed(true)} /> : <div className="nophoto">{s.photo ? '사진을 불러오지 못했어요' : '자유 이용 사진이 없어 사진은 비워 뒀어요'}</div>}
           {s.photo && !photoFailed && (
             <figcaption>
-              사진: <a href={s.photo.page} target="_blank" rel="noopener noreferrer">{s.photo.author}</a> · {s.photo.license} (위키미디어 공용)
+              {s.photo.caption && <>{s.photo.caption}<br /></>}
+              사진:<a href={s.photo.page} target="_blank" rel="noopener noreferrer">{s.photo.author}</a> · {s.photo.license} (위키미디어 공용)
             </figcaption>
           )}
           <button type="button" className="x" aria-label="닫기" onClick={closeReal}>×</button>
