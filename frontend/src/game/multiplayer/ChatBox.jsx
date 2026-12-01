@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { USE_SERVER, openLogin, useSessionStore } from '../../api/session.js'
 import { CHAT_LOGIN, sendChat, useRealtimeStore } from './realtimeStore.js'
 import { useGameStore } from '../../store/gameStore.js'
@@ -19,7 +19,9 @@ export default function ChatBox() {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const [, setNow] = useState(0)
+  const [narrowBox, setNarrowBox] = useState(null)
   const input = useRef(null)
+  const bar = useRef(null)
 
   // Enter로 열기 (다른 입력칸에 쓰는 중이면 무시)
   useEffect(() => {
@@ -46,6 +48,16 @@ export default function ChatBox() {
     if (open) input.current?.focus()
   }, [open])
 
+  // 좁은 창(창 반쪽 등)에서 연 입력창은 아래 가운데에 두면 왼쪽 이름 배지·오른쪽 미니맵(공용 HUD, 더 위층)에 가려짐
+  // → 이름 배지 바로 위, 미니맵 왼쪽 끝까지만 쓰도록 자리를 재서 옮김 (넓은 창은 그대로 아래 가운데)
+  useLayoutEffect(() => {
+    if (!open) return setNarrowBox(null)
+    const measure = () => setNarrowBox(measureNarrowBox(bar.current))
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [open])
+
   // 오래된 글을 목록에서 빼려고 2초마다 다시 그림
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 2000)
@@ -66,7 +78,7 @@ export default function ChatBox() {
   return (
     <>
       {recent.length > 0 && (
-        <div style={styles.log} aria-live="polite">
+        <div style={narrowBox ? { ...styles.log, bottom: Math.max(100, narrowBox.bottom + 48) } : styles.log} aria-live="polite">
           {recent.map((c) => (
             <div key={c.key} style={styles.line}>
               <b>{c.name}</b> {c.text}
@@ -74,7 +86,10 @@ export default function ChatBox() {
           ))}
         </div>
       )}
-      <div style={styles.bar}>
+      <div
+        ref={bar}
+        style={narrowBox ? { ...styles.bar, left: narrowBox.left, bottom: narrowBox.bottom, width: narrowBox.width, transform: 'none' } : styles.bar}
+      >
         {status === 'full' ? (
           // 정원이 차서 멀티 접속을 못 함 → 혼자 둘러보기로 계속 (30초마다 자동으로 다시 시도)
           <div style={styles.full} role="status">
@@ -145,14 +160,29 @@ export default function ChatBox() {
   )
 }
 
+// 좁은 창일 때 입력창 자리: 이름 배지(.auth-account) 바로 위, 미니맵(.mm / 접었을 땐 .mm-toggle) 왼쪽까지
+// 좌표는 입력창이 붙는 상자(offsetParent) 기준. 넓은 창이면 null → 원래 아래 가운데
+const NARROW_MAX = 900
+function measureNarrowBox(el) {
+  const host = el?.offsetParent?.getBoundingClientRect()
+  if (!host || host.width > NARROW_MAX) return null
+  const badge = document.querySelector('.auth-account')?.getBoundingClientRect()
+  const mm = (document.querySelector('.mm') ?? document.querySelector('.mm-toggle'))?.getBoundingClientRect()
+  const left = 12
+  const bottom = badge?.height ? Math.round(host.bottom - badge.top + 8) : 60
+  const right = mm?.width ? mm.left - host.left - 10 : host.width - 12
+  return { left, bottom, width: Math.round(Math.max(220, Math.min(420, right - left))) }
+}
+
 const styles = {
-  bar: { position: 'absolute', left: '50%', bottom: 16, transform: 'translateX(-50%)', zIndex: 20, width: 'min(420px, calc(100vw - 32px))', display: 'flex', justifyContent: 'center', pointerEvents: 'none' },
+  // z-index: 3D 이름표·말풍선(drei Html, 최대 16777271)보다 위, 공용 HUD·모달(.ui-root 16777280)보다 아래
+  bar: { position: 'absolute', left: '50%', bottom: 16, transform: 'translateX(-50%)', zIndex: 16777275, width: 'min(420px, calc(100vw - 32px))', display: 'flex', justifyContent: 'center', pointerEvents: 'none' },
   form: { display: 'flex', gap: 6, width: '100%', pointerEvents: 'auto' },
   input: { flex: 1, minWidth: 0, padding: '9px 12px', border: 'none', borderRadius: 999, background: 'rgba(255,255,255,0.95)', boxShadow: '0 2px 10px rgba(0,0,0,0.18)', fontSize: 14, color: '#1f2937', outline: 'none' },
   send: { padding: '0 14px', border: 'none', borderRadius: 999, background: '#f472b6', color: '#fff', fontWeight: 700, cursor: 'pointer' },
   open: { pointerEvents: 'auto', padding: '7px 14px', border: 'none', borderRadius: 999, background: 'rgba(255,255,255,0.9)', boxShadow: '0 2px 8px rgba(0,0,0,0.15)', fontSize: 13, fontWeight: 700, color: '#374151', cursor: 'pointer' },
   full: { pointerEvents: 'auto', padding: '7px 14px', borderRadius: 999, background: 'rgba(255,255,255,0.92)', boxShadow: '0 2px 8px rgba(0,0,0,0.15)', fontSize: 12, fontWeight: 600, color: '#6b4a1f', textAlign: 'center' },
   key: { marginLeft: 4, padding: '1px 5px', borderRadius: 4, background: '#f3f4f6', fontSize: 11, color: '#6b7280' },
-  log: { position: 'absolute', left: 12, bottom: 100, zIndex: 19, maxWidth: 'min(360px, calc(100vw - 24px))', display: 'flex', flexDirection: 'column', gap: 4, pointerEvents: 'none' },
+  log: { position: 'absolute', left: 12, bottom: 100, zIndex: 16777274, maxWidth: 'min(360px, calc(100vw - 24px))', display: 'flex', flexDirection: 'column', gap: 4, pointerEvents: 'none' },
   line: { padding: '4px 10px', borderRadius: 10, background: 'rgba(17,24,39,0.55)', color: '#fff', fontSize: 13, lineHeight: 1.35, wordBreak: 'break-all' },
 }
